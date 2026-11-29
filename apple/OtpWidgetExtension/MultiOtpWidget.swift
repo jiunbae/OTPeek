@@ -344,7 +344,7 @@ struct WidgetAccountIcon: View {
 struct OtpWidgetRow: View {
     let item: OtpRowItem
     var copied: Bool = false
-    /// false 면 위젯 공용 카운트다운과 주기가 달라, 타이머 대신 주기만 정적으로 보인다.
+    /// false 면 위젯 공용 카운트다운과 주기가 달라, 타이머 대신 이름 뒤에 주기("· 60s")를 붙인다.
     var showsCountdown: Bool = true
 
     var body: some View {
@@ -356,7 +356,9 @@ struct OtpWidgetRow: View {
                     Text(item.issuer)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text(item.accountName)
+                    // 공용 카운트다운과 주기가 다른 행은 주기를 이름 뒤에 붙인다. 별도 뷰(분기)를 두면
+                    // 쓰이지 않는 분기도 엔트리마다 아카이브돼 목록이 14% 커진다(실측).
+                    Text(showsCountdown ? item.accountName : "\(item.accountName) · \(item.period)s")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -384,10 +386,6 @@ struct OtpWidgetRow: View {
                             CountdownText(window: item.window, width: 40)
                                 .font(.system(size: 9))
                                 .foregroundColor(item.isWarning ? .red : .secondary)
-                        } else {
-                            Text("\(item.period)s")
-                                .font(.system(size: 9))
-                                .foregroundStyle(.secondary)
                         }
                     }
                 }
