@@ -292,7 +292,7 @@ struct MultiOtpWidgetEntryView: View {
                 }
                 ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { Divider() }
-                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id, showsCountdown: item.period != shared)
+                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id, labelsPeriod: item.period != shared)
                         .frame(maxHeight: .infinity)
                 }
             }
@@ -344,8 +344,9 @@ struct WidgetAccountIcon: View {
 struct OtpWidgetRow: View {
     let item: OtpRowItem
     var copied: Bool = false
-    /// false 면 위젯 공용 카운트다운과 주기가 달라, 타이머 대신 이름 뒤에 주기("· 60s")를 붙인다.
-    var showsCountdown: Bool = true
+    /// 위젯 공용 카운트다운과 주기가 다른 행이면 이름 앞에 주기("60s · ")를 붙인다.
+    /// 행에는 실시간 타이머를 두지 않는다(공용 카운트다운 하나만).
+    var labelsPeriod: Bool = false
 
     var body: some View {
         Button(intent: CopyCodeIntent(accountId: item.id)) {
@@ -356,9 +357,9 @@ struct OtpWidgetRow: View {
                     Text(item.issuer)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    // 공용 카운트다운과 주기가 다른 행은 주기를 이름 뒤에 붙인다. 별도 뷰(분기)를 두면
-                    // 쓰이지 않는 분기도 엔트리마다 아카이브돼 목록이 14% 커진다(실측).
-                    Text(showsCountdown ? item.accountName : "\(item.accountName) · \(item.period)s")
+                    // 공용 카운트다운과 주기가 다른 행은 주기를 이름 앞에 붙인다(긴 이름이 잘려도 남게).
+                    // 별도 뷰(분기)를 두면 쓰이지 않는 분기도 엔트리마다 아카이브돼 목록이 14% 커진다(실측).
+                    Text(labelsPeriod ? "\(item.period)s · \(item.accountName)" : item.accountName)
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -382,11 +383,6 @@ struct OtpWidgetRow: View {
                             .monospacedDigit()
                             .lineLimit(1)
                             .foregroundColor(item.isWarning ? .red : .primary)
-                        if showsCountdown {
-                            CountdownText(window: item.window, width: 40)
-                                .font(.system(size: 9))
-                                .foregroundColor(item.isWarning ? .red : .secondary)
-                        }
                     }
                 }
             }
