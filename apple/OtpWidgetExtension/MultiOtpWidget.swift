@@ -102,7 +102,7 @@ struct OtpRowItem: Identifiable {
     let issuer: String
     let accountName: String
     let code: String
-    /// 코드 주기(초). 위젯 공용 카운트다운을 맡을 주기를 고를 때 쓴다.
+    /// 코드 주기(초, 0 은 기본값 30 으로 정규화). 위젯 공용 카운트다운을 맡을 주기를 고를 때 쓴다.
     let period: UInt32
     /// 현재 코드 구간(카운트다운용). 행마다 주기가 다를 수 있다.
     let window: ClosedRange<Date>
@@ -124,19 +124,6 @@ struct MultiOtpTimelineProvider: TimelineProvider {
     static func sharedPeriod(of periods: [UInt32]) -> UInt32? {
         let counts = Dictionary(periods.map { ($0, 1) }, uniquingKeysWith: +)
         return counts.min { a, b in a.value != b.value ? a.value > b.value : a.key < b.key }?.key
-    }
-
-    /// 엔트리 수 상한. 타이머 Text 는 엔트리마다 무겁게 아카이브되므로 공용 카운트다운 외에
-    /// 자기 카운트다운을 그리는 행(다른 주기)이 있으면 그만큼 엔트리를 줄인다.
-    /// 실측(iOS 시뮬레이터, Mac 은 약 3배): 엔트리당 medium 24KB, large(6행) 41KB,
-    /// 타이머 하나 추가마다 약 15KB. Mac 기준 약 7.5MB(한도 약 11MB) 안에 들도록 잡는다.
-    static func maxEntries(for family: WidgetFamily, periods: [UInt32]) -> Int {
-        let shared = sharedPeriod(of: periods)
-        let extraTimers = periods.filter { $0 != shared }.count
-        let large = family == .systemLarge
-        let perEntryKB = (large ? 41 : 24) + 15 * extraTimers
-        let budgetKB = 7_500 / 3
-        return min(large ? 60 : 80, max(10, budgetKB / perEntryKB))
     }
 
     func placeholder(in context: Context) -> MultiOtpEntry {
@@ -177,7 +164,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
                 from: Date(),
                 periods: accounts.map(\.period),
                 warnings: false,
-                maxCount: copied != nil ? CopyFeedback.quickEntryCount : Self.maxEntries(for: context.family, periods: accounts.map(\.period)),
+                maxCount: copied != nil ? CopyFeedback.quickEntryCount : (context.family == .systemLarge ? 60 : 80),
                 extra: copied.map { [$0.until] } ?? []
             )
             let entries = dates.map { date -> MultiOtpEntry in
@@ -227,7 +214,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
                 issuer: account.issuerText.isEmpty ? account.accountName : account.issuerText,
                 accountName: account.accountName,
                 code: account.generateCode(at: date) ?? "------",
-                period: account.period,
+                period: account.period == 0 ? 30 : account.period,
                 window: OtpTimeline.window(period: account.period, at: date),
                 isWarning: OtpTimeline.isWarning(period: account.period, at: date),
                 iconData: icons[account.id]
@@ -276,7 +263,9 @@ struct MultiOtpWidgetEntryView: View {
 
     /// 공용 카운트다운을 맡을 주기(가장 많은 행의 주기). 타이머 Text 는 엔트리마다 무겁게
     /// 아카이브돼, 행마다 두면 3행 x 80엔트리 목록이 iOS 4.3MB / Mac 12.8MB 가 되어 Mac 에서
-    /// 한도를 넘겼다(공용 하나면 iOS 1.9MB). 다른 주기의 행만 자기 카운트다운을 그린다.
+    /// 한도를 넘겼다(공용 하나면 iOS 1.9MB). 그래서 위젯 전체에 타이머를 하나만 둔다.
+    /// 다른 주기의 행은 실시간 타이머 대신 주기("60s")만 정적으로 보인다. 행 타이머를 더하면 그만큼
+    /// 엔트리를 줄여야 하고, 그러면 리로드가 잦아져 만료된 코드가 남을 위험이 커진다.
     private var sharedPeriod: UInt32? { MultiOtpTimelineProvider.sharedPeriod(of: visibleItems.map(\.period)) }
 
     var body: some View {
@@ -355,7 +344,7 @@ struct WidgetAccountIcon: View {
 struct OtpWidgetRow: View {
     let item: OtpRowItem
     var copied: Bool = false
-    /// 위젯 공용 카운트다운과 주기가 다른 행만 자기 카운트다운을 그린다.
+    /// false 면 위젯 공용 카운트다운과 주기가 달라, 타이머 대신 주기만 정적으로 보인다.
     var showsCountdown: Bool = true
 
     var body: some View {
@@ -395,6 +384,10 @@ struct OtpWidgetRow: View {
                             CountdownText(window: item.window, width: 40)
                                 .font(.system(size: 9))
                                 .foregroundColor(item.isWarning ? .red : .secondary)
+                        } else {
+                            Text("\(item.period)s")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
