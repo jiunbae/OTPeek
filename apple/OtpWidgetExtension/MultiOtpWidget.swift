@@ -147,8 +147,10 @@ struct MultiOtpTimelineProvider: TimelineProvider {
             let icons = faviconMap(for: accounts)
 
             // 모든 행의 코드 교체 순간에만 엔트리를 두고, 피드백 창이 끝나는 순간에도 하나 더 둬
-            // 체크마크를 걷어낸다. 행이 많아 엔트리 하나가 크므로(행당 약 17KB) 아카이브 한도 안에
+            // 체크마크를 걷어낸다. 행이 많아 엔트리 하나가 크므로(아이콘 비트맵 포함) 아카이브 한도 안에
             // 들도록 경고색 엔트리는 생략하고 개수를 제한한다(30초 계정 기준 medium 40분, large 30분).
+            // 실측(iOS 시뮬레이터, 공용 카운트다운): medium 80엔트리 1.9MB, large 6행 60엔트리 2.5MB.
+            // Mac 데스크톱은 같은 타임라인이 약 3배로 아카이브된다.
             let dates = OtpTimeline.entryDates(
                 from: Date(),
                 periods: accounts.map(\.period),
@@ -180,7 +182,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
         var map: [String: Data] = [:]
         for a in accounts {
             if let dom = FaviconProvider.domain(for: a), let data = FaviconProvider.cachedData(for: dom) {
-                map[a.id] = OtpTimeline.thumbnail(data)
+                map[a.id] = OtpTimeline.thumbnail(data, points: OtpTimeline.listIconPoints)
             }
         }
         return map
@@ -247,6 +249,18 @@ struct MultiOtpWidgetEntryView: View {
     /// 패밀리별 표시 행 수(타임라인이 담는 계정 수와 같다).
     private var rowCount: Int { MultiOtpTimelineProvider.rowCount(for: family) }
 
+    private var visibleItems: [OtpRowItem] { Array(entry.items.prefix(rowCount)) }
+
+    /// 가장 많은 행이 공유하는 코드 구간(동률이면 먼저 끝나는 쪽). 카운트다운은 이 구간에 대해
+    /// 위젯 전체에 하나만 그린다. 타이머 Text 는 엔트리마다 무겁게 아카이브돼, 행마다 두면
+    /// 3행 x 80엔트리 목록이 iOS 4.3MB / Mac 12.8MB 가 되어 Mac 에서 한도를 넘겼다(위젯 하나로
+    /// 두면 iOS 1.9MB). 다른 주기의 행만 자기 카운트다운을 따로 그린다.
+    private var sharedWindow: ClosedRange<Date>? {
+        Dictionary(grouping: visibleItems, by: \.window)
+            .sorted { ($0.value.count, -$0.key.upperBound.timeIntervalSince1970) > ($1.value.count, -$1.key.upperBound.timeIntervalSince1970) }
+            .first?.key
+    }
+
     var body: some View {
         if entry.items.isEmpty {
             VStack(spacing: 6) {
@@ -259,10 +273,19 @@ struct MultiOtpWidgetEntryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            let shared = sharedWindow
             VStack(spacing: 0) {
-                ForEach(Array(entry.items.prefix(rowCount).enumerated()), id: \.element.id) { index, item in
+                if let shared {
+                    HStack {
+                        Spacer()
+                        CountdownText(window: shared, width: 40)
+                            .font(.system(size: 9))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { Divider() }
-                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id)
+                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id, showsCountdown: item.window != shared)
                         .frame(maxHeight: .infinity)
                 }
             }
@@ -314,11 +337,13 @@ struct WidgetAccountIcon: View {
 struct OtpWidgetRow: View {
     let item: OtpRowItem
     var copied: Bool = false
+    /// 위젯 공용 카운트다운과 주기가 다른 행만 자기 카운트다운을 그린다.
+    var showsCountdown: Bool = true
 
     var body: some View {
         Button(intent: CopyCodeIntent(accountId: item.id)) {
             HStack(spacing: 10) {
-                WidgetAccountIcon(iconData: item.iconData, initial: item.initial, color: item.color, size: 26)
+                WidgetAccountIcon(iconData: item.iconData, initial: item.initial, color: item.color, size: OtpTimeline.listIconPoints)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.issuer)
@@ -348,9 +373,11 @@ struct OtpWidgetRow: View {
                             .monospacedDigit()
                             .lineLimit(1)
                             .foregroundColor(item.isWarning ? .red : .primary)
-                        CountdownText(window: item.window, width: 40)
-                            .font(.system(size: 9))
-                            .foregroundColor(item.isWarning ? .red : .secondary)
+                        if showsCountdown {
+                            CountdownText(window: item.window, width: 40)
+                                .font(.system(size: 9))
+                                .foregroundColor(item.isWarning ? .red : .secondary)
+                        }
                     }
                 }
             }
