@@ -102,6 +102,8 @@ struct OtpRowItem: Identifiable {
     let issuer: String
     let accountName: String
     let code: String
+    /// 코드 주기(초). 위젯 공용 카운트다운을 맡을 주기를 고를 때 쓴다.
+    let period: UInt32
     /// 현재 코드 구간(카운트다운용). 행마다 주기가 다를 수 있다.
     let window: ClosedRange<Date>
     /// 남은 시간이 경고 기준 미만인지(빨간색).
@@ -116,6 +118,26 @@ struct MultiOtpTimelineProvider: TimelineProvider {
     /// 패밀리별로 보이는 행 수. 엔트리에는 보이는 계정만 담는다(안 보이는 행까지 담으면 엔트리가
     /// 커져 아카이브 한도에 빨리 닿는다).
     static func rowCount(for family: WidgetFamily) -> Int { family == .systemLarge ? 6 : 3 }
+
+    /// 위젯 공용 카운트다운을 맡을 주기: 가장 많은 행의 주기, 동률이면 짧은 쪽. 주기만 보므로
+    /// 엔트리 시각과 무관하게 같은 행들이 계속 공용 카운트다운을 쓴다.
+    static func sharedPeriod(of periods: [UInt32]) -> UInt32? {
+        let counts = Dictionary(periods.map { ($0, 1) }, uniquingKeysWith: +)
+        return counts.min { a, b in a.value != b.value ? a.value > b.value : a.key < b.key }?.key
+    }
+
+    /// 엔트리 수 상한. 타이머 Text 는 엔트리마다 무겁게 아카이브되므로 공용 카운트다운 외에
+    /// 자기 카운트다운을 그리는 행(다른 주기)이 있으면 그만큼 엔트리를 줄인다.
+    /// 실측(iOS 시뮬레이터, Mac 은 약 3배): 엔트리당 medium 24KB, large(6행) 41KB,
+    /// 타이머 하나 추가마다 약 15KB. Mac 기준 약 7.5MB(한도 약 11MB) 안에 들도록 잡는다.
+    static func maxEntries(for family: WidgetFamily, periods: [UInt32]) -> Int {
+        let shared = sharedPeriod(of: periods)
+        let extraTimers = periods.filter { $0 != shared }.count
+        let large = family == .systemLarge
+        let perEntryKB = (large ? 41 : 24) + 15 * extraTimers
+        let budgetKB = 7_500 / 3
+        return min(large ? 60 : 80, max(10, budgetKB / perEntryKB))
+    }
 
     func placeholder(in context: Context) -> MultiOtpEntry {
         MultiOtpEntry(date: Date(), items: MultiOtpTimelineProvider.sampleItems)
@@ -155,7 +177,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
                 from: Date(),
                 periods: accounts.map(\.period),
                 warnings: false,
-                maxCount: copied != nil ? CopyFeedback.quickEntryCount : (context.family == .systemLarge ? 60 : 80),
+                maxCount: copied != nil ? CopyFeedback.quickEntryCount : Self.maxEntries(for: context.family, periods: accounts.map(\.period)),
                 extra: copied.map { [$0.until] } ?? []
             )
             let entries = dates.map { date -> MultiOtpEntry in
@@ -205,6 +227,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
                 issuer: account.issuerText.isEmpty ? account.accountName : account.issuerText,
                 accountName: account.accountName,
                 code: account.generateCode(at: date) ?? "------",
+                period: account.period,
                 window: OtpTimeline.window(period: account.period, at: date),
                 isWarning: OtpTimeline.isWarning(period: account.period, at: date),
                 iconData: icons[account.id]
@@ -216,9 +239,9 @@ struct MultiOtpTimelineProvider: TimelineProvider {
     static var sampleItems: [OtpRowItem] {
         let sampleWindow = OtpTimeline.window(period: 30, at: Date())
         return [
-            OtpRowItem(id: "1", initial: "G", color: "#4285F4", issuer: "Google", accountName: "me@gmail.com", code: "123456", window: sampleWindow, isWarning: false),
-            OtpRowItem(id: "2", initial: "A", color: "#FF9500", issuer: "Amazon", accountName: "me@me.com", code: "482915", window: sampleWindow, isWarning: false),
-            OtpRowItem(id: "3", initial: "G", color: "#24292E", issuer: "GitHub", accountName: "octocat", code: "705513", window: sampleWindow, isWarning: false),
+            OtpRowItem(id: "1", initial: "G", color: "#4285F4", issuer: "Google", accountName: "me@gmail.com", code: "123456", period: 30, window: sampleWindow, isWarning: false),
+            OtpRowItem(id: "2", initial: "A", color: "#FF9500", issuer: "Amazon", accountName: "me@me.com", code: "482915", period: 30, window: sampleWindow, isWarning: false),
+            OtpRowItem(id: "3", initial: "G", color: "#24292E", issuer: "GitHub", accountName: "octocat", code: "705513", period: 30, window: sampleWindow, isWarning: false),
         ]
     }
 }
@@ -251,15 +274,10 @@ struct MultiOtpWidgetEntryView: View {
 
     private var visibleItems: [OtpRowItem] { Array(entry.items.prefix(rowCount)) }
 
-    /// 가장 많은 행이 공유하는 코드 구간(동률이면 먼저 끝나는 쪽). 카운트다운은 이 구간에 대해
-    /// 위젯 전체에 하나만 그린다. 타이머 Text 는 엔트리마다 무겁게 아카이브돼, 행마다 두면
-    /// 3행 x 80엔트리 목록이 iOS 4.3MB / Mac 12.8MB 가 되어 Mac 에서 한도를 넘겼다(위젯 하나로
-    /// 두면 iOS 1.9MB). 다른 주기의 행만 자기 카운트다운을 따로 그린다.
-    private var sharedWindow: ClosedRange<Date>? {
-        Dictionary(grouping: visibleItems, by: \.window)
-            .sorted { ($0.value.count, -$0.key.upperBound.timeIntervalSince1970) > ($1.value.count, -$1.key.upperBound.timeIntervalSince1970) }
-            .first?.key
-    }
+    /// 공용 카운트다운을 맡을 주기(가장 많은 행의 주기). 타이머 Text 는 엔트리마다 무겁게
+    /// 아카이브돼, 행마다 두면 3행 x 80엔트리 목록이 iOS 4.3MB / Mac 12.8MB 가 되어 Mac 에서
+    /// 한도를 넘겼다(공용 하나면 iOS 1.9MB). 다른 주기의 행만 자기 카운트다운을 그린다.
+    private var sharedPeriod: UInt32? { MultiOtpTimelineProvider.sharedPeriod(of: visibleItems.map(\.period)) }
 
     var body: some View {
         if entry.items.isEmpty {
@@ -273,19 +291,19 @@ struct MultiOtpWidgetEntryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            let shared = sharedWindow
+            let shared = sharedPeriod
             VStack(spacing: 0) {
-                if let shared {
+                if let window = visibleItems.first(where: { $0.period == shared })?.window {
                     HStack {
                         Spacer()
-                        CountdownText(window: shared, width: 40)
+                        CountdownText(window: window, width: 40)
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                     }
                 }
                 ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { Divider() }
-                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id, showsCountdown: item.window != shared)
+                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id, showsCountdown: item.period != shared)
                         .frame(maxHeight: .infinity)
                 }
             }
