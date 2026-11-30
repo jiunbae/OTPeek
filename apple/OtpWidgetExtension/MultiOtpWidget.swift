@@ -102,6 +102,8 @@ struct OtpRowItem: Identifiable {
     let issuer: String
     let accountName: String
     let code: String
+    /// 코드 주기(초, 0 은 기본값 30 으로 정규화). 위젯 공용 카운트다운을 맡을 주기를 고를 때 쓴다.
+    let period: UInt32
     /// 현재 코드 구간(카운트다운용). 행마다 주기가 다를 수 있다.
     let window: ClosedRange<Date>
     /// 남은 시간이 경고 기준 미만인지(빨간색).
@@ -116,6 +118,13 @@ struct MultiOtpTimelineProvider: TimelineProvider {
     /// 패밀리별로 보이는 행 수. 엔트리에는 보이는 계정만 담는다(안 보이는 행까지 담으면 엔트리가
     /// 커져 아카이브 한도에 빨리 닿는다).
     static func rowCount(for family: WidgetFamily) -> Int { family == .systemLarge ? 6 : 3 }
+
+    /// 위젯 공용 카운트다운을 맡을 주기: 가장 많은 행의 주기, 동률이면 짧은 쪽. 주기만 보므로
+    /// 엔트리 시각과 무관하게 같은 행들이 계속 공용 카운트다운을 쓴다.
+    static func sharedPeriod(of periods: [UInt32]) -> UInt32? {
+        let counts = Dictionary(periods.map { ($0, 1) }, uniquingKeysWith: +)
+        return counts.min { a, b in a.value != b.value ? a.value > b.value : a.key < b.key }?.key
+    }
 
     func placeholder(in context: Context) -> MultiOtpEntry {
         MultiOtpEntry(date: Date(), items: MultiOtpTimelineProvider.sampleItems)
@@ -147,8 +156,10 @@ struct MultiOtpTimelineProvider: TimelineProvider {
             let icons = faviconMap(for: accounts)
 
             // 모든 행의 코드 교체 순간에만 엔트리를 두고, 피드백 창이 끝나는 순간에도 하나 더 둬
-            // 체크마크를 걷어낸다. 행이 많아 엔트리 하나가 크므로(행당 약 17KB) 아카이브 한도 안에
+            // 체크마크를 걷어낸다. 행이 많아 엔트리 하나가 크므로(아이콘 비트맵 포함) 아카이브 한도 안에
             // 들도록 경고색 엔트리는 생략하고 개수를 제한한다(30초 계정 기준 medium 40분, large 30분).
+            // 실측(iOS 시뮬레이터, 공용 카운트다운): medium 80엔트리 1.9MB, large 6행 60엔트리 2.5MB.
+            // Mac 데스크톱은 같은 타임라인이 약 3배로 아카이브된다.
             let dates = OtpTimeline.entryDates(
                 from: Date(),
                 periods: accounts.map(\.period),
@@ -180,7 +191,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
         var map: [String: Data] = [:]
         for a in accounts {
             if let dom = FaviconProvider.domain(for: a), let data = FaviconProvider.cachedData(for: dom) {
-                map[a.id] = OtpTimeline.thumbnail(data)
+                map[a.id] = OtpTimeline.thumbnail(data, points: OtpTimeline.listIconPoints)
             }
         }
         return map
@@ -203,6 +214,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
                 issuer: account.issuerText.isEmpty ? account.accountName : account.issuerText,
                 accountName: account.accountName,
                 code: account.generateCode(at: date) ?? "------",
+                period: account.period == 0 ? 30 : account.period,
                 window: OtpTimeline.window(period: account.period, at: date),
                 isWarning: OtpTimeline.isWarning(period: account.period, at: date),
                 iconData: icons[account.id]
@@ -214,9 +226,9 @@ struct MultiOtpTimelineProvider: TimelineProvider {
     static var sampleItems: [OtpRowItem] {
         let sampleWindow = OtpTimeline.window(period: 30, at: Date())
         return [
-            OtpRowItem(id: "1", initial: "G", color: "#4285F4", issuer: "Google", accountName: "me@gmail.com", code: "123456", window: sampleWindow, isWarning: false),
-            OtpRowItem(id: "2", initial: "A", color: "#FF9500", issuer: "Amazon", accountName: "me@me.com", code: "482915", window: sampleWindow, isWarning: false),
-            OtpRowItem(id: "3", initial: "G", color: "#24292E", issuer: "GitHub", accountName: "octocat", code: "705513", window: sampleWindow, isWarning: false),
+            OtpRowItem(id: "1", initial: "G", color: "#4285F4", issuer: "Google", accountName: "me@gmail.com", code: "123456", period: 30, window: sampleWindow, isWarning: false),
+            OtpRowItem(id: "2", initial: "A", color: "#FF9500", issuer: "Amazon", accountName: "me@me.com", code: "482915", period: 30, window: sampleWindow, isWarning: false),
+            OtpRowItem(id: "3", initial: "G", color: "#24292E", issuer: "GitHub", accountName: "octocat", code: "705513", period: 30, window: sampleWindow, isWarning: false),
         ]
     }
 }
@@ -247,6 +259,15 @@ struct MultiOtpWidgetEntryView: View {
     /// 패밀리별 표시 행 수(타임라인이 담는 계정 수와 같다).
     private var rowCount: Int { MultiOtpTimelineProvider.rowCount(for: family) }
 
+    private var visibleItems: [OtpRowItem] { Array(entry.items.prefix(rowCount)) }
+
+    /// 공용 카운트다운을 맡을 주기(가장 많은 행의 주기). 타이머 Text 는 엔트리마다 무겁게
+    /// 아카이브돼, 행마다 두면 3행 x 80엔트리 목록이 iOS 4.3MB / Mac 12.8MB 가 되어 Mac 에서
+    /// 한도를 넘겼다(공용 하나면 iOS 1.9MB). 그래서 위젯 전체에 타이머를 하나만 둔다.
+    /// 다른 주기의 행은 실시간 타이머 대신 주기("60s")만 정적으로 보인다. 행 타이머를 더하면 그만큼
+    /// 엔트리를 줄여야 하고, 그러면 리로드가 잦아져 만료된 코드가 남을 위험이 커진다.
+    private var sharedPeriod: UInt32? { MultiOtpTimelineProvider.sharedPeriod(of: visibleItems.map(\.period)) }
+
     var body: some View {
         if entry.items.isEmpty {
             VStack(spacing: 6) {
@@ -259,10 +280,19 @@ struct MultiOtpWidgetEntryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            let shared = sharedPeriod
             VStack(spacing: 0) {
-                ForEach(Array(entry.items.prefix(rowCount).enumerated()), id: \.element.id) { index, item in
+                if let window = visibleItems.first(where: { $0.period == shared })?.window {
+                    HStack {
+                        Spacer()
+                        CountdownText(window: window, width: 40)
+                            .font(.system(size: 9))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                     if index > 0 { Divider() }
-                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id)
+                    OtpWidgetRow(item: item, copied: entry.copiedId == item.id, labelsPeriod: item.period != shared)
                         .frame(maxHeight: .infinity)
                 }
             }
@@ -314,17 +344,22 @@ struct WidgetAccountIcon: View {
 struct OtpWidgetRow: View {
     let item: OtpRowItem
     var copied: Bool = false
+    /// 위젯 공용 카운트다운과 주기가 다른 행이면 이름 앞에 주기("60s · ")를 붙인다.
+    /// 행에는 실시간 타이머를 두지 않는다(공용 카운트다운 하나만).
+    var labelsPeriod: Bool = false
 
     var body: some View {
         Button(intent: CopyCodeIntent(accountId: item.id)) {
             HStack(spacing: 10) {
-                WidgetAccountIcon(iconData: item.iconData, initial: item.initial, color: item.color, size: 26)
+                WidgetAccountIcon(iconData: item.iconData, initial: item.initial, color: item.color, size: OtpTimeline.listIconPoints)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.issuer)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text(item.accountName)
+                    // 공용 카운트다운과 주기가 다른 행은 주기를 이름 앞에 붙인다(긴 이름이 잘려도 남게).
+                    // 별도 뷰(분기)를 두면 쓰이지 않는 분기도 엔트리마다 아카이브돼 목록이 14% 커진다(실측).
+                    Text(labelsPeriod ? "\(item.period)s · \(item.accountName)" : item.accountName)
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -348,9 +383,6 @@ struct OtpWidgetRow: View {
                             .monospacedDigit()
                             .lineLimit(1)
                             .foregroundColor(item.isWarning ? .red : .primary)
-                        CountdownText(window: item.window, width: 40)
-                            .font(.system(size: 9))
-                            .foregroundColor(item.isWarning ? .red : .secondary)
                     }
                 }
             }

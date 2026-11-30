@@ -93,10 +93,26 @@ extension OtpTimeline {
 // MARK: - Icon thumbnail
 
 extension OtpTimeline {
-    /// 위젯 아이콘용 썸네일(최대 maxPixel px PNG). 엔트리마다 아이콘이 아카이브되므로 큰 이미지는
-    /// 이미지 면적 한도(imageTooLarge)에 걸려 타임라인 저장이 통째로 실패한다(iPhone 에서 확인).
-    static func thumbnail(_ data: Data?, maxPixel: Int = 96) -> Data? {
-        FaviconProvider.downscaled(data, maxPixel: maxPixel)
+    /// 목록 위젯 행 아이콘 크기(pt).
+    static let listIconPoints: CGFloat = 26
+
+    /// 단일 계정 위젯 아이콘 크기(pt). 뷰와 썸네일이 같은 값을 쓴다.
+    static func singleIconPoints(for family: WidgetFamily) -> CGFloat {
+        family == .systemMedium ? 44 : 32
+    }
+
+    /// 위젯 아이콘용 썸네일. 시스템은 엔트리마다 이미지를 압축하지 않은 비트맵으로 아카이브한다
+    /// (Mac 에서 96px 하나가 약 45KB). 그래서 픽셀 수가 곧 아카이브 크기이고, 3행 x 80엔트리
+    /// 목록 위젯이 12.8MB 가 되어 한도(약 11MB)를 넘겨 거부됐다(Mac TestFlight 1.1.1(29)에서 확인).
+    /// 큰 원본은 imageTooLarge 로도 실패한다(iPhone). 표시 크기(pt x 화면 배율)보다 크게 넣지 않고,
+    /// 단일 위젯처럼 엔트리가 많은 경우를 위해 상한도 둔다.
+    static func thumbnail(_ data: Data?, points: CGFloat) -> Data? {
+        #if os(macOS)
+        let scale: CGFloat = 2, cap = 64
+        #else
+        let scale: CGFloat = 3, cap = 96
+        #endif
+        return FaviconProvider.downscaled(data, maxPixel: min(cap, Int((points * scale).rounded(.up))))
     }
 }
 

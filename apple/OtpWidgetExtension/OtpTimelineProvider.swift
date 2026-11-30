@@ -26,7 +26,7 @@ struct OtpTimelineProvider: TimelineProvider {
 
             // 파비콘이 캐시에 없으면 받아 둔다(설정 on 일 때).
             await FaviconStore.shared.prefetch(account)
-            let iconData = OtpTimeline.thumbnail(FaviconProvider.cachedData(for: account))
+            let iconData = OtpTimeline.thumbnail(FaviconProvider.cachedData(for: account), points: OtpTimeline.singleIconPoints(for: context.family))
 
             // 코드가 바뀌는 순간/경고 진입 순간에만 엔트리를 두고, 다 쓰면 다시 받는다.
             let dates = OtpTimeline.entryDates(from: Date(), periods: [account.period], maxCount: OtpTimeline.singleMaxEntries)
