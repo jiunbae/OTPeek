@@ -6,7 +6,8 @@ to `main`. GitHub Actions contains the Windows CI and CLI release workflows.
 
 > **Accounts & secrets you must supply** — none of these live in the repo:
 > - Apple Developer Program membership (Team `728FW73BS8`) + App Store Connect app record
-> - Distribution certificates / provisioning (Xcode "Automatic signing" can manage these)
+> - Apple Distribution and Mac Installer Distribution certificates, plus the four
+>   App Store provisioning profiles named in `apple/project.yml` (signing is manual)
 > - Microsoft Partner Center registration + a reserved app identity
 > - A code-signing certificate for sideloaded MSIX (Store submissions are re-signed by MS)
 
@@ -41,18 +42,29 @@ targets for universal macOS, iOS device, and arm64 iOS simulator builds.
    (cd apple && xcodegen generate)
    ```
 
-2. **Archive** (repeat per scheme: `Otpeek-macOS`, `Otpeek-iOS`)
+2. **Archive** (repeat per scheme: `Otpeek-macOS`, `Otpeek-iOS`). Signing is manual:
+   `apple/project.yml` sets `Apple Distribution` and a named App Store profile for the
+   app and widget on each platform, so those profiles must be installed. Run `umask 022`
+   first (see pitfalls). If the identity is in a separate keychain, pass
+   `OTHER_CODE_SIGN_FLAGS="--keychain <path>"`.
    ```bash
+   umask 022
    xcodebuild -project apple/Otpeek.xcodeproj \
-     -scheme Otpeek-macOS -configuration Release \
+     -scheme Otpeek-macOS -configuration Release -destination 'generic/platform=macOS' \
      -archivePath build/Otpeek-macOS.xcarchive archive
    ```
+   (For `Otpeek-iOS` use `-destination 'generic/platform=iOS'`.)
 
-3. **Export & upload** using the committed [`apple/ExportOptions.plist`](../apple/ExportOptions.plist)
+3. **Export & upload** with the platform's committed export options,
+   [`apple/ExportOptions-macOS.plist`](../apple/ExportOptions-macOS.plist) or
+   [`apple/ExportOptions-iOS.plist`](../apple/ExportOptions-iOS.plist). They use the same
+   profile names as `project.yml`; the macOS one also signs the `.pkg` with the
+   "3rd Party Mac Developer Installer" identity (Apple's portal calls the certificate
+   "Mac Installer Distribution").
    ```bash
    xcodebuild -exportArchive \
      -archivePath build/Otpeek-macOS.xcarchive \
-     -exportOptionsPlist apple/ExportOptions.plist \
+     -exportOptionsPlist apple/ExportOptions-macOS.plist \
      -exportPath build/export
    xcrun altool --upload-app -f build/export/*.pkg -t macos \
      --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"   # or use Transporter
@@ -70,6 +82,46 @@ targets for universal macOS, iOS device, and arm64 iOS simulator builds.
       `group.com.otpeek.app`, and the `iCloud.com.otpeek.app` CloudKit container exist on the team.
 - [ ] `ITSAppUsesNonExemptEncryption = false` is set (it is) — standard crypto only.
 - [ ] Screenshots for every required device class.
+- [ ] `CURRENT_PROJECT_VERSION` is higher than every build already uploaded for this
+      version. App Store Connect rejects a duplicate build number. Once a version is
+      released, its train is closed, so the next upload also needs a new `MARKETING_VERSION`.
+- [ ] Widget changes pass `apple/scripts/widget-archive-check.sh` (docs/TESTING.md).
+      An oversized timeline leaves the widget as a placeholder, and the Mac fails first.
+
+### Signing from a temporary keychain
+
+To keep release identities out of the login keychain, import them into a
+temporary keychain for the release and delete it afterwards. Export finds
+identities only through the keychain search list.
+```bash
+security create-keychain -p "$KC_PW" "$KC"
+security unlock-keychain -p "$KC_PW" "$KC"
+security import dist.p12 -k "$KC" -P "$P12_PW" -T /usr/bin/codesign -T /usr/bin/productbuild
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KC"
+# right before archive and export: put it first, keep the existing entries
+# (word splitting assumes keychain paths without spaces, which is the usual case)
+security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d ' "')
+# afterwards: remove only this keychain from the list, then delete it
+security list-keychains -d user -s $(security list-keychains -d user | tr -d ' "' | grep -vxF "$KC")
+security delete-keychain "$KC"
+```
+The installer identity can live in a second temporary keychain handled the same way.
+
+### Known pitfalls
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| macOS upload rejected with error 90255 (invalid file permissions) | In the 1.1.1 release the archive was built under `umask 077`, so the `.pkg` held files only their owner could read | Run `umask 022` before building and exporting |
+| Export fails with `errSecInternalComponent` | Common causes: a locked keychain, a missing partition list, or (in the 1.1.1 release) another process rewriting the search list mid-build | Unlock and set the partition list as above; re-add the keychain right before export |
+| Submission refused: `ageRatingDeclarations` missing `socialMedia` | Apple added required age-rating questions | Answer them on the editable app info (App Store Connect → App Information → Age Rating, or the `appInfos/{id}/ageRatingDeclaration` API). OTPeek has no social features, so "No" |
+| Submission needs "What's New" | A new version starts with empty release notes in each locale | Fill `whatsNew` for every locale (en-US, ko) before submitting |
+| Mac widget asks for keychain access after switching between the TestFlight and App Store builds | The two builds have different signatures. On macOS the vault master key (VMK) is in the file-based login keychain (not the data protection keychain), whose per-item access list names the old one | Expected once per switch; choose Always Allow |
+| Mac desktop widget stays a placeholder on a development Mac, NotificationCenter logs `bundleStubNotSupported` | LaunchServices still registers old or deleted development copies of OTPeek.app | `lsregister -u` each stale app and `.appex` path, `lsregister -f /Applications/OTPeek.app`, then `pluginkit -e use -i com.otpeek.app.widget` (see below) |
+
+`lsregister` lives at
+`/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister`;
+`lsregister -dump | grep -iE 'path:.*OTPeek\.app'` lists the registered copies. Leave
+`/Applications/OTPeek.app` and the App Store placeholder under `Daemon Containers` alone.
 
 ---
 

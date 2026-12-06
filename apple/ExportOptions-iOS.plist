@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Export options for `xcodebuild -exportArchive` of the Otpeek-iOS archive.
+  Signing is manual (see apple/project.yml); profile names match the
+  PROVISIONING_PROFILE_SPECIFIER values there. See docs/RELEASE.md.
+-->
+<plist version="1.0">
+<dict>
+    <key>method</key>
+    <string>app-store-connect</string>
+    <key>teamID</key>
+    <string>728FW73BS8</string>
+    <key>signingStyle</key>
+    <string>manual</string>
+    <key>signingCertificate</key>
+    <string>Apple Distribution</string>
+    <key>provisioningProfiles</key>
+    <dict>
+        <key>com.otpeek.app</key>
+        <string>OTPeek iOS AppStore 2026-07</string>
+        <key>com.otpeek.app.widget</key>
+        <string>OTPeek Widget iOS AppStore 2026-07</string>
+    </dict>
+    <key>uploadSymbols</key>
+    <true/>
+    <key>destination</key>
+    <string>export</string>
+</dict>
+</plist>
