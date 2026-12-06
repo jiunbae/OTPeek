@@ -77,6 +77,33 @@ xcodebuild -project Otpeek.xcodeproj -scheme Otpeek-macOS build CODE_SIGNING_ALL
       if the widget shows an unlock error, reconcile the access-group string in
       both entitlements files with your Team ID)
 
+### Widget timeline archive size
+
+WidgetKit rejects a timeline whose archive is too large ("too large timeline
+archive" in the `chronod` log), and the widget stays a redacted placeholder. The
+Mac desktop archives the same timeline about 3x larger than iOS, and it
+rejected 12.8MB while 5.6MB passed (#25), so iOS archives are held to a 3.5MB
+budget. Run this after any change to widget views, entry counts, or icons:
+
+```bash
+apple/scripts/widget-archive-check.sh
+```
+
+It erases and reuses one simulator (`otpeek-widget-check`), installs a Debug
+build, creates a vault with six accounts, adds the OTP List widget in medium
+and large sizes, restarts the simulator, and fails if an archive is over budget
+or rejected. It shuts the simulator down at the end. Reference sizes (iOS 27 simulator, 2026-12):
+medium 1.90MB, large 2.46MB.
+
+Options: `WIDGET_ARCHIVE_BUDGET_BYTES`, `WIDGET_CHECK_SIZES` (`medium,large`),
+`WIDGET_CHECK_DEVICE_TYPE` (`iPhone 17`, used only when the simulator is first
+created), and `WIDGET_CHECK_KEEP=1` to leave the simulator booted.
+
+While the widget gallery shows a live preview of a size that is already on the
+Home Screen, that size's archive temporarily doubles (medium 3.72MB, large
+4.83MB on iOS) until a reload about five minutes later. The script restarts the
+simulator after adding the widgets so it measures the steady state.
+
 ## 2. Windows
 
 Prereqs: VS 2022 (.NET Desktop + Windows App SDK), .NET 8 SDK, Rust MSVC:
