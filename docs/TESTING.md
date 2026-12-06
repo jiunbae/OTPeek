@@ -102,7 +102,9 @@ created), and `WIDGET_CHECK_KEEP=1` to leave the simulator booted.
 While the widget gallery shows a live preview of a size that is already on the
 Home Screen, that size's archive temporarily doubles (medium 3.72MB, large
 4.83MB on iOS) until a reload about five minutes later. The script restarts the
-simulator after adding the widgets so it measures the steady state.
+simulator after adding the widgets so it measures the steady state. macOS keeps
+gallery previews as separate snapshots, so its archive does not grow (#26), and
+the doubled iOS sizes stay below the 6.4MB that iOS accepted in steady state.
 
 ## 2. Windows
 
