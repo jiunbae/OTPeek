@@ -49,3 +49,4 @@ apple/fastlane/Preview.html
 apple/fastlane/test_output/
 apple/build/
 **/*.p8
+apple/WidgetCheck/WidgetCheck.xcodeproj/
