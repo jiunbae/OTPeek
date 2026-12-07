@@ -160,7 +160,7 @@ public final class KeychainHelper {
     /// Builds before 2026-12 stored items in the login keychain. The app copies such
     /// an item into the shared keychain the first time it reads it, then deletes the
     /// old copy. The widget never touches the login keychain, because that is what
-    /// raised the password prompt; it shows the locked state until the app has run.
+    /// raised the password prompt; it shows no codes until the app has run.
     private func migrateFromLoginKeychain(_ account: String) -> Data? {
         guard !Self.isAppExtension else { return nil }
         let query: [String: Any] = [
