@@ -6,7 +6,7 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use otpeek_core::{HashAlgorithm, OtpAccount, OtpType};
-use otpeek_vault::{import_backup_v1, Vault, VaultError};
+use otpeek_vault::{drop_v1_duplicates, import_backup_v1, Vault, VaultError};
 
 const NOW: i64 = 1_730_000_000_000;
 const NINETY_DAYS_MS: i64 = 90 * 24 * 60 * 60 * 1000;
@@ -501,4 +501,45 @@ fn concurrent_saves_reject_one_stale_snapshot_and_allow_reload() {
         3
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn v1_duplicates_are_dropped_before_merge() {
+    let json = r##"{
+        "accounts": [
+            { "type": "totp", "secret": "jbsw y3dp ehpk 3pxp", "issuer": "GitHub",
+              "accountName": "user@example.com", "folderId": "f-work" },
+            { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "issuer": "GitHub",
+              "accountName": "other@example.com" }
+        ],
+        "folders": [
+            { "id": "f-work", "name": "Work" },
+            { "name": "Personal" },
+            { "name": "Fresh" }
+        ]
+    }"##;
+    let backup = make_v1_backup(json, "pw");
+    let existing = import_backup_v1(&backup, "pw", NOW).unwrap();
+    let mut existing = existing;
+    // The vault already has the first account (stored normalized) and folders
+    // named Work (same id) and Personal (minted id from an earlier import).
+    existing.accounts.truncate(1);
+    existing.folders.truncate(2);
+
+    let mut again = import_backup_v1(&backup, "pw", NOW).unwrap();
+    assert_eq!(drop_v1_duplicates(&mut again, &existing), 1);
+    let names: Vec<_> = again
+        .accounts
+        .iter()
+        .map(|a| a.account_name.as_str())
+        .collect();
+    assert_eq!(names, ["other@example.com"]);
+    let folders: Vec<_> = again.folders.iter().map(|f| f.name.as_str()).collect();
+    // Work keeps its id (the merge skips it by id); Personal's minted twin is dropped.
+    assert_eq!(folders, ["Work", "Fresh"]);
+
+    // A deleted local copy does not count as existing.
+    existing.accounts[0].deleted_at = Some(NOW);
+    let mut third = import_backup_v1(&backup, "pw", NOW).unwrap();
+    assert_eq!(drop_v1_duplicates(&mut third, &existing), 0);
 }

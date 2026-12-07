@@ -803,6 +803,50 @@ fn normalize_secret(secret: &str) -> String {
         .to_uppercase()
 }
 
+/// Legacy v1 backups carry no account ids, so [`import_backup_v1`] mints new ones on
+/// every import and an id-based merge would add the same accounts again. Before
+/// merging a v1 payload, drop:
+/// - accounts that already exist live in `existing` (same type, secret, issuer and
+///   account name), and
+/// - folders that only got an id at import time (no imported account points at them,
+///   and `existing` has no folder with that id) whose name a live folder already uses.
+///
+/// Returns how many accounts were dropped.
+pub fn drop_v1_duplicates(imported: &mut VaultPayload, existing: &VaultPayload) -> usize {
+    fn key(a: &OtpAccount) -> (String, String, String, String) {
+        (
+            format!("{:?}", a.otp_type),
+            normalize_secret(&a.secret),
+            a.issuer.as_deref().unwrap_or("").trim().to_string(),
+            a.account_name.trim().to_string(),
+        )
+    }
+    let live: std::collections::HashSet<_> = existing
+        .accounts
+        .iter()
+        .filter(|a| a.deleted_at.is_none())
+        .map(key)
+        .collect();
+    let before = imported.accounts.len();
+    imported.accounts.retain(|a| !live.contains(&key(a)));
+    let dropped = before - imported.accounts.len();
+
+    let referenced: std::collections::HashSet<String> = imported
+        .accounts
+        .iter()
+        .filter_map(|a| a.folder_id.clone())
+        .collect();
+    imported.folders.retain(|f| {
+        let minted = !referenced.contains(&f.id) && !existing.folders.iter().any(|e| e.id == f.id);
+        let name_taken = existing
+            .folders
+            .iter()
+            .any(|e| e.deleted_at.is_none() && e.name.trim() == f.name.trim());
+        !(minted && name_taken)
+    });
+    dropped
+}
+
 /// Import a legacy v1 .otpbackup (docs/BACKUP_FORMAT.md: "OTPB" magic,
 /// PBKDF2-SHA256 100k, AES-256-GCM; RFC 3339 timestamps → epoch ms).
 pub fn import_backup_v1(

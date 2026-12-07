@@ -1007,7 +1007,12 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
     };
 
     let payload = if legacy {
-        otpeek_vault::import_backup_v1(&data, &pw, now_ms())?
+        let mut payload = otpeek_vault::import_backup_v1(&data, &pw, now_ms())?;
+        if merge {
+            // v1 has no account ids; skip accounts this vault already has.
+            otpeek_vault::drop_v1_duplicates(&mut payload, session.vault.payload());
+        }
+        payload
     } else {
         Vault::open_with_password(&data, &pw)?.payload().clone()
     };
