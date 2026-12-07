@@ -533,9 +533,10 @@ fn v1_duplicates_are_dropped_before_merge() {
     existing.folders[1].name = "home".into();
 
     let mut again = import_backup_v1(&backup, "pw", NOW).unwrap();
-    // Drops the existing account and the in-backup case/space duplicate; keeps the
-    // 8-digit variant, which is a different account.
-    assert_eq!(drop_v1_duplicates(&mut again, &existing), 2);
+    // The import already collapsed the in-backup case/space duplicate.
+    assert_eq!(again.accounts.len(), 3);
+    // Drops the account the vault has; keeps the 8-digit variant, a different account.
+    assert_eq!(drop_v1_duplicates(&mut again, &existing), 1);
     let kept: Vec<_> = again
         .accounts
         .iter()
@@ -555,5 +556,59 @@ fn v1_duplicates_are_dropped_before_merge() {
     // A deleted local copy does not count as existing.
     existing.accounts[0].deleted_at = Some(NOW);
     let mut third = import_backup_v1(&backup, "pw", NOW).unwrap();
-    assert_eq!(drop_v1_duplicates(&mut third, &existing), 1);
+    assert_eq!(drop_v1_duplicates(&mut third, &existing), 0);
+}
+
+#[test]
+fn v1_import_ids_are_stable_for_the_same_file() {
+    let json = r##"{
+        "accounts": [
+            { "type": "totp", "secret": "JBSWY3DPEHPK3PXP", "issuer": "GitHub",
+              "accountName": "user@example.com" },
+            { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "accountName": "other" }
+        ],
+        "folders": [ { "name": "No id" } ]
+    }"##;
+    let backup = make_v1_backup(json, "pw");
+    let first = import_backup_v1(&backup, "pw", NOW).unwrap();
+    let second = import_backup_v1(&backup, "pw", NOW + 1).unwrap();
+    let ids = |p: &otpeek_vault::VaultPayload| {
+        (
+            p.accounts.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
+            p.folders.iter().map(|f| f.id.clone()).collect::<Vec<_>>(),
+        )
+    };
+    assert_eq!(
+        ids(&first),
+        ids(&second),
+        "same file → same ids on every import"
+    );
+    assert_ne!(first.accounts[0].id, first.accounts[1].id);
+    // Ids parse as UUIDs and do not contain the secret.
+    for a in &first.accounts {
+        assert!(uuid::Uuid::parse_str(&a.id).is_ok());
+        assert!(!a.id.to_uppercase().contains(&a.secret[..8]));
+    }
+    // Another file (different salt) gives different ids; local dedupe covers that case.
+    let other = import_backup_v1(&make_v1_backup(json, "pw"), "pw", NOW).unwrap();
+    assert_ne!(other.accounts[0].id, first.accounts[0].id);
+}
+
+#[test]
+fn v1_import_keeps_one_of_each_derived_folder_and_separates_fields() {
+    let json = r##"{
+        "accounts": [
+            { "type": "totp", "secret": "JBSWY3DPEHPK3PXP", "issuer": "a|b", "accountName": "c" },
+            { "type": "totp", "secret": "JBSWY3DPEHPK3PXP", "issuer": "a", "accountName": "b|c" }
+        ],
+        "folders": [ { "name": "Work" }, { "name": " work " }, { "name": "Home" } ]
+    }"##;
+    let payload = import_backup_v1(&make_v1_backup(json, "pw"), "pw", NOW).unwrap();
+    assert_eq!(payload.accounts.len(), 2, "different accounts stay apart");
+    let names: Vec<_> = payload.folders.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Work", "Home"],
+        "same-name id-less folders collapse"
+    );
 }

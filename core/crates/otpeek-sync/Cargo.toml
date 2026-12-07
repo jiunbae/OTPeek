@@ -15,3 +15,9 @@ serde_json.workspace = true
 thiserror.workspace = true
 ureq = { workspace = true, optional = true }
 base64 = { version = "0.22", optional = true }
+
+[dev-dependencies]
+aes-gcm.workspace = true
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+sha2.workspace = true
+rand.workspace = true

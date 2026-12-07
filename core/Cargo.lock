@@ -1273,11 +1273,15 @@ dependencies = [
 name = "otpeek-sync"
 version = "2.1.0"
 dependencies = [
+ "aes-gcm",
  "base64",
  "otpeek-core",
  "otpeek-vault",
+ "pbkdf2",
+ "rand",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.18",
  "ureq",
 ]
@@ -1291,6 +1295,7 @@ dependencies = [
  "base64",
  "chrono",
  "fd-lock",
+ "hmac",
  "otpeek-core",
  "pbkdf2",
  "rand",

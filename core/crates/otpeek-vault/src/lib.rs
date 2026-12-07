@@ -814,18 +814,7 @@ fn normalize_secret(secret: &str) -> String {
 ///
 /// Returns how many accounts were dropped.
 pub fn drop_v1_duplicates(imported: &mut VaultPayload, existing: &VaultPayload) -> usize {
-    fn key(a: &OtpAccount) -> String {
-        format!(
-            "{:?}|{}|{:?}|{}|{}|{}|{}",
-            a.otp_type,
-            normalize_secret(&a.secret),
-            a.algorithm,
-            a.digits,
-            a.period,
-            a.issuer.as_deref().unwrap_or("").trim().to_lowercase(),
-            a.account_name.trim().to_lowercase(),
-        )
-    }
+    let key = v1_identity;
     let mut seen: std::collections::HashSet<String> = existing
         .accounts
         .iter()
@@ -862,6 +851,46 @@ pub fn drop_v1_duplicates(imported: &mut VaultPayload, existing: &VaultPayload) 
         }
     }
     dropped
+}
+
+/// What makes two v1 accounts the same account: type, secret, algorithm, digits and
+/// period, with issuer and account name compared without case or surrounding spaces.
+fn v1_identity(a: &OtpAccount) -> String {
+    // Length-prefix the free-text fields so "a|b" + "c" never equals "a" + "b|c".
+    let issuer = a.issuer.as_deref().unwrap_or("").trim().to_lowercase();
+    let name = a.account_name.trim().to_lowercase();
+    format!(
+        "{:?}|{}|{:?}|{}|{}|{}:{}|{}:{}",
+        a.otp_type,
+        normalize_secret(&a.secret),
+        a.algorithm,
+        a.digits,
+        a.period,
+        issuer.len(),
+        issuer,
+        name.len(),
+        name,
+    )
+}
+
+/// v1 accounts (and folders saved without an id) have no id, so derive one that is
+/// the same on every device importing the same backup: HMAC-SHA256 under the file's
+/// PBKDF2 key over the entity's identity, shaped as a UUID. Two devices that import
+/// the file before syncing then hold the same ids and the sync merge keeps one copy.
+/// Keying by the file key keeps the id from being a hash of the secret alone.
+fn v1_derived_id(file_key: &[u8; 32], kind: &str, identity: &str) -> String {
+    use hmac::{Hmac, Mac};
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(file_key).expect("any key length");
+    mac.update(b"otpeek v1 import id\0");
+    mac.update(kind.as_bytes());
+    mac.update(b"\0");
+    mac.update(identity.as_bytes());
+    let digest = mac.finalize().into_bytes();
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    uuid::Builder::from_custom_bytes(bytes)
+        .into_uuid()
+        .to_string()
 }
 
 /// Import a legacy v1 .otpbackup (docs/BACKUP_FORMAT.md: "OTPB" magic,
@@ -906,11 +935,11 @@ pub fn import_backup_v1(
     let v1 = V1Payload::parse(&plaintext)?;
     let default_ts = rfc3339_to_ms(&v1.exported_at, now_ms);
 
-    let accounts = v1
+    let mut accounts: Vec<OtpAccount> = v1
         .accounts
         .into_iter()
         .map(|a| OtpAccount {
-            id: uuid::Uuid::new_v4().to_string(),
+            id: String::new(),
             otp_type: a.otp_type,
             secret: normalize_secret(&a.secret),
             issuer: a.issuer,
@@ -930,11 +959,21 @@ pub fn import_backup_v1(
         })
         .collect();
 
-    let folders = v1
+    // Same account twice in one file → same derived id; keep the first.
+    let mut seen = std::collections::HashSet::new();
+    accounts.retain_mut(|a| {
+        a.id = v1_derived_id(&key, "account", &v1_identity(a));
+        seen.insert(a.id.clone())
+    });
+
+    let mut folder_ids = std::collections::HashSet::new();
+    let folders: Vec<OtpFolder> = v1
         .folders
         .into_iter()
         .map(|f| OtpFolder {
-            id: f.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+            id: f
+                .id
+                .unwrap_or_else(|| v1_derived_id(&key, "folder", &f.name.trim().to_lowercase())),
             name: f.name,
             icon: f.icon,
             color: f.color,
@@ -943,6 +982,8 @@ pub fn import_backup_v1(
             updated_at: default_ts,
             deleted_at: None,
         })
+        // Folders saved without an id and the same name get the same derived id.
+        .filter(|f| folder_ids.insert(f.id.clone()))
         .collect();
 
     Ok(VaultPayload { accounts, folders })

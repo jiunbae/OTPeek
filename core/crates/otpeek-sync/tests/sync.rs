@@ -445,3 +445,90 @@ fn wrong_key_when_remote_encrypted_with_other_vmk() {
         other => panic!("expected Vault(WrongKey), got {other:?}"),
     }
 }
+
+// ---------------------------------------------------------------------------
+// Two devices importing the same legacy v1 backup before they sync
+// ---------------------------------------------------------------------------
+
+/// Encrypt a v1 .otpbackup with the documented layout (see otpeek-vault tests).
+fn make_v1_backup(payload_json: &str, password: &str) -> Vec<u8> {
+    use aes_gcm::aead::{Aead, KeyInit};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    use rand::RngCore;
+    let mut salt = [0u8; 32];
+    let mut nonce = [0u8; 12];
+    rand::rngs::OsRng.fill_bytes(&mut salt);
+    rand::rngs::OsRng.fill_bytes(&mut nonce);
+    let key = pbkdf2::pbkdf2_hmac_array::<sha2::Sha256, 32>(password.as_bytes(), &salt, 100_000);
+    let ct_and_tag = Aes256Gcm::new_from_slice(&key)
+        .unwrap()
+        .encrypt(Nonce::from_slice(&nonce), payload_json.as_bytes())
+        .unwrap();
+    let (ct, tag) = ct_and_tag.split_at(ct_and_tag.len() - 16);
+    let mut out = b"OTPB".to_vec();
+    out.extend_from_slice(&1u32.to_le_bytes());
+    out.extend_from_slice(&salt);
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(tag);
+    out.extend_from_slice(ct);
+    out
+}
+
+/// What the apps do on "Import backup" (merge) with a v1 file.
+fn import_v1_into(vault: &mut Vault, backup: &[u8]) {
+    let mut imported = otpeek_vault::import_backup_v1(backup, "legacy-pw", NOW).expect("import v1");
+    otpeek_vault::drop_v1_duplicates(&mut imported, vault.payload());
+    let local = vault.payload_mut();
+    for folder in imported.folders {
+        if !local.folders.iter().any(|f| f.id == folder.id) {
+            local.folders.push(folder);
+        }
+    }
+    for account in imported.accounts {
+        if !local.accounts.iter().any(|a| a.id == account.id) {
+            local.accounts.push(account);
+        }
+    }
+}
+
+#[test]
+fn same_v1_backup_imported_on_two_devices_merges_after_sync() {
+    let json = r##"{
+        "exportedAt": "2025-03-01T09:00:00Z",
+        "accounts": [
+            { "type": "totp", "secret": "JBSWY3DPEHPK3PXP", "issuer": "GitHub",
+              "accountName": "user@example.com", "folderId": "f-work" },
+            { "type": "hotp", "secret": "GEZDGNBVGY3TQOJQ", "accountName": "hotp", "counter": 5 }
+        ],
+        "folders": [ { "id": "f-work", "name": "Work" }, { "name": "No id" } ]
+    }"##;
+    let backup = make_v1_backup(json, "legacy-pw");
+
+    // Device A and device B share the vault key but have not synced yet.
+    let mut device_a = vault_with(vec![]);
+    let mut device_b = remote_sharing_key(&mut device_a);
+    import_v1_into(&mut device_a, &backup);
+    import_v1_into(&mut device_b, &backup);
+
+    let backend = InMemoryBackend::empty();
+    SyncEngine::sync(&mut device_a, &backend, NOW).expect("A pushes");
+    SyncEngine::sync(&mut device_b, &backend, NOW).expect("B merges");
+    SyncEngine::sync(&mut device_a, &backend, NOW).expect("A pulls");
+
+    for (name, vault) in [("A", &device_a), ("B", &device_b)] {
+        let live: Vec<_> = vault
+            .payload()
+            .accounts
+            .iter()
+            .filter(|a| a.deleted_at.is_none())
+            .collect();
+        assert_eq!(live.len(), 2, "device {name} has each v1 account once");
+        let folders: Vec<_> = vault
+            .payload()
+            .folders
+            .iter()
+            .filter(|f| f.deleted_at.is_none())
+            .collect();
+        assert_eq!(folders.len(), 2, "device {name} has each v1 folder once");
+    }
+}
