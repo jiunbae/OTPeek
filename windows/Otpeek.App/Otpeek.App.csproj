@@ -23,6 +23,11 @@
   -->
   <PropertyGroup Condition="'$(WindowsPackageType)' == 'MSIX'">
     <SelfContained>true</SelfContained>
+    <!-- Take the RID from Platform. Otherwise the SDK infers the build machine's RID,
+         which breaks arm64 packages built on x64 and the per-platform bundle builds. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(Platform)' == 'x86'">win-x86</RuntimeIdentifier>
   </PropertyGroup>
 
   <ItemGroup>
@@ -69,7 +74,7 @@
       <WidgetExeFiles Include="$(WidgetOutputPath)\Otpeek.Widget.runtimeconfig.json" />
       <WidgetExeFiles Include="$(WidgetOutputPath)\Templates\*.json" />
     </ItemGroup>
-    <Error Condition="'$(RuntimeIdentifier)' == ''" Text="MSIX packaging needs a RuntimeIdentifier (build with -p:Platform=x64 or arm64)." />
+    <Error Condition="'$(Platform)' != 'AnyCPU' and '$(RuntimeIdentifier)' != 'win-$(Platform.ToLowerInvariant())'" Text="MSIX packaging for Platform '$(Platform)' got RuntimeIdentifier '$(RuntimeIdentifier)'." />
     <Error Condition="!Exists('$(WidgetOutputPath)\Otpeek.Widget.exe')" Text="Widget build output not found at $(WidgetOutputPath)." />
     <Copy SourceFiles="@(WidgetExeFiles)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
     <!-- Copy Templates folder -->

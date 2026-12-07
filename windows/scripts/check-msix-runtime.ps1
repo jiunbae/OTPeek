@@ -25,7 +25,7 @@ function Read-Entry($zip, $name) {
 $failures = @()
 $bundleZip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $Bundle))
 try {
-    $appEntries = @($bundleZip.Entries | Where-Object { $_.Name -match '_(x64|arm64|x86)\.msix$' })
+    $appEntries = @($bundleZip.Entries | Where-Object { $_.Name -match '_(x64|arm64|x86)(_Debug)?\.msix$' })
     if ($appEntries.Count -eq 0) { throw "No architecture package inside $Bundle" }
     foreach ($appEntry in $appEntries) {
         $tmp = [IO.Path]::GetTempFileName()
