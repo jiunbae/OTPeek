@@ -229,7 +229,7 @@ public sealed partial class MainWindow : Window
                 args.Cancel = true;
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary)
             return;
 
         string icon = (iconBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "folder.fill";
@@ -268,7 +268,7 @@ public sealed partial class MainWindow : Window
             XamlRoot = Content.XamlRoot
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowQueuedAsync() == ContentDialogResult.Primary)
             _client.DeleteFolder(folder.id);
     }
 
@@ -360,7 +360,7 @@ public sealed partial class MainWindow : Window
                 CloseButtonText = "OK",
                 XamlRoot = Content.XamlRoot
             };
-            await dialog.ShowAsync();
+            await dialog.ShowQueuedAsync();
         }
     }
 

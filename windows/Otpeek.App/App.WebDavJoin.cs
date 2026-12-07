@@ -148,7 +148,7 @@ public partial class App
             }
         };
 
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
         if (joiningExisting && joined)
         {
             RefreshAutoSyncSchedule();

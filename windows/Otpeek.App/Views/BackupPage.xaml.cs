@@ -126,7 +126,7 @@ public sealed partial class BackupPage : Page
             XamlRoot = this.XamlRoot
         };
 
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await dialog.ShowQueuedAsync() == ContentDialogResult.Primary;
     }
 
     /// <summary>
@@ -184,7 +184,7 @@ public sealed partial class BackupPage : Page
         passwordBox.PasswordChanged += (_, _) => Validate();
         confirmBox.PasswordChanged += (_, _) => Validate();
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
         return result == ContentDialogResult.Primary && passwordBox.Password == confirmBox.Password
             ? passwordBox.Password
             : null;
@@ -212,7 +212,7 @@ public sealed partial class BackupPage : Page
             XamlRoot = this.XamlRoot
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
 
         if (result == ContentDialogResult.Primary)
             return passwordBox.Password;
@@ -230,6 +230,6 @@ public sealed partial class BackupPage : Page
             XamlRoot = this.XamlRoot
         };
 
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 }
