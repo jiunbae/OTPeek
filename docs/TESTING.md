@@ -159,6 +159,21 @@ an independent HMAC implementation at the second each screen was read:
   12 s with the right code (131 308). The first link-added account (Aardvark) did not appear
   within 12 s and only showed after the next change, so WidgetKit may hold an early reload.
 
+Update from 1.1.1 to 1.1.2 on macOS, checked on 2026-12-08 in the macos-test VM. TestFlight
+builds need an Apple ID, so the VM ran Debug builds of the same sources (e3ac4b4 as 1.1.1 (31),
+4cb990f as 1.1.2 (32)) signed with its development profile:
+
+- 1.1.1: a new vault with two accounts reopened without a password after a relaunch, with the
+  key in the login keychain. Adding the OTP Quick widget raised "OTPeek Widget wants to use your
+  confidential information stored in com.otpeek" again and again; after Deny the widget showed
+  "No Account".
+- After replacing the app with 1.1.2 and launching it once, the login keychain item was gone
+  and the second launch opened without a password. One more prompt appeared during the swap,
+  opened before the 1.1.2 widget process started, so it came from the 1.1.1 widget. After it
+  was dismissed and an account was added, the widget showed the new account's code
+  (848 270, then 571 275 after the 30 s boundary, both matching an independent HMAC
+  implementation) and no further prompt appeared.
+
 The v1 upgrade item has no distributed users to protect. The Apple apps before the Rust
 core (a .NET MAUI app from 2026-01-01, then the native `com.otpauthenticator.app` from
 2026-01-03) have no signing team, release tooling or tags in the history; TestFlight and the
