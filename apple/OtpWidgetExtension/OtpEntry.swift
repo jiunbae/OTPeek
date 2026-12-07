@@ -12,17 +12,19 @@ struct OtpEntry: TimelineEntry {
     let isWarning: Bool
     /// 공유 캐시에서 읽은 파비콘/로고(있으면). 없으면 이니셜 원.
     var iconData: Data? = nil
+    /// The vault exists but the widget cannot open it yet.
+    var isLocked = false
 
     var hasAccount: Bool {
         return account != nil
     }
 
     var displayIssuer: String {
-        return account?.issuerText ?? "No Account"
+        return account?.issuerText ?? (isLocked ? "Locked" : "No Account")
     }
 
     var displayAccountName: String {
-        return account?.accountName ?? "Add an account"
+        return account?.accountName ?? (isLocked ? "Open OTPeek to unlock" : "Add an account")
     }
 
     var displayCode: String {
@@ -61,6 +63,13 @@ struct OtpEntry: TimelineEntry {
             window: OtpTimeline.window(period: 30, at: Date()),
             isWarning: false
         )
+    }
+
+    /// 볼트는 있지만 열 수 없을 때
+    static var locked: OtpEntry {
+        var entry = empty
+        entry.isLocked = true
+        return entry
     }
 
     /// 빈 엔트리

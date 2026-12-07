@@ -93,6 +93,8 @@ struct MultiOtpEntry: TimelineEntry {
     let items: [OtpRowItem]
     /// 방금 복사돼 체크마크를 보여줄 행(있으면). 피드백 창이 지나면 nil.
     var copiedId: String? = nil
+    /// 볼트는 있지만 열 수 없음(키가 아직 옮겨지지 않았거나 없음) — 앱을 한 번 열어야 한다.
+    var isLocked = false
 }
 
 struct OtpRowItem: Identifiable {
@@ -131,14 +133,17 @@ struct MultiOtpTimelineProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (MultiOtpEntry) -> Void) {
-        completion(makeEntry(for: Date(), accounts: loadAccounts(limit: Self.rowCount(for: context.family))))
+        let (accounts, locked) = loadAccounts(limit: Self.rowCount(for: context.family))
+        var entry = makeEntry(for: Date(), accounts: accounts)
+        entry.isLocked = locked
+        completion(entry)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MultiOtpEntry>) -> Void) {
         Task {
-            let accounts = loadAccounts(limit: Self.rowCount(for: context.family))
+            let (accounts, locked) = loadAccounts(limit: Self.rowCount(for: context.family))
             guard !accounts.isEmpty else {
-                let entry = MultiOtpEntry(date: Date(), items: [])
+                let entry = MultiOtpEntry(date: Date(), items: [], isLocked: locked)
                 completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(OtpTimeline.retryInterval))))
                 return
             }
@@ -178,11 +183,13 @@ struct MultiOtpTimelineProvider: TimelineProvider {
     // MARK: - Private
 
     /// 즐겨찾기 우선, 그다음 정렬 순서. 최대 limit 개.
-    private func loadAccounts(limit: Int) -> [OtpAccount] {
-        let all = WidgetVault.openClient().map(WidgetVault.accounts(from:)) ?? []
+    /// 볼트를 열지 못하면 locked 를 함께 돌려준다.
+    private func loadAccounts(limit: Int) -> (accounts: [OtpAccount], locked: Bool) {
+        let result = WidgetVault.open()
+        let all = result.client.map(WidgetVault.accounts(from:)) ?? []
         let favorites = all.filter { $0.isFavorite }
         let others = all.filter { !$0.isFavorite }
-        return Array((favorites + others).prefix(limit))
+        return (Array((favorites + others).prefix(limit)), result.isLocked)
     }
 
     /// 계정 id → 캐시된 파비콘 데이터. 설정이 꺼져 있으면 빈 맵.
@@ -274,7 +281,7 @@ struct MultiOtpWidgetEntryView: View {
                 Image(systemName: "lock.shield")
                     .font(.title2)
                     .foregroundStyle(.secondary)
-                Text("No accounts")
+                Text(entry.isLocked ? "Open OTPeek to unlock" : "No accounts")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

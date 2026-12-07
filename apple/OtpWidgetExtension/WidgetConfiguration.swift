@@ -122,13 +122,15 @@ struct ConfigurableOtpEntry: TimelineEntry {
     let configuration: SelectAccountIntent
     /// 공유 캐시에서 읽은 파비콘/로고(있으면).
     var iconData: Data? = nil
+    /// 볼트는 있지만 열 수 없음(키가 아직 옮겨지지 않았거나 없음) — 앱을 한 번 열어야 한다.
+    var isLocked = false
 
     var displayIssuer: String {
-        account?.issuerText ?? "No Account"
+        account?.issuerText ?? (isLocked ? "Locked" : "No Account")
     }
 
     var displayAccountName: String {
-        account?.accountName ?? "Select an account"
+        account?.accountName ?? (isLocked ? "Open OTPeek to unlock" : "Select an account")
     }
 
     var displayCode: String {
@@ -164,13 +166,14 @@ struct ConfigurableOtpTimelineProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: SelectAccountIntent, in context: Context) async -> ConfigurableOtpEntry {
-        let account = getAccount(for: configuration)
-        return createEntry(for: Date(), account: account, configuration: configuration)
+        let (account, locked) = getAccount(for: configuration)
+        return createEntry(for: Date(), account: account, configuration: configuration, locked: locked)
     }
 
     func timeline(for configuration: SelectAccountIntent, in context: Context) async -> Timeline<ConfigurableOtpEntry> {
-        guard let account = getAccount(for: configuration) else {
-            let entry = createEntry(for: Date(), account: nil, configuration: configuration)
+        let (found, locked) = getAccount(for: configuration)
+        guard let account = found else {
+            let entry = createEntry(for: Date(), account: nil, configuration: configuration, locked: locked)
             return Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(OtpTimeline.retryInterval)))
         }
 
@@ -186,18 +189,19 @@ struct ConfigurableOtpTimelineProvider: AppIntentTimelineProvider {
         return Timeline(entries: entries, policy: .after(OtpTimeline.reloadDate(after: dates, periods: [account.period])))
     }
 
-    private func getAccount(for configuration: SelectAccountIntent) -> OtpAccount? {
-        guard let client = WidgetVault.openClient() else { return nil }
+    private func getAccount(for configuration: SelectAccountIntent) -> (account: OtpAccount?, locked: Bool) {
+        let result = WidgetVault.open()
+        guard let client = result.client else { return (nil, result.isLocked) }
         if let accountEntity = configuration.account {
             guard let account = client.getAccount(id: accountEntity.id), account.type == .totp else {
-                return nil
+                return (nil, false)
             }
-            return account
+            return (account, false)
         }
-        return WidgetVault.firstAccount(from: client)
+        return (WidgetVault.firstAccount(from: client), false)
     }
 
-    private func createEntry(for date: Date, account: OtpAccount?, configuration: SelectAccountIntent, iconData: Data? = nil) -> ConfigurableOtpEntry {
+    private func createEntry(for date: Date, account: OtpAccount?, configuration: SelectAccountIntent, iconData: Data? = nil, locked: Bool = false) -> ConfigurableOtpEntry {
         if let account = account {
             return ConfigurableOtpEntry(
                 date: date,
@@ -215,7 +219,8 @@ struct ConfigurableOtpTimelineProvider: AppIntentTimelineProvider {
                 code: "------",
                 window: OtpTimeline.window(period: 30, at: date),
                 isWarning: false,
-                configuration: configuration
+                configuration: configuration,
+                isLocked: locked
             )
         }
     }

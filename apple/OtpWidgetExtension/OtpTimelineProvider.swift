@@ -11,15 +11,16 @@ struct OtpTimelineProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (OtpEntry) -> Void) {
-        let account = loadFirstAccount()
-        completion(makeEntry(for: Date(), account: account))
+        let (account, locked) = loadFirstAccount()
+        completion(locked ? OtpEntry.locked : makeEntry(for: Date(), account: account))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<OtpEntry>) -> Void) {
         Task {
             // 앱이 방금 저장한 변경을 반영하도록 읽기 전에 볼트를 연다(내부에서 reload).
-            guard let account = loadFirstAccount() else {
-                let timeline = Timeline(entries: [OtpEntry.empty], policy: .after(Date().addingTimeInterval(OtpTimeline.retryInterval)))
+            let (found, locked) = loadFirstAccount()
+            guard let account = found else {
+                let timeline = Timeline(entries: [locked ? OtpEntry.locked : OtpEntry.empty], policy: .after(Date().addingTimeInterval(OtpTimeline.retryInterval)))
                 completion(timeline)
                 return
             }
@@ -37,9 +38,10 @@ struct OtpTimelineProvider: TimelineProvider {
 
     // MARK: - Private
 
-    private func loadFirstAccount() -> OtpAccount? {
-        guard let client = WidgetVault.openClient() else { return nil }
-        return WidgetVault.firstAccount(from: client)
+    private func loadFirstAccount() -> (account: OtpAccount?, locked: Bool) {
+        let result = WidgetVault.open()
+        guard let client = result.client else { return (nil, result.isLocked) }
+        return (WidgetVault.firstAccount(from: client), false)
     }
 
     private func makeEntry(for date: Date, account: OtpAccount?, iconData: Data? = nil) -> OtpEntry {
