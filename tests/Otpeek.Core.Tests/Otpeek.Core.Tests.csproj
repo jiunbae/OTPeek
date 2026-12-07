@@ -38,6 +38,9 @@
   <ItemGroup>
     <Compile Include="..\..\windows\Otpeek.Interop\Generated\otpeek.cs" Link="Interop\otpeek.cs" />
     <Compile Include="..\..\windows\Otpeek.Interop\OtpErrorText.cs" Link="Interop\OtpErrorText.cs" />
+    <!-- The v1 Windows profile mapper; the DPAPI/PasswordVault side stays in the app. -->
+    <Compile Include="..\..\windows\Otpeek.Core.Windows\OtpAccountExtensions.cs" Link="Legacy\OtpAccountExtensions.cs" />
+    <Compile Include="..\..\windows\Otpeek.Core.Windows\Services\LegacyV1Data.cs" Link="Legacy\LegacyV1Data.cs" />
   </ItemGroup>
 
   <!-- The widget card template, checked as data. -->

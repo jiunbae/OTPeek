@@ -354,10 +354,16 @@ public partial class App : Application
 
             if (client.IsUnlocked && migration.HasLegacyData())
             {
-                int count = migration.Migrate(client);
-                if (count > 0 && xamlRoot != null)
-                    await ShowMessageAsync(xamlRoot, "Migration complete",
-                        $"{count} account(s) were migrated from the previous version.");
+                var result = migration.Migrate(client);
+                if ((result.Imported > 0 || result.Skipped > 0) && xamlRoot != null)
+                {
+                    string text = $"{result.Imported} account(s) were migrated from the previous version.";
+                    if (result.Folders > 0)
+                        text += $" {result.Folders} folder(s) came with them.";
+                    if (result.Skipped > 0)
+                        text += $" {result.Skipped} account(s) could not be migrated because their secret key was missing.";
+                    await ShowMessageAsync(xamlRoot, "Migration complete", text);
+                }
             }
         }
         catch (Exception ex)
