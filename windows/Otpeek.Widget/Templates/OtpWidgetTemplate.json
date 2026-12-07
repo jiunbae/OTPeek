@@ -126,19 +126,40 @@
             {
               "type": "Column",
               "width": "auto",
+              "verticalContentAlignment": "center",
+              "minHeight": "24px",
               "$when": "${hasPrev}",
-              "selectAction": {
-                "type": "Action.Execute",
-                "verb": "prev",
-                "tooltip": "Previous account"
-              },
               "items": [
                 {
                   "type": "TextBlock",
                   "text": "< Prev",
                   "size": "small",
                   "weight": "bolder",
-                  "color": "accent"
+                  "color": "accent",
+                  "horizontalAlignment": "left"
+                }
+              ],
+              "selectAction": {
+                "type": "Action.Execute",
+                "verb": "prev",
+                "tooltip": "Previous account"
+              }
+            },
+            {
+              "type": "Column",
+              "width": "auto",
+              "verticalContentAlignment": "center",
+              "minHeight": "24px",
+              "$when": "${!hasPrev}",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "text": "< Prev",
+                  "size": "small",
+                  "weight": "bolder",
+                  "color": "default",
+                  "horizontalAlignment": "left",
+                  "isSubtle": true
                 }
               ]
             },
@@ -159,19 +180,40 @@
             {
               "type": "Column",
               "width": "auto",
+              "verticalContentAlignment": "center",
+              "minHeight": "24px",
               "$when": "${hasNext}",
-              "selectAction": {
-                "type": "Action.Execute",
-                "verb": "next",
-                "tooltip": "Next account"
-              },
               "items": [
                 {
                   "type": "TextBlock",
                   "text": "Next >",
                   "size": "small",
                   "weight": "bolder",
-                  "color": "accent"
+                  "color": "accent",
+                  "horizontalAlignment": "right"
+                }
+              ],
+              "selectAction": {
+                "type": "Action.Execute",
+                "verb": "next",
+                "tooltip": "Next account"
+              }
+            },
+            {
+              "type": "Column",
+              "width": "auto",
+              "verticalContentAlignment": "center",
+              "minHeight": "24px",
+              "$when": "${!hasNext}",
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "text": "Next >",
+                  "size": "small",
+                  "weight": "bolder",
+                  "color": "default",
+                  "horizontalAlignment": "right",
+                  "isSubtle": true
                 }
               ]
             }

@@ -62,11 +62,10 @@ public class OtpWidgetDataProvider
                 int remainingSeconds = CurrentRemainingSeconds(entry);
                 bool isHotp = entry.RemainingSeconds == 0 && entry.Progress >= 0.99;
                 double timeProgress = CurrentProgress(entry, remainingSeconds);
-                // The small layout shows one account, so its "Copied" badge only
-                // applies when that account (or an unspecified one) was copied.
+                // The small layout shows one account; its "Copied" badge follows the
+                // same exact-id rule as the medium/large rows.
                 bool isCopiedCurrent = copied &&
-                    (copiedAccountId == null ||
-                     string.Equals(entry.Id, copiedAccountId, StringComparison.Ordinal));
+                    string.Equals(entry.Id, copiedAccountId, StringComparison.Ordinal);
                 var entries = _cachedCodes
                     .Take(MaxVisibleAccounts)
                     .Select((visibleEntry, visibleIndex) =>
