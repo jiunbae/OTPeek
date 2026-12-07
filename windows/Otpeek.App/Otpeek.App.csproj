@@ -15,6 +15,16 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
+  <!--
+    MSIX packages carry their own .NET runtime. Neither the Store nor Add-AppxPackage
+    installs the .NET Desktop Runtime, so a framework-dependent package stops at the
+    ".NET Desktop Runtime required" dialog on a clean Windows install.
+    The widget host is built the same way below so it can use the runtime in the package root.
+  -->
+  <PropertyGroup Condition="'$(WindowsPackageType)' == 'MSIX'">
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Windows App SDK -->
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260710003" />
@@ -43,13 +53,13 @@
   <Target Name="BuildWidgetForPackage" BeforeTargets="CopyWidgetToPackage" Condition="'$(WindowsPackageType)' == 'MSIX'">
     <MSBuild Projects="..\Otpeek.Widget\Otpeek.Widget.csproj"
              Targets="Build"
-             Properties="Configuration=$(Configuration);Platform=$(Platform)" />
+             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=true" />
   </Target>
 
   <!-- Widget 출력 파일을 패키지에 복사 (Widget.exe만, DLL은 App과 공유) -->
   <Target Name="CopyWidgetToPackage" AfterTargets="Build" Condition="'$(WindowsPackageType)' == 'MSIX'">
     <PropertyGroup>
-      <WidgetOutputPath>..\Otpeek.Widget\bin\$(Platform)\$(Configuration)\net8.0-windows10.0.22621.0</WidgetOutputPath>
+      <WidgetOutputPath>..\Otpeek.Widget\bin\$(Platform)\$(Configuration)\net8.0-windows10.0.22621.0\$(RuntimeIdentifier)</WidgetOutputPath>
     </PropertyGroup>
     <ItemGroup>
       <!-- Only copy Widget executable and its unique files, not SDK DLLs -->
@@ -59,6 +69,8 @@
       <WidgetExeFiles Include="$(WidgetOutputPath)\Otpeek.Widget.runtimeconfig.json" />
       <WidgetExeFiles Include="$(WidgetOutputPath)\Templates\*.json" />
     </ItemGroup>
+    <Error Condition="'$(RuntimeIdentifier)' == ''" Text="MSIX packaging needs a RuntimeIdentifier (build with -p:Platform=x64 or arm64)." />
+    <Error Condition="!Exists('$(WidgetOutputPath)\Otpeek.Widget.exe')" Text="Widget build output not found at $(WidgetOutputPath)." />
     <Copy SourceFiles="@(WidgetExeFiles)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
     <!-- Copy Templates folder -->
     <ItemGroup>

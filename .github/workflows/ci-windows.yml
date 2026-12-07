@@ -79,3 +79,63 @@ jobs:
       # it can't be built standalone here. It compiles as part of the MSIX package
       # build locally. The App build above still covers the shared Otpeek.Core.Windows
       # (incl. FaviconService) that the widget depends on.
+
+  msix:
+    name: Windows MSIX package (self-contained)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable + msvc target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore app and widget
+        shell: pwsh
+        run: |
+          dotnet restore windows/Otpeek.App/Otpeek.App.csproj -p:Platform=x64 -p:WindowsPackageType=MSIX
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet restore windows/Otpeek.Widget/Otpeek.Widget.csproj -p:Platform=x64 -p:RuntimeIdentifier=win-x64 -p:SelfContained=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The widget is a CsWinRT component. windows-latest lacks the UAP platform
+      # metadata it projects from, so point CsWinRT at the SDK contracts package.
+      - name: Build unsigned x64 MSIX bundle
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'windows-sdk-contracts.zip'
+          $sdk = Join-Path $env:RUNNER_TEMP 'windows-sdk-contracts'
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.contracts/10.0.22621.3233/microsoft.windows.sdk.contracts.10.0.22621.3233.nupkg' -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $sdk
+          $metadata = Join-Path $sdk 'ref\netstandard2.0'
+          if (!(Test-Path (Join-Path $metadata 'Windows.Foundation.UniversalApiContract.winmd'))) { throw 'Missing Windows SDK metadata' }
+          dotnet build windows/Otpeek.App/Otpeek.App.csproj -c Release -p:Platform=x64 -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true -p:AppxBundlePlatforms=x64 -p:AppxBundle=Always -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxPackageSigningEnabled=false "-p:CsWinRTWindowsMetadata=$metadata" --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the package runs without an installed .NET runtime
+        shell: pwsh
+        run: ./windows/scripts/check-msix-runtime.ps1 -Bundle (Get-ChildItem windows/Otpeek.App/AppPackages -Recurse -Filter *.msixbundle | Select-Object -First 1).FullName
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: OTPeek-Windows-x64-unsigned
+          path: windows/Otpeek.App/AppPackages/**/*.msixbundle
+          if-no-files-found: error
+          retention-days: 14
