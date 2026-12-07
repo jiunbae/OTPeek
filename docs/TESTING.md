@@ -336,7 +336,8 @@ each device had its own `HOME`. The CA was passed with `SSL_CERT_FILE`, and the 
 not used.
 - Before #49 the CLI trusted only its bundled public roots, so it failed with `UnknownIssuer`
   even when `SSL_CERT_FILE` named the CA. The apps already trusted the OS store. Now the CLI
-  adds the OS store and `SSL_CERT_FILE`. Without the CA it still fails with `UnknownIssuer`.
+  adds the OS store, or `SSL_CERT_FILE`/`SSL_CERT_DIR` instead when either is set. Without
+  the CA it still fails with `UnknownIssuer`.
 - A pushed a HOTP account, and B joined with `restore <url>`. Before syncing, B added GitHub
   and A added AWS. A advanced the HOTP counter twice and B once.
 - After the syncs B → A → B, both devices listed AWS, Bank and GitHub with identical codes.

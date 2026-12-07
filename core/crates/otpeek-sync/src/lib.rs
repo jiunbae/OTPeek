@@ -253,8 +253,9 @@ pub mod webdav {
             })
     }
 
-    /// Trust the bundled public roots plus the OS certificate store (and `SSL_CERT_FILE` /
-    /// `SSL_CERT_DIR`), like the Apple and Windows apps' own HTTP stacks do. A self-hosted
+    /// Trust the bundled public roots plus the OS certificate store, like the Apple and
+    /// Windows apps' own HTTP stacks do. When `SSL_CERT_FILE` or `SSL_CERT_DIR` is set,
+    /// rustls-native-certs reads those instead of the OS store. A self-hosted
     /// server signed by a private CA the user installed then works from the CLI too, and a
     /// machine without a CA bundle still reaches public servers.
     fn tls_config() -> std::sync::Arc<rustls::ClientConfig> {
@@ -396,7 +397,7 @@ pub mod webdav {
         use super::*;
 
         #[test]
-        fn trusts_the_bundled_public_roots_even_without_os_certificates() {
+        fn root_store_always_includes_the_bundled_public_roots() {
             // OS certificates only add to the bundled roots; a machine without a CA bundle
             // still reaches public servers.
             assert!(root_store().len() >= webpki_roots::TLS_SERVER_ROOTS.len());
