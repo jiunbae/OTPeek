@@ -1007,8 +1007,19 @@ public partial class App : Application
     {
         if (_trayPopupWindow != null)
         {
-            _trayPopupWindow.Activate();
-            return;
+            try
+            {
+                _trayPopupWindow.Activate();
+                return;
+            }
+            catch (Exception ex)
+            {
+                // Already closed without telling us (COMException, or ObjectDisposedException
+                // depending on the HRESULT). This runs in a tray DispatcherQueue callback,
+                // where any exception ends the process, so open a new one instead.
+                LogStartup("Tray popup was already closed", ex);
+                _trayPopupWindow = null;
+            }
         }
 
         var popup = new TrayPopupWindow();

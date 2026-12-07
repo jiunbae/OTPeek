@@ -15,11 +15,11 @@ public sealed partial class TrayPopupWindow : Window
 {
     public TrayPopupViewModel ViewModel { get; }
 
-    /// <summary>Raised exactly once while the native window is closing.</summary>
+    /// <summary>Raised exactly once, however the window was closed.</summary>
     public event EventHandler? PopupClosed;
 
     private AppWindow? _appWindow;
-    private bool _isClosing;
+    private bool _closed;
 
     public TrayPopupWindow()
     {
@@ -50,7 +50,6 @@ public sealed partial class TrayPopupWindow : Window
         if (_appWindow != null)
         {
             _appWindow.Resize(new SizeInt32(360, 420));
-            _appWindow.Closing += OnAppWindowClosing;
 
             if (_appWindow.Presenter is OverlappedPresenter presenter)
             {
@@ -65,6 +64,10 @@ public sealed partial class TrayPopupWindow : Window
         }
 
         Activated += OnWindowActivated;
+        // Window.Closed, not AppWindow.Closing: Closing only fires when the user closes the
+        // window, and this popup closes itself (focus lost, Esc, a copy). Missing that left
+        // App holding a closed window, and the next tray click crashed activating it.
+        Closed += OnWindowClosed;
     }
 
     private void PositionNearTaskbar()
@@ -124,10 +127,10 @@ public sealed partial class TrayPopupWindow : Window
             ClosePopup();
     }
 
-    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    private void OnWindowClosed(object sender, WindowEventArgs args)
     {
-        if (_isClosing) return;
-        _isClosing = true;
+        if (_closed) return;
+        _closed = true;
 
         ViewModel.Cleanup();
         ViewModel.CloseRequested -= OnCloseRequested;
@@ -136,7 +139,7 @@ public sealed partial class TrayPopupWindow : Window
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
 
         Activated -= OnWindowActivated;
-        sender.Closing -= OnAppWindowClosing;
+        Closed -= OnWindowClosed;
 
         PopupClosed?.Invoke(this, EventArgs.Empty);
     }
@@ -186,7 +189,7 @@ public sealed partial class TrayPopupWindow : Window
 
     private void ClosePopup()
     {
-        if (!_isClosing)
+        if (!_closed)
             Close();
     }
 }
