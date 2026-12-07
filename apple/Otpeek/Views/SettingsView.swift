@@ -390,7 +390,7 @@ struct SettingsView: View {
                     do {
                         saveBackup(try appState.webDAVRecoveryBackup())
                     } catch {
-                        backupFeedback = BackupFeedback(message: error.localizedDescription, isError: true)
+                        backupFeedback = BackupFeedback(message: userMessage(for: error), isError: true)
                     }
                 }
                 .disabled(appState.isSyncing)

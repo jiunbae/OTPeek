@@ -865,8 +865,7 @@ public final class OtpStore: ObservableObject {
     }
 
     nonisolated private func describe(_ error: Error) -> String {
-        if let otp = error as? OtpError { return "\(otp)" }
-        return error.localizedDescription
+        userMessage(for: error)
     }
 
     // MARK: - 레거시 마이그레이션
@@ -995,4 +994,28 @@ private struct LegacyFolder: Decodable {
     let icon: String?
     let color: String?
     let sortOrder: Int?
+}
+
+/// A sentence for the UI. The generated `OtpError.errorDescription` is the enum case
+/// itself (for example "<Module>.OtpError.WrongPassword"), so screens must not show
+/// `localizedDescription` for core errors. Same wording as Windows `OtpErrorText`.
+public func userMessage(for error: Error) -> String {
+    guard let otp = error as? OtpError else { return error.localizedDescription }
+    switch otp {
+    case .InvalidSecret(let msg): return "The secret key is not valid: \(msg)"
+    case .InvalidUri(let msg): return "The link is not a valid otpauth:// URI: \(msg)"
+    case .InvalidParameter(let msg): return msg
+    case .WrongPassword: return "The password is incorrect."
+    case .WrongKey:
+        return "The vault could not be decrypted with this device's key. It belongs to a different vault or the file is damaged."
+    case .Corrupt(let msg): return "The vault file is damaged: \(msg)"
+    case .Io(let msg): return "The vault file could not be read or written: \(msg)"
+    case .Crypto(let msg): return "Encryption failed: \(msg)"
+    case .NotFound: return "The account or folder no longer exists."
+    case .NotConfigured: return "WebDAV sync is not set up."
+    case .Network(let msg): return "Could not reach the server: \(msg)"
+    case .Auth(let msg): return "Sign-in failed: \(msg)"
+    case .Conflict: return "The vault on the server kept changing during sync. Try again."
+    case .Backend(let msg): return msg
+    }
 }
