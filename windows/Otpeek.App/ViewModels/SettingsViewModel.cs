@@ -210,7 +210,7 @@ public partial class SettingsViewModel : BaseViewModel
                 await _settingsService.SaveAsync();
                 SyncStatus = outcome.mergedChanges > 0
                     ? $"Synced. Merged {outcome.mergedChanges} change{(outcome.mergedChanges == 1 ? "" : "s")} from the server."
-                    : "Synced. Everything is up to date.";
+                    : "Synced.";
             }
             catch (OtpException ex)
             {
