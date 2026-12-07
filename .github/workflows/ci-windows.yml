@@ -125,17 +125,21 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $sdk
           $metadata = Join-Path $sdk 'ref\netstandard2.0'
           if (!(Test-Path (Join-Path $metadata 'Windows.Foundation.UniversalApiContract.winmd'))) { throw 'Missing Windows SDK metadata' }
-          dotnet build windows/Otpeek.App/Otpeek.App.csproj -c Release -p:Platform=x64 -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true -p:AppxBundlePlatforms=x64 -p:AppxBundle=Always -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxPackageSigningEnabled=false "-p:CsWinRTWindowsMetadata=$metadata" --no-restore
+          dotnet build windows/Otpeek.App/Otpeek.App.csproj -c Release -p:Platform=x64 -p:WindowsPackageType=MSIX -p:GenerateAppxPackageOnBuild=true -p:AppxBundlePlatforms=x64 -p:AppxBundle=Always -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxPackageSigningEnabled=false "-p:AppxPackageDir=$env:RUNNER_TEMP\msix\" "-p:CsWinRTWindowsMetadata=$metadata" --no-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the package runs without an installed .NET runtime
         shell: pwsh
-        run: ./windows/scripts/check-msix-runtime.ps1 -Bundle (Get-ChildItem windows/Otpeek.App/AppPackages -Recurse -Filter *.msixbundle | Select-Object -First 1).FullName
+        run: |
+          # The repo still tracks an old AppPackages folder, so read only this build's output.
+          $bundles = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'msix') -Recurse -Filter *.msixbundle)
+          if ($bundles.Count -ne 1) { throw "Expected one bundle, found $($bundles.Count)" }
+          ./windows/scripts/check-msix-runtime.ps1 -Bundle $bundles[0].FullName
 
       - name: Upload bundle
         uses: actions/upload-artifact@v4
         with:
           name: OTPeek-Windows-x64-unsigned
-          path: windows/Otpeek.App/AppPackages/**/*.msixbundle
+          path: ${{ runner.temp }}/msix/**/*.msixbundle
           if-no-files-found: error
           retention-days: 14
