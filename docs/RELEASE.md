@@ -145,6 +145,13 @@ Requires VS 2022 (.NET Desktop + Windows App SDK), .NET 8 SDK, Rust + MSVC targe
 
 3. **Submit** the `.msixupload` in Partner Center → fill the listing (below) → submit.
 
+MSIX packages are self-contained: the app and the widget host run on the .NET runtime
+in the package root, because neither the Store nor `Add-AppxPackage` installs the
+.NET Desktop Runtime. Before signing, run
+`./windows/scripts/check-msix-runtime.ps1 -Bundle <path>.msixbundle`. It fails on a
+framework-dependent bundle, such as the 2.0.1 release and the first 2.1.0 staging
+build, which stop at the ".NET Desktop Runtime required" dialog on a clean Windows install.
+
 ### Sideload / direct-install build
 ```powershell
 ./windows/scripts/package-msix.ps1 -Mode Sideload -Platforms x64 `
