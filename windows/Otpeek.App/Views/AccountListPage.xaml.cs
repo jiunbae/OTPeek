@@ -136,7 +136,7 @@ public sealed partial class AccountListPage : Page
             XamlRoot = XamlRoot
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary)
             return;
 
         try
@@ -152,7 +152,7 @@ public sealed partial class AccountListPage : Page
                 CloseButtonText = "OK",
                 XamlRoot = XamlRoot
             };
-            await error.ShowAsync();
+            await error.ShowQueuedAsync();
         }
     }
 
@@ -163,7 +163,7 @@ public sealed partial class AccountListPage : Page
             XamlRoot = this.XamlRoot
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
 
         if (result == ContentDialogResult.Primary && dialog.AddedAccount != null)
         {
@@ -178,7 +178,7 @@ public sealed partial class AccountListPage : Page
             XamlRoot = this.XamlRoot
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
 
         if (result == ContentDialogResult.Primary && dialog.AddedAccount != null)
         {

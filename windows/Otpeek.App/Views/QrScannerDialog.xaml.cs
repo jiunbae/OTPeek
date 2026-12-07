@@ -105,7 +105,7 @@ public sealed partial class QrScannerDialog : ContentDialog
 
         await ViewModel.ScanScreenCommand.ExecuteAsync(null);
 
-        await this.ShowAsync();
+        await this.ShowQueuedAsync();
     }
 
     private async void OnScanAreaClick(object sender, RoutedEventArgs e)
@@ -115,7 +115,7 @@ public sealed partial class QrScannerDialog : ContentDialog
 
         await ViewModel.ScanWithPickerCommand.ExecuteAsync(null);
 
-        await this.ShowAsync();
+        await this.ShowQueuedAsync();
     }
 
     private async void OnImportImageClick(object sender, RoutedEventArgs e)

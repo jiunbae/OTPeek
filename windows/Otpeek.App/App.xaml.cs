@@ -547,7 +547,7 @@ public partial class App : Application
             }
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
         return (result == ContentDialogResult.Primary ? passwordBox.Password : null,
             result == ContentDialogResult.Secondary);
     }
@@ -575,7 +575,7 @@ public partial class App : Application
             XamlRoot = xamlRoot
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowQueuedAsync();
         return result == ContentDialogResult.Primary ? passwordBox.Password : null;
     }
 
@@ -588,7 +588,7 @@ public partial class App : Application
             CloseButtonText = "OK",
             XamlRoot = xamlRoot
         };
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
     }
 
     // --- 파일 연결(.otpvault) 가져오기 / 복원 다이얼로그 ---
@@ -699,7 +699,7 @@ public partial class App : Application
             }
         };
 
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
 
         if (imported)
             await ShowMessageAsync(xamlRoot, "Import complete",
@@ -789,7 +789,7 @@ public partial class App : Application
             }
         };
 
-        await dialog.ShowAsync();
+        await dialog.ShowQueuedAsync();
         return restored;
     }
 
