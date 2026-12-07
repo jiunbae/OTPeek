@@ -264,7 +264,9 @@ implementation checked against the RFC 4226/6238 vectors:
   'Uniffi.Otpeek._UniFFILib' threw an exception". #38 restored the text and added
   `windows/scripts/check-binding-checksums.py` to both CI pipelines.
 - Clicking Export while that error dialog was open crashed the app with
-  "Only a single ContentDialog can be open at any time"; any second dialog does the same.
+  "Only a single ContentDialog can be open at any time"; opening a `.otpvault` while the
+  export dialog was open did the same. Since #40 dialogs queue: the import dialog appears
+  after the open one closes, and the app keeps running.
 
 WebDAV was checked on VM 220 on 2026-12-07 against a localhost-only `rclone serve webdav`
 (HTTPS, strong ETags), with the 2.1.0 CLI acting as the second client:
