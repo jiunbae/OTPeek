@@ -26,8 +26,7 @@ public sealed partial class BackupPage : Page
 
     private async void OnExportClick(object sender, RoutedEventArgs e)
     {
-        var password = await ShowPasswordDialogAsync("Create Backup Password",
-            "Enter a password to encrypt your backup:");
+        var password = await ShowNewPasswordDialogAsync();
 
         if (string.IsNullOrEmpty(password))
             return;
@@ -128,6 +127,67 @@ public sealed partial class BackupPage : Page
         };
 
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    /// <summary>
+    /// Asks for the backup password twice. A typo here would leave a backup nobody can
+    /// open, so Export stays disabled until both entries match (the CLI confirms too).
+    /// </summary>
+    private async Task<string?> ShowNewPasswordDialogAsync()
+    {
+        var passwordBox = new PasswordBox { Header = "Password" };
+        var confirmBox = new PasswordBox { Header = "Confirm password" };
+        var mismatchText = new TextBlock
+        {
+            Text = "Passwords do not match.",
+            Foreground = Application.Current.Resources.TryGetValue("SystemFillColorCriticalBrush", out var critical) &&
+                         critical is Microsoft.UI.Xaml.Media.Brush criticalBrush
+                ? criticalBrush
+                : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Firebrick),
+            Visibility = Visibility.Collapsed
+        };
+
+        var dialog = new ContentDialog
+        {
+            Title = "Create Backup Password",
+            Content = new StackPanel
+            {
+                Spacing = 12,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "Enter a password to encrypt your backup. You will need it to restore; it cannot be recovered.",
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    passwordBox,
+                    confirmBox,
+                    mismatchText
+                }
+            },
+            PrimaryButtonText = "Export",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+            XamlRoot = this.XamlRoot
+        };
+
+        void Validate()
+        {
+            bool filled = passwordBox.Password.Length > 0 && confirmBox.Password.Length > 0;
+            bool match = passwordBox.Password == confirmBox.Password;
+            dialog.IsPrimaryButtonEnabled = filled && match;
+            mismatchText.Visibility = confirmBox.Password.Length > 0 && !match
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+        passwordBox.PasswordChanged += (_, _) => Validate();
+        confirmBox.PasswordChanged += (_, _) => Validate();
+
+        var result = await dialog.ShowAsync();
+        return result == ContentDialogResult.Primary && passwordBox.Password == confirmBox.Password
+            ? passwordBox.Password
+            : null;
     }
 
     private async Task<string?> ShowPasswordDialogAsync(string title, string message)
