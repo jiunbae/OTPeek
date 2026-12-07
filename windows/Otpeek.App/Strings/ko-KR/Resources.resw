@@ -145,14 +145,8 @@
   <data name="QrScanner_Title" xml:space="preserve">
     <value>QR 코드 스캔</value>
   </data>
-  <data name="QrScanner_Instructions" xml:space="preserve">
-    <value>QR 코드가 포함된 화면 영역을 선택하세요</value>
-  </data>
   <data name="QrScanner_Capture" xml:space="preserve">
     <value>화면 캡처</value>
-  </data>
-  <data name="QrScanner_NotFound" xml:space="preserve">
-    <value>선택한 영역에서 QR 코드를 찾을 수 없습니다</value>
   </data>
   <data name="QrScanner_InvalidCode" xml:space="preserve">
     <value>유효하지 않은 OTP QR 코드입니다</value>

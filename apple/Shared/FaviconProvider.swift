@@ -128,7 +128,7 @@ public enum FaviconProvider {
     ///   로고를 확신처럼 보여주지 않기 위함). 예전에는 실제 브랜드 로고만 주는 Clearbit 을 조회했지만
     ///   서비스가 종료됐다(도메인이 해석되지 않음).
     public static func resolve(for account: OtpAccount) -> (domain: String, confident: Bool)? {
-        let issuer = (account.issuer ?? "").trimmingCharacters(in: .whitespaces)
+        let issuer = (account.issuer ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let name = account.accountName
         // The issuer names the service. Only without one does the account name stand in:
         // an unknown issuer such as "MyBank" with "me@company.com" or "apple-fan" must not

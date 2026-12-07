@@ -408,6 +408,7 @@ public class OtpWidgetDataProvider
         {
             WidgetDiagnostics.LogException("Data", "Refresh vault", ex);
             _cachedCodes = new List<QuickOtpCode>();
+            _vaultUnreadable = true;
             _lastRefresh = DateTime.UtcNow;
         }
     }

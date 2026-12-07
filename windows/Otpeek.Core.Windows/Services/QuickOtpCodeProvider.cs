@@ -58,6 +58,7 @@ public sealed class QuickOtpCodeProvider
         // that cannot currently be opened must fail closed. Falling back merely because
         // no codes were returned could resurrect secrets from *.migrated legacy files.
         string vaultPath = Path.Combine(_dataDirectory, VaultFileName);
+        LastVaultError = null;
         var codes = File.Exists(vaultPath)
             ? LoadVaultCodes()
             : LoadLegacyCodes();
@@ -73,7 +74,6 @@ public sealed class QuickOtpCodeProvider
     {
         string vaultPath = Path.Combine(_dataDirectory, VaultFileName);
         string vmkPath = Path.Combine(_dataDirectory, VmkFileName);
-        LastVaultError = null;
         if (!File.Exists(vaultPath) || !File.Exists(vmkPath))
             return new List<QuickOtpCode>();
 
