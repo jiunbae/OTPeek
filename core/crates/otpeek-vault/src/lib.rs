@@ -805,45 +805,62 @@ fn normalize_secret(secret: &str) -> String {
 
 /// Legacy v1 backups carry no account ids, so [`import_backup_v1`] mints new ones on
 /// every import and an id-based merge would add the same accounts again. Before
-/// merging a v1 payload, drop:
-/// - accounts that already exist live in `existing` (same type, secret, issuer and
-///   account name), and
-/// - folders that only got an id at import time (no imported account points at them,
-///   and `existing` has no folder with that id) whose name a live folder already uses.
+/// merging a v1 payload:
+/// - drop accounts that already exist live in `existing`, or earlier in the backup
+///   (same type, secret, algorithm, digits, period; issuer and account name compared
+///   without case or surrounding spaces);
+/// - fold a backup folder whose id `existing` does not know into a live folder with
+///   the same name: its accounts move there and the duplicate folder is dropped.
 ///
 /// Returns how many accounts were dropped.
 pub fn drop_v1_duplicates(imported: &mut VaultPayload, existing: &VaultPayload) -> usize {
-    fn key(a: &OtpAccount) -> (String, String, String, String) {
-        (
-            format!("{:?}", a.otp_type),
+    fn key(a: &OtpAccount) -> String {
+        format!(
+            "{:?}|{}|{:?}|{}|{}|{}|{}",
+            a.otp_type,
             normalize_secret(&a.secret),
-            a.issuer.as_deref().unwrap_or("").trim().to_string(),
-            a.account_name.trim().to_string(),
+            a.algorithm,
+            a.digits,
+            a.period,
+            a.issuer.as_deref().unwrap_or("").trim().to_lowercase(),
+            a.account_name.trim().to_lowercase(),
         )
     }
-    let live: std::collections::HashSet<_> = existing
+    let mut seen: std::collections::HashSet<String> = existing
         .accounts
         .iter()
         .filter(|a| a.deleted_at.is_none())
         .map(key)
         .collect();
     let before = imported.accounts.len();
-    imported.accounts.retain(|a| !live.contains(&key(a)));
+    imported.accounts.retain(|a| seen.insert(key(a)));
     let dropped = before - imported.accounts.len();
 
-    let referenced: std::collections::HashSet<String> = imported
-        .accounts
-        .iter()
-        .filter_map(|a| a.folder_id.clone())
-        .collect();
+    let mut renamed: Vec<(String, String)> = Vec::new();
     imported.folders.retain(|f| {
-        let minted = !referenced.contains(&f.id) && !existing.folders.iter().any(|e| e.id == f.id);
-        let name_taken = existing
+        if existing.folders.iter().any(|e| e.id == f.id) {
+            return true; // the id-based merge already handles it
+        }
+        let name = f.name.trim().to_lowercase();
+        match existing
             .folders
             .iter()
-            .any(|e| e.deleted_at.is_none() && e.name.trim() == f.name.trim());
-        !(minted && name_taken)
+            .find(|e| e.deleted_at.is_none() && e.name.trim().to_lowercase() == name)
+        {
+            Some(local) => {
+                renamed.push((f.id.clone(), local.id.clone()));
+                false
+            }
+            None => true,
+        }
     });
+    for account in &mut imported.accounts {
+        if let Some(folder) = account.folder_id.as_ref() {
+            if let Some((_, local)) = renamed.iter().find(|(from, _)| from == folder) {
+                account.folder_id = Some(local.clone());
+            }
+        }
+    }
     dropped
 }
 

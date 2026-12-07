@@ -510,36 +510,50 @@ fn v1_duplicates_are_dropped_before_merge() {
             { "type": "totp", "secret": "jbsw y3dp ehpk 3pxp", "issuer": "GitHub",
               "accountName": "user@example.com", "folderId": "f-work" },
             { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "issuer": "GitHub",
-              "accountName": "other@example.com" }
+              "accountName": "other@example.com", "folderId": "f-home" },
+            { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "issuer": "GitHub",
+              "accountName": "other@example.com", "digits": 8 },
+            { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "issuer": "github",
+              "accountName": " OTHER@example.com " }
         ],
         "folders": [
             { "id": "f-work", "name": "Work" },
-            { "name": "Personal" },
+            { "id": "f-home", "name": "Home" },
             { "name": "Fresh" }
         ]
     }"##;
     let backup = make_v1_backup(json, "pw");
-    let existing = import_backup_v1(&backup, "pw", NOW).unwrap();
-    let mut existing = existing;
-    // The vault already has the first account (stored normalized) and folders
-    // named Work (same id) and Personal (minted id from an earlier import).
+
+    // The vault already has the first account (stored normalized), the Work folder
+    // with the same id, and its own "home" folder under a different id.
+    let mut existing = import_backup_v1(&backup, "pw", NOW).unwrap();
     existing.accounts.truncate(1);
     existing.folders.truncate(2);
+    existing.folders[1].id = "local-home".into();
+    existing.folders[1].name = "home".into();
 
     let mut again = import_backup_v1(&backup, "pw", NOW).unwrap();
-    assert_eq!(drop_v1_duplicates(&mut again, &existing), 1);
-    let names: Vec<_> = again
+    // Drops the existing account and the in-backup case/space duplicate; keeps the
+    // 8-digit variant, which is a different account.
+    assert_eq!(drop_v1_duplicates(&mut again, &existing), 2);
+    let kept: Vec<_> = again
         .accounts
         .iter()
-        .map(|a| a.account_name.as_str())
+        .map(|a| (a.account_name.as_str(), a.digits, a.folder_id.as_deref()))
         .collect();
-    assert_eq!(names, ["other@example.com"]);
+    assert_eq!(
+        kept,
+        [
+            ("other@example.com", 6, Some("local-home")),
+            ("other@example.com", 8, None)
+        ]
+    );
     let folders: Vec<_> = again.folders.iter().map(|f| f.name.as_str()).collect();
-    // Work keeps its id (the merge skips it by id); Personal's minted twin is dropped.
+    // Work keeps its id (the merge skips it by id); Home folds into the local folder.
     assert_eq!(folders, ["Work", "Fresh"]);
 
     // A deleted local copy does not count as existing.
     existing.accounts[0].deleted_at = Some(NOW);
     let mut third = import_backup_v1(&backup, "pw", NOW).unwrap();
-    assert_eq!(drop_v1_duplicates(&mut third, &existing), 0);
+    assert_eq!(drop_v1_duplicates(&mut third, &existing), 1);
 }
