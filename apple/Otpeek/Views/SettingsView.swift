@@ -31,6 +31,8 @@ struct SettingsView: View {
     @State private var showingExportPassword = false
     @State private var showingImportPassword = false
     @State private var backupPassword = ""
+    // 내보내기 비밀번호 확인. 오타가 나면 아무도 열 수 없는 백업이 되므로 두 번 받는다(CLI·Windows와 같음).
+    @State private var backupPasswordConfirm = ""
     @State private var pendingImportData: Data?
     @State private var importPasswordMessage = "Enter the password used to encrypt this backup."
     @State private var backupFeedback: BackupFeedback?
@@ -70,11 +72,15 @@ struct SettingsView: View {
             #endif
             .alert("Backup Password", isPresented: $showingExportPassword) {
                 SecureField("Password", text: $backupPassword)
-                Button("Cancel", role: .cancel) { backupPassword = "" }
+                SecureField("Confirm Password", text: $backupPasswordConfirm)
+                Button("Cancel", role: .cancel) {
+                    backupPassword = ""
+                    backupPasswordConfirm = ""
+                }
                 Button("Export") { exportBackup() }
-                    .disabled(backupPassword.isEmpty)
+                    .disabled(!exportPasswordsMatch)
             } message: {
-                Text("Choose a password to encrypt the backup file.")
+                Text("Choose a password to encrypt the backup file and enter it twice. It is needed to restore and cannot be recovered.")
             }
             .alert("Backup Password", isPresented: $showingImportPassword) {
                 SecureField("Password", text: $backupPassword)
@@ -477,6 +483,7 @@ struct SettingsView: View {
             Button {
                 exportDestination = .save
                 backupPassword = ""
+                backupPasswordConfirm = ""
                 backupFeedback = nil
                 showingExportPassword = true
             } label: {
@@ -487,6 +494,7 @@ struct SettingsView: View {
             Button {
                 exportDestination = .share
                 backupPassword = ""
+                backupPasswordConfirm = ""
                 backupFeedback = nil
                 showingExportPassword = true
             } label: {
@@ -602,12 +610,25 @@ struct SettingsView: View {
 
     // MARK: - Backup export/import (v2 encrypted container)
 
+    private var exportPasswordsMatch: Bool {
+        !backupPassword.isEmpty && backupPassword == backupPasswordConfirm
+    }
+
     private func exportBackup() {
         guard !appLock.isLocked else { return }
+        guard exportPasswordsMatch else {
+            backupPassword = ""
+            backupPasswordConfirm = ""
+            backupFeedback = BackupFeedback(
+                message: "The passwords did not match. Nothing was exported.",
+                isError: true)
+            return
+        }
         let generation = appLock.lockGeneration
         let password = backupPassword
         let destination = exportDestination
         backupPassword = ""
+        backupPasswordConfirm = ""
         showingExportPassword = false
 
         // AppKit cannot reliably begin a save/share modal while SwiftUI is still

@@ -65,7 +65,9 @@ xcodebuild -project Otpeek.xcodeproj -scheme Otpeek-macOS build CODE_SIGNING_ALL
 - [ ] Widget shows codes and updates across periods; add/delete in app reflects
       in widget without relaunch
 - [ ] Menu bar popup works; click-to-copy works
-- [ ] Backup export → file; import on a clean install restores accounts
+- [ ] Backup export → file; import on a clean install restores accounts. Export asks for
+      the backup password twice and keeps Export disabled until both match (#42; checked
+      on an iOS simulator with a temporary XCUITest, 2026-12-07)
 - [ ] File association: double-click a `.otpvault` in Finder → app opens the
       import dialog; AirDrop the file from iPhone → same; export offers the
       share sheet; opening a file on a FRESH install routes to restore
