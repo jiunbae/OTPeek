@@ -253,12 +253,43 @@ pub mod webdav {
             })
     }
 
+    /// Trust the bundled public roots plus the OS certificate store (and `SSL_CERT_FILE` /
+    /// `SSL_CERT_DIR`), like the Apple and Windows apps' own HTTP stacks do. A self-hosted
+    /// server signed by a private CA the user installed then works from the CLI too, and a
+    /// machine without a CA bundle still reaches public servers.
+    fn tls_config() -> std::sync::Arc<rustls::ClientConfig> {
+        static CONFIG: std::sync::OnceLock<std::sync::Arc<rustls::ClientConfig>> =
+            std::sync::OnceLock::new();
+        CONFIG
+            .get_or_init(|| {
+                let config = rustls::ClientConfig::builder_with_provider(
+                    rustls::crypto::ring::default_provider().into(),
+                )
+                .with_protocol_versions(&[&rustls::version::TLS12, &rustls::version::TLS13])
+                .expect("ring supports TLS 1.2 and 1.3")
+                .with_root_certificates(root_store())
+                .with_no_client_auth();
+                std::sync::Arc::new(config)
+            })
+            .clone()
+    }
+
+    fn root_store() -> rustls::RootCertStore {
+        let mut roots = rustls::RootCertStore {
+            roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+        };
+        // Unreadable or missing OS certificates are not fatal; the bundled roots remain.
+        roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+        roots
+    }
+
     impl WebDavBackend {
         /// `url` points at the vault file itself, e.g.
         /// https://host/remote.php/dav/files/me/otpeek-vault.otpvault
         pub fn new(url: String, username: String, password: String) -> Self {
             Self {
                 agent: ureq::AgentBuilder::new()
+                    .tls_config(tls_config())
                     .https_only(true)
                     .redirects(0)
                     .timeout_connect(Duration::from_secs(10))
@@ -363,6 +394,14 @@ pub mod webdav {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn trusts_the_bundled_public_roots_even_without_os_certificates() {
+            // OS certificates only add to the bundled roots; a machine without a CA bundle
+            // still reaches public servers.
+            assert!(root_store().len() >= webpki_roots::TLS_SERVER_ROOTS.len());
+            let _ = tls_config(); // builds with the ring provider
+        }
 
         #[test]
         fn basic_auth_is_base64_user_colon_pass() {

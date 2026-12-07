@@ -5,7 +5,7 @@ edition.workspace = true
 
 [features]
 default = ["webdav"]
-webdav = ["dep:ureq", "dep:base64"]
+webdav = ["dep:ureq", "dep:base64", "dep:rustls", "dep:webpki-roots", "dep:rustls-native-certs"]
 
 [dependencies]
 otpeek-core = { path = "../otpeek-core" }
@@ -15,6 +15,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 ureq = { workspace = true, optional = true }
 base64 = { version = "0.22", optional = true }
+# Same rustls as ureq; the roots are webpki's plus the OS store (see WebDavBackend::new).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"], optional = true }
+webpki-roots = { version = "0.26", optional = true }
+rustls-native-certs = { version = "0.8", optional = true }
 
 [dev-dependencies]
 aes-gcm.workspace = true

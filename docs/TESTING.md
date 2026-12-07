@@ -321,16 +321,26 @@ two secrets in PasswordVault, one only in the DPAPI fallback file, and one with 
 
 - [ ] Export a backup on macOS → import on Windows and via CLI → identical codes
       at the same instant (and vice versa)
-- [ ] Two CLI devices using the same WebDAV vault converge after `otpeek sync now`.
+- [x] Two CLI devices using the same WebDAV vault converge after `otpeek sync now`.
 - [x] HOTP account: `code` keeps the current counter. `code --advance` saves the
       next counter before printing. Syncing keeps the higher counter.
 
 On 2026-12-08 the 2.1.0 CLI (main) used a temporary vault and the RFC 4226 secret.
 `code` printed 755224 twice (count 0), and `code --advance` printed 755224 and then 287082.
 The next `code` showed 359152 (count 2). The sync merge keeps the higher counter
-(`hotp_counter_is_max_regardless_of_lww`). A local test of two CLI devices over WebDAV is
-blocked: the CLI accepts only HTTPS and trusts only the built-in public roots (`ureq` with
-`webpki-roots`), so a self-signed local server cannot be used without a code change.
+(`hotp_counter_is_max_regardless_of_lww`).
+
+Two CLI devices over WebDAV were checked on 2026-12-08 (#49). The server was a localhost
+HTTPS server with GET and conditional PUT and ETags, signed by a throwaway private CA, and
+each device had its own `HOME`. The CA was passed with `SSL_CERT_FILE`, and the keychain was
+not used.
+- Before #49 the CLI trusted only its bundled public roots, so it failed with `UnknownIssuer`
+  even when `SSL_CERT_FILE` named the CA. The apps already trusted the OS store. Now the CLI
+  adds the OS store and `SSL_CERT_FILE`. Without the CA it still fails with `UnknownIssuer`.
+- A pushed a HOTP account, and B joined with `restore <url>`. Before syncing, B added GitHub
+  and A added AWS. A advanced the HOTP counter twice and B once.
+- After the syncs B → A → B, both devices listed AWS, Bank and GitHub with identical codes.
+  The next HOTP code on both was 359152 (count 2), so the higher counter won.
 
 ## Where to report
 
