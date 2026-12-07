@@ -71,6 +71,19 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
         ? $"{Math.Max(0, RemainingSeconds)}s"
         : "HOTP";
     public string? Color => Account.color;
+
+    /// <summary>
+    /// ListViewItem uses the item's ToString() as its UI Automation name, so without
+    /// this a screen reader announces "Otpeek.App.ViewModels.AccountItemViewModel"
+    /// for every row of the account list and the tray popup. The code itself is left
+    /// out: it is read from its own text element and changes every period.
+    /// </summary>
+    public override string ToString() => AccessibleName(Issuer, AccountName);
+
+    private static string AccessibleName(string issuer, string accountName) =>
+        string.IsNullOrWhiteSpace(issuer)
+            ? accountName
+            : string.IsNullOrWhiteSpace(accountName) ? issuer : $"{issuer}, {accountName}";
     public string Id => Account.id;
     public Visibility HotpVisibility => Account.otpType == OtpType.Hotp
         ? Visibility.Visible
