@@ -339,11 +339,14 @@ from main ed8b10c and then from #50:
   "Add or favorite…" text with nothing logged. Since #50 it shows the unlock message and logs
   `Vault could not be opened: Corrupt: @msg=bad magic`, and restoring the file brought the
   rows back in the same provider process.
-- Known crash, not fixed: with the app running, changing the tray icon's
-  `HKCU\Control Panel\NotifyIconSettings\<id>\IsPromoted` (what "show in taskbar" does)
-  ended Otpeek.exe about a second later with 0xc000027b (a stowed WinRT exception, reported
-  in combase/CoreMessagingXP) in 2 of about 3 toggles. Restarting Explorer did not trigger it,
-  and `startup.log` had no entry. The tray icon (H.NotifyIcon) is the likely place to look.
+- Tray crash, fixed in #52: Otpeek.exe ended with 0xc000027b (a stowed exception reported in
+  combase/CoreMessagingXP) on the second tray left-click. The popup closes itself when it
+  loses focus, but it only told the app so from `AppWindow.Closing`, which fires for a close
+  the user starts. The next click called `Activate()` on the closed window inside H.NotifyIcon's
+  DispatcherQueue callback, so nothing reached `startup.log`. It first looked tied to changing
+  `IsPromoted`, but that was the click that followed. Before #52, every way of closing the
+  popup crashed the next open in 2 of 4 runs. After it, 16 runs and 10 opens in a row
+  left the app running, with no crash events.
 
 ## 3. Cross-platform compatibility (the point of v2)
 
