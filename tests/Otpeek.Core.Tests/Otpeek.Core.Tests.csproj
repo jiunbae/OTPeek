@@ -30,6 +30,16 @@
     <PackageReference Include="FluentAssertions" Version="6.12.2" />
   </ItemGroup>
 
+  <!-- OtpErrorText and the generated exception types it maps. Compiled in directly rather
+       than referencing Otpeek.Interop, whose build runs cargo; nothing here loads otpeek_ffi. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\windows\Otpeek.Interop\Generated\otpeek.cs" Link="Interop\otpeek.cs" />
+    <Compile Include="..\..\windows\Otpeek.Interop\OtpErrorText.cs" Link="Interop\OtpErrorText.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\windows\Otpeek.Core\Otpeek.Core.csproj" />
   </ItemGroup>

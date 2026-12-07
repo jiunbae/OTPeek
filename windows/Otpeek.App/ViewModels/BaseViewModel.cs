@@ -1,3 +1,4 @@
+using Uniffi.Otpeek;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Otpeek.App.ViewModels;
@@ -26,7 +27,7 @@ public abstract partial class BaseViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = OtpErrorText.Describe(ex);
             onError?.Invoke(ex);
         }
         finally
@@ -48,7 +49,7 @@ public abstract partial class BaseViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = OtpErrorText.Describe(ex);
             onError?.Invoke(ex);
             return default;
         }

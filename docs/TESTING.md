@@ -187,9 +187,9 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
       Explorer → app opens the import dialog (wrong password → friendly retry);
       opening a file on a FRESH install routes to restore; double-click while
       the app is already running doesn't spawn a broken second instance
-- [ ] WebDAV settings section: configure server → Sync Now → vault file appears
+- [x] WebDAV settings section: configure server → Sync Now → vault file appears
       on the server; second machine syncs the same accounts
-- [ ] Foreign-trait check: WebDAV sync with a WRONG password shows an auth error
+- [x] Foreign-trait check: WebDAV sync with a WRONG password shows an auth error
       (exception marshalling through the FFI, not a crash)
 - [ ] Widget (Win11 widgets board) can be added after the Dev/MSIX package is registered
 - [ ] Widget small size shows one compact code with Copy/previous/next and no clipped progress
@@ -221,6 +221,21 @@ a scheduled task in the logged-in session:
   `startup.log` showed `0x800706BE` from `AppActivationArguments.Data`, read after the
   redirecting instance had exited. It did not reproduce in 23 later attempts. The handler
   now reads the arguments synchronously (#31).
+
+WebDAV was checked on VM 220 on 2026-12-07 against a localhost-only `rclone serve webdav`
+(HTTPS, strong ETags), with the 2.1.0 CLI acting as the second client:
+
+- The CLI created a vault with one account. On first run, Windows joined it with
+  **Join WebDAV vault** and showed the account. A wrong server password first showed
+  "The WebDAV server rejected the username or password." (#32; it used to read
+  `@msg=WebDAV auth failed: 401 Unauthorized`).
+- An account added on Windows reached the server through **Sync Now**, and the CLI listed it.
+  An account the CLI added came back to Windows on the next sync (`changes=1`).
+- A vault with a different key on the server made sync fail with a readable message and
+  left the remote file untouched.
+- Replacing the served file on disk behind rclone's back made the next GET return the
+  stale cached size, so the truncated vault failed to decrypt. Change the remote through
+  WebDAV, or restart the server, when simulating a second client this way.
 
 ## 3. Cross-platform compatibility (the point of v2)
 

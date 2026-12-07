@@ -51,7 +51,7 @@ public sealed partial class BackupPage : Page
         }
         catch (Exception ex)
         {
-            await ShowMessageAsync("Error", $"Failed to export backup: {ex.Message}");
+            await ShowMessageAsync("Error", $"Failed to export backup: {OtpErrorText.Describe(ex)}");
         }
     }
 
@@ -110,7 +110,7 @@ public sealed partial class BackupPage : Page
         {
             ImportInfoBar.Severity = InfoBarSeverity.Error;
             ImportInfoBar.Title = "Import Failed";
-            ImportInfoBar.Message = ex.Message;
+            ImportInfoBar.Message = OtpErrorText.Describe(ex);
             ImportInfoBar.IsOpen = true;
         }
     }

@@ -208,11 +208,13 @@ public partial class SettingsViewModel : BaseViewModel
                 SyncOutcome outcome = await Task.Run(_client.Sync);
                 _settingsService.Settings.WebDav.LastSyncTime = DateTime.UtcNow;
                 await _settingsService.SaveAsync();
-                SyncStatus = $"Synced. pushed={outcome.pushed}, pulled={outcome.pulled}, changes={outcome.mergedChanges}";
+                SyncStatus = outcome.mergedChanges > 0
+                    ? $"Synced. Merged {outcome.mergedChanges} change{(outcome.mergedChanges == 1 ? "" : "s")} from the server."
+                    : "Synced.";
             }
             catch (OtpException ex)
             {
-                SyncStatus = $"Sync failed: {ex.Message}";
+                SyncStatus = $"Sync failed: {OtpErrorText.Describe(ex)}";
             }
         });
     }

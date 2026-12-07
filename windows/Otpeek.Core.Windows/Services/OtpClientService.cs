@@ -280,7 +280,7 @@ public sealed partial class OtpClientService : IOtpClientService, IDisposable
             }
             catch (Exception ex)
             {
-                _webDavConfigurationError = ex is OtpException ? ex.Message : "Could not configure WebDAV sync.";
+                _webDavConfigurationError = ex is OtpException ? OtpErrorText.Describe(ex) : "Could not configure WebDAV sync.";
                 client.ClearSyncBackend();
                 throw;
             }

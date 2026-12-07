@@ -154,7 +154,7 @@ public sealed partial class ManualAddDialog : ContentDialog
         catch (Exception ex)
         {
             StatusInfoBar.Severity = InfoBarSeverity.Error;
-            StatusInfoBar.Message = $"Failed to add account: {ex.Message}";
+            StatusInfoBar.Message = $"Failed to add account: {OtpErrorText.Describe(ex)}";
             args.Cancel = true;
         }
     }
