@@ -615,7 +615,15 @@ struct SettingsView: View {
     }
 
     private func exportBackup() {
-        guard !appLock.isLocked, exportPasswordsMatch else { return }
+        guard !appLock.isLocked else { return }
+        guard exportPasswordsMatch else {
+            backupPassword = ""
+            backupPasswordConfirm = ""
+            backupFeedback = BackupFeedback(
+                message: "The passwords did not match. Nothing was exported.",
+                isError: true)
+            return
+        }
         let generation = appLock.lockGeneration
         let password = backupPassword
         let destination = exportDestination
