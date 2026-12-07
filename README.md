@@ -196,6 +196,11 @@ Register once, use everywhere — full guide: **[docs/SYNC.md](docs/SYNC.md)**.
 - **WebDAV / self-hosted** — connect in Apple or Windows Settings, or run
   `otpeek sync setup webdav <url> --user <u>` and `otpeek sync now`. Other
   devices join using the same HTTPS vault URL and the vault master password.
+  Like the apps, the CLI trusts the public roots plus the OS certificate store, so a
+  server whose certificate is signed by a private CA works once that CA is trusted by
+  the OS. If `SSL_CERT_FILE` or `SSL_CERT_DIR` is set, the CLI reads those instead of the
+  OS store. Sign the server certificate with a CA; a lone self-signed certificate is not
+  accepted.
 - **No server** — `otpeek export backup.otpvault` produces a portable encrypted
   container. Double-click (Windows/macOS) or share via AirDrop (Apple) and the app
   opens straight into import — enter the backup password and you're done.
