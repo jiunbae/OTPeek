@@ -183,7 +183,7 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
 - [ ] Backup export/import (v2), legacy v1 `.otpbackup` import
 - [x] `otpeek://totp/…` adds the account both when OTPeek is closed and when it is already
       running (20 links in a row while running, all added, one process)
-- [ ] File association (after MSIX deploy): double-click a `.otpvault` in
+- [x] File association (after MSIX deploy): double-click a `.otpvault` in
       Explorer → app opens the import dialog (wrong password → friendly retry);
       opening a file on a FRESH install routes to restore; double-click while
       the app is already running doesn't spawn a broken second instance
@@ -191,13 +191,14 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
       on the server; second machine syncs the same accounts
 - [x] Foreign-trait check: WebDAV sync with a WRONG password shows an auth error
       (exception marshalling through the FFI, not a crash)
-- [ ] Widget (Win11 widgets board) can be added after the Dev/MSIX package is registered
-- [ ] Widget small size shows one compact code with Copy/previous/next and no clipped progress
+- [x] Widget (Win11 widgets board) can be added after the Dev/MSIX package is registered
+- [x] Widget small size shows one compact code; tapping it copies (green "Copied" for 2 s) and
+      a `< Prev · n / m · Next >` row inside the card switches accounts, with no clipped progress
       or Refresh footer; medium shows up to five and large shows up to eight live codes;
       clicking any row copies that account's fresh code
 - [ ] Widget rows show cached issuer favicons when available and fall back to initials only
       for missing or unsupported images; no instructional/count summary consumes row space
-- [ ] Tray uses the branded shield icon; left-click opens the rich live surface with favicon
+- [x] Tray uses the branded shield icon; left-click opens the rich live surface with favicon
       fallbacks and a one-second countdown, while right-click immediately opens a native menu
       with ellipsized labels and right-aligned OTP plus remaining time; reopening refreshes the
       displayed values, and selecting a row after a TOTP boundary copies the fresh code
@@ -214,13 +215,35 @@ a scheduled task in the logged-in session:
   while running) behaved as listed above.
 - Double-clicking a `.otpvault` while the app ran opened the import dialog in the running
   instance. A wrong password showed "The password is incorrect. Please try again." and the
-  correct one merged the account. The restore-on-fresh-install path was not exercised.
+  correct one merged the account.
 - `Otpeek.Widget.exe --diagnostics`, run in the package context, read the real vault
-  (`codeCount=2`, DPAPI probe passed). The Widget Board UI and the tray were not checked.
+  (`codeCount=2`, DPAPI probe passed).
 - Once, on the 2.1.0 candidate, a deep link sent while the app was running was dropped.
   `startup.log` showed `0x800706BE` from `AppActivationArguments.Data`, read after the
   redirecting instance had exited. It did not reproduce in 23 later attempts. The handler
   now reads the arguments synchronously (#31).
+
+Fresh-install restore, the tray, and the Widget Board were checked on VM 220 later on
+2026-12-07 (main 8f2d3e2, then #33 and #34 builds), again driven by UI Automation and real
+mouse input:
+
+- Fresh install, then double-clicking a CLI-made `.otpvault` offered "Restore from this backup".
+  A wrong password showed "The master password is incorrect. Please try again."; the right one
+  restored both accounts (6- and 8-digit) and wrote `vmk.bin`, and a restart asked for nothing.
+- Tray: the icon starts in the overflow area; it was promoted for the test. Left-click opened the
+  popup with live codes, a per-second countdown, red under 10 s, and initial fallbacks; clicking
+  a row copied that code. Right-click opened the native menu (`Restore-A (a@exam… 810 955 · 5s`);
+  selecting a row copied its code and reopening showed new values. Double-click opened the main
+  window. Closing the main window kept the process in the tray.
+- Widget Board: the VM had no Windows Web Experience Pack, so it was installed from the Store for
+  the test and removed afterwards. OTPeek appears in the picker; medium and large list both
+  accounts and clicking a row copies its code with "Copied" feedback. In the small size the
+  card-level Copy/Previous/Next actions were clipped to zero size (the card is 300×146 px);
+  #33 moved them into the card body and the fixed build passed the small checks above.
+- UI Automation named every account row `Otpeek.App.ViewModels.AccountItemViewModel`; since
+  #34 rows read as `Issuer, account` in both the main list and the tray popup.
+- Not covered: medium/large with more than two accounts (five/eight limits), favicon images
+  (only the initial fallback appeared), folders and favorites in the tray popup.
 
 WebDAV was checked on VM 220 on 2026-12-07 against a localhost-only `rclone serve webdav`
 (HTTPS, strong ETags), with the 2.1.0 CLI acting as the second client:
