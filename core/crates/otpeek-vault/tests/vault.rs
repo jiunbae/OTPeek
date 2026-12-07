@@ -593,3 +593,22 @@ fn v1_import_ids_are_stable_for_the_same_file() {
     let other = import_backup_v1(&make_v1_backup(json, "pw"), "pw", NOW).unwrap();
     assert_ne!(other.accounts[0].id, first.accounts[0].id);
 }
+
+#[test]
+fn v1_import_keeps_one_of_each_derived_folder_and_separates_fields() {
+    let json = r##"{
+        "accounts": [
+            { "type": "totp", "secret": "JBSWY3DPEHPK3PXP", "issuer": "a|b", "accountName": "c" },
+            { "type": "totp", "secret": "JBSWY3DPEHPK3PXP", "issuer": "a", "accountName": "b|c" }
+        ],
+        "folders": [ { "name": "Work" }, { "name": " work " }, { "name": "Home" } ]
+    }"##;
+    let payload = import_backup_v1(&make_v1_backup(json, "pw"), "pw", NOW).unwrap();
+    assert_eq!(payload.accounts.len(), 2, "different accounts stay apart");
+    let names: Vec<_> = payload.folders.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Work", "Home"],
+        "same-name id-less folders collapse"
+    );
+}

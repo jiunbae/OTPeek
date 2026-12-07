@@ -856,15 +856,20 @@ pub fn drop_v1_duplicates(imported: &mut VaultPayload, existing: &VaultPayload) 
 /// What makes two v1 accounts the same account: type, secret, algorithm, digits and
 /// period, with issuer and account name compared without case or surrounding spaces.
 fn v1_identity(a: &OtpAccount) -> String {
+    // Length-prefix the free-text fields so "a|b" + "c" never equals "a" + "b|c".
+    let issuer = a.issuer.as_deref().unwrap_or("").trim().to_lowercase();
+    let name = a.account_name.trim().to_lowercase();
     format!(
-        "{:?}|{}|{:?}|{}|{}|{}|{}",
+        "{:?}|{}|{:?}|{}|{}|{}:{}|{}:{}",
         a.otp_type,
         normalize_secret(&a.secret),
         a.algorithm,
         a.digits,
         a.period,
-        a.issuer.as_deref().unwrap_or("").trim().to_lowercase(),
-        a.account_name.trim().to_lowercase(),
+        issuer.len(),
+        issuer,
+        name.len(),
+        name,
     )
 }
 
@@ -961,7 +966,8 @@ pub fn import_backup_v1(
         seen.insert(a.id.clone())
     });
 
-    let folders = v1
+    let mut folder_ids = std::collections::HashSet::new();
+    let folders: Vec<OtpFolder> = v1
         .folders
         .into_iter()
         .map(|f| OtpFolder {
@@ -976,6 +982,8 @@ pub fn import_backup_v1(
             updated_at: default_ts,
             deleted_at: None,
         })
+        // Folders saved without an id and the same name get the same derived id.
+        .filter(|f| folder_ids.insert(f.id.clone()))
         .collect();
 
     Ok(VaultPayload { accounts, folders })
