@@ -180,7 +180,7 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
 - [ ] Add via QR (screen capture + image file) and manual entry; codes correct
 - [x] Restart: no password prompt (VMK via DPAPI `vmk.bin`)
 - [ ] Tray popup, click-to-copy, folders, favorites
-- [ ] Backup export/import (v2), legacy v1 `.otpbackup` import
+- [x] Backup export/import (v2), legacy v1 `.otpbackup` import
 - [x] `otpeek://totp/…` adds the account both when OTPeek is closed and when it is already
       running (20 links in a row while running, all added, one process)
 - [x] File association (after MSIX deploy): double-click a `.otpvault` in
@@ -244,6 +244,27 @@ mouse input:
   #34 rows read as `Issuer, account` in both the main list and the tray popup.
 - Not covered: medium/large with more than two accounts (five/eight limits), favicon images
   (only the initial fallback appeared), folders and favorites in the tray popup.
+
+Adding accounts and backups were checked on VM 220 the same evening (main a896c45, then the
+#37 build on top of #36/#38). Expected codes came from an independent HMAC TOTP/HOTP
+implementation checked against the RFC 4226/6238 vectors:
+
+- Manual entry with a lowercase, space-separated secret (`jbsw y3dp ehpk 3pxp`) produced the
+  right code. A QR **image file** (SHA512, 8 digits) was recognised as `QR-Issuer`, and its
+  codes matched. Screen capture and area selection were not exercised.
+- A legacy v1 `.otpbackup` (2 accounts, 1 folder) imported after a wrong password showed
+  "Invalid Password"; the TOTP and HOTP (counter 5) codes and the folder were right. It used
+  to report "Imported 3 accounts" because the core counted folders; #36 counts accounts only.
+  v1 backups have no account ids, so importing the same v1 file twice adds the accounts twice.
+- A v2 export from Windows imported into the 2.1.0 CLI with all four accounts, the folder, and
+  identical codes. Since #37 the export asks for the password twice and keeps Export disabled
+  until both match.
+- #36 also changed the `import_backup` doc comment, which UniFFI hashes into the API
+  checksum, so main briefly opened with "Vault error: The type initializer for
+  'Uniffi.Otpeek._UniFFILib' threw an exception". #38 restored the text and added
+  `windows/scripts/check-binding-checksums.py` to both CI pipelines.
+- Clicking Export while that error dialog was open crashed the app with
+  "Only a single ContentDialog can be open at any time"; any second dialog does the same.
 
 WebDAV was checked on VM 220 on 2026-12-07 against a localhost-only `rclone serve webdav`
 (HTTPS, strong ETags), with the 2.1.0 CLI acting as the second client:
