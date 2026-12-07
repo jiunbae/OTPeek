@@ -63,8 +63,8 @@ xcodebuild -project Otpeek.xcodeproj -scheme Otpeek-macOS build CODE_SIGNING_ALL
       (no distributed Apple build had v1 data to migrate; see below)
 - [ ] Add account by QR scan and by manual entry; codes match another authenticator
 - [x] Kill & relaunch: NO password prompt (VMK from Keychain)
-- [ ] Widget shows codes and updates across periods; add/delete in app reflects
-      in widget without relaunch
+- [x] Widget shows codes and updates across periods; add/delete in app reflects
+      in widget without relaunch (iOS; the macOS widget is not checked yet)
 - [ ] Menu bar popup works; click-to-copy works
 - [x] Backup export → file; import on a clean install restores accounts. Export asks for
       the backup password twice and keeps Export disabled until both match (#42; checked
@@ -94,8 +94,18 @@ implementation at the second the screen was read:
   already selected. With the backup password it restored all three accounts with the right
   codes (TOTP SHA1, TOTP SHA256 with 8 digits, HOTP at counter 7), and a relaunch needed no
   password. The export half of the backup item is the iOS export that the CLI and Windows
-  imported (§3). The QR camera, the widget, the macOS menu bar, Finder and AirDrop were not
-  part of this run.
+  imported (§3).
+- Widget: after `widget-archive-check.sh` (both archives within budget), a temporary test in
+  the WidgetCheck runner read the medium and large OTP List widgets. All six codes matched the
+  expected values, changed at the 30 s boundary while the 60 s Slack code held, and an
+  account added in the app ("Aardvark", sorted first) appeared in both widgets, then left
+  them when it was deleted from the list's context menu, with no relaunch. Installing a
+  different build of the app over the widget-check simulator removes its widgets, so run such
+  tests from the WidgetCheck project, which does not reinstall OTPeek.
+- Not run: the QR camera (the iOS scanner is camera-only, so it needs a real QR in front of
+  the test phone), and the macOS widget, menu bar, Finder and AirDrop. This Mac's App Group
+  container holds a real vault and the app keeps its key in the login keychain, so the macOS
+  app was not run here.
 
 The v1 upgrade item has no distributed users to protect. The Apple apps before the Rust
 core (a .NET MAUI app from 2026-01-01, then the native `com.otpauthenticator.app` from
