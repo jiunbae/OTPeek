@@ -780,7 +780,7 @@ impl OtpClient {
     ) -> Result<u32, OtpError> {
         let imported = otpeek_vault::Vault::open_with_password(&data, &password)?;
         let payload = imported.payload().clone();
-        self.apply_import(payload, merge)
+        self.apply_import(payload, merge, false)
     }
 
     /// Legacy v1 .otpbackup import.
@@ -792,7 +792,7 @@ impl OtpClient {
     ) -> Result<u32, OtpError> {
         let now = now_ms();
         let payload = otpeek_vault::import_backup_v1(&data, &password, now)?;
-        self.apply_import(payload, merge)
+        self.apply_import(payload, merge, true)
     }
 
     pub fn set_sync_backend(&self, backend: Arc<dyn SyncBackend>) {
@@ -843,12 +843,16 @@ impl OtpClient {
     /// sync doesn't re-delete them via LWW).
     fn apply_import(
         &self,
-        payload: otpeek_vault::VaultPayload,
+        mut payload: otpeek_vault::VaultPayload,
         merge: bool,
+        legacy_v1: bool,
     ) -> Result<u32, OtpError> {
         let now = now_ms();
         self.mutate(now, |vault| {
             let local = vault.payload_mut();
+            if merge && legacy_v1 {
+                otpeek_vault::drop_v1_duplicates(&mut payload, local);
+            }
             if !merge {
                 let live_accounts = payload
                     .accounts
@@ -1065,10 +1069,39 @@ mod tests {
         let deletion_time = client.lock().vault.payload().accounts[0].updated_at;
         assert!(client.get_account(account.id.clone()).is_none());
 
-        assert_eq!(client.apply_import(backup, true).unwrap(), 1);
+        assert_eq!(client.apply_import(backup, true, false).unwrap(), 1);
         let restored = client.get_account(account.id).unwrap();
         assert_eq!(restored.secret, account.secret);
         assert!(restored.updated_at > deletion_time);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn legacy_merge_skips_accounts_the_vault_already_has() {
+        let (directory, client) = client();
+        client
+            .add_from_uri("otpauth://totp/A:a@example.com?secret=JBSWY3DPEHPK3PXP&issuer=A".into())
+            .unwrap();
+        // A v1 import mints fresh ids, so simulate that: same accounts, new ids,
+        // plus one account the vault does not have yet.
+        let mut legacy = client.lock().vault.payload().clone();
+        for account in &mut legacy.accounts {
+            account.id = uuid::Uuid::new_v4().to_string();
+            account.secret = account.secret.to_lowercase();
+        }
+        let mut extra = legacy.accounts[0].clone();
+        extra.id = uuid::Uuid::new_v4().to_string();
+        extra.account_name = "b@example.com".into();
+        legacy.accounts.push(extra);
+
+        assert_eq!(client.apply_import(legacy.clone(), true, true).unwrap(), 1);
+        assert_eq!(client.list_accounts().len(), 2);
+        // Importing the same v1 backup again adds nothing.
+        assert_eq!(client.apply_import(legacy.clone(), true, true).unwrap(), 0);
+        assert_eq!(client.list_accounts().len(), 2);
+        // A v2 payload is still merged by id only, as before: the re-id'd copy of A
+        // is new by id (b@example.com already came in with its id above).
+        assert_eq!(client.apply_import(legacy, true, false).unwrap(), 1);
         std::fs::remove_dir_all(directory).unwrap();
     }
 

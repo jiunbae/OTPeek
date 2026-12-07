@@ -6,7 +6,7 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use otpeek_core::{HashAlgorithm, OtpAccount, OtpType};
-use otpeek_vault::{import_backup_v1, Vault, VaultError};
+use otpeek_vault::{drop_v1_duplicates, import_backup_v1, Vault, VaultError};
 
 const NOW: i64 = 1_730_000_000_000;
 const NINETY_DAYS_MS: i64 = 90 * 24 * 60 * 60 * 1000;
@@ -501,4 +501,59 @@ fn concurrent_saves_reject_one_stale_snapshot_and_allow_reload() {
         3
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn v1_duplicates_are_dropped_before_merge() {
+    let json = r##"{
+        "accounts": [
+            { "type": "totp", "secret": "jbsw y3dp ehpk 3pxp", "issuer": "GitHub",
+              "accountName": "user@example.com", "folderId": "f-work" },
+            { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "issuer": "GitHub",
+              "accountName": "other@example.com", "folderId": "f-home" },
+            { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "issuer": "GitHub",
+              "accountName": "other@example.com", "digits": 8 },
+            { "type": "totp", "secret": "GEZDGNBVGY3TQOJQ", "issuer": "github",
+              "accountName": " OTHER@example.com " }
+        ],
+        "folders": [
+            { "id": "f-work", "name": "Work" },
+            { "id": "f-home", "name": "Home" },
+            { "name": "Fresh" }
+        ]
+    }"##;
+    let backup = make_v1_backup(json, "pw");
+
+    // The vault already has the first account (stored normalized), the Work folder
+    // with the same id, and its own "home" folder under a different id.
+    let mut existing = import_backup_v1(&backup, "pw", NOW).unwrap();
+    existing.accounts.truncate(1);
+    existing.folders.truncate(2);
+    existing.folders[1].id = "local-home".into();
+    existing.folders[1].name = "home".into();
+
+    let mut again = import_backup_v1(&backup, "pw", NOW).unwrap();
+    // Drops the existing account and the in-backup case/space duplicate; keeps the
+    // 8-digit variant, which is a different account.
+    assert_eq!(drop_v1_duplicates(&mut again, &existing), 2);
+    let kept: Vec<_> = again
+        .accounts
+        .iter()
+        .map(|a| (a.account_name.as_str(), a.digits, a.folder_id.as_deref()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("other@example.com", 6, Some("local-home")),
+            ("other@example.com", 8, None)
+        ]
+    );
+    let folders: Vec<_> = again.folders.iter().map(|f| f.name.as_str()).collect();
+    // Work keeps its id (the merge skips it by id); Home folds into the local folder.
+    assert_eq!(folders, ["Work", "Fresh"]);
+
+    // A deleted local copy does not count as existing.
+    existing.accounts[0].deleted_at = Some(NOW);
+    let mut third = import_backup_v1(&backup, "pw", NOW).unwrap();
+    assert_eq!(drop_v1_duplicates(&mut third, &existing), 1);
 }

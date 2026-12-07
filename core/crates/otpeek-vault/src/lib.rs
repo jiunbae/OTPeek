@@ -803,6 +803,67 @@ fn normalize_secret(secret: &str) -> String {
         .to_uppercase()
 }
 
+/// Legacy v1 backups carry no account ids, so [`import_backup_v1`] mints new ones on
+/// every import and an id-based merge would add the same accounts again. Before
+/// merging a v1 payload:
+/// - drop accounts that already exist live in `existing`, or earlier in the backup
+///   (same type, secret, algorithm, digits, period; issuer and account name compared
+///   without case or surrounding spaces);
+/// - fold a backup folder whose id `existing` does not know into a live folder with
+///   the same name: its accounts move there and the duplicate folder is dropped.
+///
+/// Returns how many accounts were dropped.
+pub fn drop_v1_duplicates(imported: &mut VaultPayload, existing: &VaultPayload) -> usize {
+    fn key(a: &OtpAccount) -> String {
+        format!(
+            "{:?}|{}|{:?}|{}|{}|{}|{}",
+            a.otp_type,
+            normalize_secret(&a.secret),
+            a.algorithm,
+            a.digits,
+            a.period,
+            a.issuer.as_deref().unwrap_or("").trim().to_lowercase(),
+            a.account_name.trim().to_lowercase(),
+        )
+    }
+    let mut seen: std::collections::HashSet<String> = existing
+        .accounts
+        .iter()
+        .filter(|a| a.deleted_at.is_none())
+        .map(key)
+        .collect();
+    let before = imported.accounts.len();
+    imported.accounts.retain(|a| seen.insert(key(a)));
+    let dropped = before - imported.accounts.len();
+
+    let mut renamed: Vec<(String, String)> = Vec::new();
+    imported.folders.retain(|f| {
+        if existing.folders.iter().any(|e| e.id == f.id) {
+            return true; // the id-based merge already handles it
+        }
+        let name = f.name.trim().to_lowercase();
+        match existing
+            .folders
+            .iter()
+            .find(|e| e.deleted_at.is_none() && e.name.trim().to_lowercase() == name)
+        {
+            Some(local) => {
+                renamed.push((f.id.clone(), local.id.clone()));
+                false
+            }
+            None => true,
+        }
+    });
+    for account in &mut imported.accounts {
+        if let Some(folder) = account.folder_id.as_ref() {
+            if let Some((_, local)) = renamed.iter().find(|(from, _)| from == folder) {
+                account.folder_id = Some(local.clone());
+            }
+        }
+    }
+    dropped
+}
+
 /// Import a legacy v1 .otpbackup (docs/BACKUP_FORMAT.md: "OTPB" magic,
 /// PBKDF2-SHA256 100k, AES-256-GCM; RFC 3339 timestamps → epoch ms).
 pub fn import_backup_v1(
