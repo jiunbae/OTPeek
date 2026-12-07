@@ -47,6 +47,10 @@ struct OtpeekApp: App {
                     showInMenuBar: showInMenuBar,
                     hideDockIconWhenNoWindows: hideDockIconWhenNoWindows
                 )
+                // An open main window takes otpeek:// links and .otpvault files
+                // itself; otherwise SwiftUI opens another main window for each one.
+                // With no window open, SwiftUI still creates one.
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
