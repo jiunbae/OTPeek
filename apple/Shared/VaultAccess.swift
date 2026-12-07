@@ -45,20 +45,44 @@ public enum VaultAccess {
 /// Keychain 의 VMK + 공유 볼트 경로로 openWithKey 만 사용한다.
 public enum WidgetVault {
 
-    /// VMK 로 볼트를 열어 최신 상태를 반영한 OtpClient 를 반환한다.
-    /// 잠금/미설정/키 없음 등 어떤 이유로든 실패하면 nil.
-    public static func openClient() -> OtpClient? {
-        guard let path = VaultAccess.vaultPath,
-              FileManager.default.fileExists(atPath: path),
-              let vmk = KeychainHelper.shared.loadVMK() else {
+    /// What the widget found when it tried to open the vault.
+    public enum OpenResult {
+        case opened(OtpClient)
+        /// No vault file yet: the user has not set OTPeek up.
+        case noVault
+        /// A vault exists but this process cannot open it, for example before the app
+        /// has stored its key where the widget can read it, or before first unlock.
+        case locked
+
+        public var client: OtpClient? {
+            if case .opened(let client) = self { return client }
             return nil
         }
-        guard let client = try? OtpClient.openWithKey(vaultPath: path, vmk: vmk) else {
-            return nil
+
+        public var isLocked: Bool {
+            if case .locked = self { return true }
+            return false
+        }
+    }
+
+    /// VMK 로 볼트를 열어 최신 상태를 반영한 OtpClient 를 돌려준다.
+    public static func open() -> OpenResult {
+        guard let path = VaultAccess.vaultPath,
+              FileManager.default.fileExists(atPath: path) else {
+            return .noVault
+        }
+        guard let vmk = KeychainHelper.shared.loadVMK(),
+              let client = try? OtpClient.openWithKey(vaultPath: path, vmk: vmk) else {
+            return .locked
         }
         // 앱이 방금 저장한 내용을 반영하기 위해 읽기 전에 reload.
         try? client.reload()
-        return client
+        return .opened(client)
+    }
+
+    /// `open()` 의 클라이언트. 잠금/미설정/키 없음 등 어떤 이유로든 실패하면 nil.
+    public static func openClient() -> OtpClient? {
+        open().client
     }
 
     /// Widgets are read-only vault clients. Counter-based codes are consumed in the app.

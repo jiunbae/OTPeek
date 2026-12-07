@@ -173,6 +173,12 @@ builds need an Apple ID, so the VM ran Debug builds of the same sources (e3ac4b4
   was dismissed and an account was added, the widget showed the new account's code
   (848 270, then 571 275 after the 30 s boundary, both matching an independent HMAC
   implementation) and no further prompt appeared.
+- Widget locked state, checked the same way on 2026-12-08 with a Debug build of
+  `fix/apple-widget-locked-state`: after replacing a 1.1.1 vault (key in the login keychain)
+  with the new build and not launching the app, a newly added OTP Quick widget showed
+  "Locked / Open OTPeek to unlock" and raised no keychain prompt. One app launch moved the key
+  and the widget then showed QA Second's code. The 1.1.1 widget's keychain dialog ignores
+  synthetic clicks; ending SecurityAgent (`sudo kill -9`) dismissed it.
 
 The v1 upgrade item has no distributed users to protect. The Apple apps before the Rust
 core (a .NET MAUI app from 2026-01-01, then the native `com.otpauthenticator.app` from
