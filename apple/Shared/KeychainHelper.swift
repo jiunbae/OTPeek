@@ -113,11 +113,13 @@ public final class KeychainHelper {
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess {
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecSuccess {
             return result as? Data
         }
         #if os(macOS)
-        return migrateFromLoginKeychain(account)
+        // Only a definite miss means the item may still be in the login keychain.
+        return status == errSecItemNotFound ? migrateFromLoginKeychain(account) : nil
         #else
         return nil
         #endif
@@ -168,6 +170,7 @@ public final class KeychainHelper {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
+            kSecReturnAttributes as String: true,
             kSecReturnPersistentRef as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
@@ -176,6 +179,11 @@ public final class KeychainHelper {
               let found = result as? [String: Any],
               let data = found[kSecValueData as String] as? Data else {
             return nil
+        }
+        // A query without kSecUseDataProtectionKeychain can also match the data
+        // protection copy, which carries an access group; leave that one alone.
+        if let group = found[kSecAttrAccessGroup as String] as? String, !group.isEmpty {
+            return data
         }
         // Delete the old copy only once the shared one is written, and only by its
         // persistent reference: a delete by service and account would also remove
