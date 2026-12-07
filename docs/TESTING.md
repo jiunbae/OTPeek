@@ -173,13 +173,16 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
       the App output dir (check `bin/x64/Debug/.../otpeek_ffi.dll` exists)
 - [ ] If bindings drift from otpeek-ffi: re-run `windows/scripts/generate-bindings.ps1`
 - [x] App launches; `[DllImport("otpeek_ffi")]` resolves (no DllNotFoundException)
-- [ ] Fresh start: master-password creation dialog → empty list
+- [x] Fresh start: master-password creation dialog → empty list (a mismatched confirmation
+      shows "Passwords do not match.")
 - [ ] Upgrade path: with a real v1 profile (`%LOCALAPPDATA%\Otpeek\accounts.dat`),
       migration prompt appears, accounts survive, legacy file renamed `.migrated`
 - [ ] Add via QR (screen capture + image file) and manual entry; codes correct
-- [ ] Restart: no password prompt (VMK via DPAPI `vmk.bin`)
+- [x] Restart: no password prompt (VMK via DPAPI `vmk.bin`)
 - [ ] Tray popup, click-to-copy, folders, favorites
 - [ ] Backup export/import (v2), legacy v1 `.otpbackup` import
+- [x] `otpeek://totp/…` adds the account both when OTPeek is closed and when it is already
+      running (20 links in a row while running, all added, one process)
 - [ ] File association (after MSIX deploy): double-click a `.otpvault` in
       Explorer → app opens the import dialog (wrong password → friendly retry);
       opening a file on a FRESH install routes to restore; double-click while
@@ -202,6 +205,22 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
       `%LOCALAPPDATA%\Otpeek\widget.log` for COM activation and refresh diagnostics
 - [ ] Known intentional drops: OneDrive/Google Drive sync, account Notes field,
       last-used ordering — confirm nothing else went missing
+
+Verified on VM 220 (clean Windows 11 x64, no .NET installed) on 2026-12-07 with the CI
+x64 bundle, signed with a VM-only test certificate. The checks were driven by UI Automation from
+a scheduled task in the logged-in session:
+
+- Fresh start, restart without a password prompt, and `otpeek://` deep links (cold and
+  while running) behaved as listed above.
+- Double-clicking a `.otpvault` while the app ran opened the import dialog in the running
+  instance. A wrong password showed "The password is incorrect. Please try again." and the
+  correct one merged the account. The restore-on-fresh-install path was not exercised.
+- `Otpeek.Widget.exe --diagnostics`, run in the package context, read the real vault
+  (`codeCount=2`, DPAPI probe passed). The Widget Board UI and the tray were not checked.
+- Once, on the 2.1.0 candidate, a deep link sent while the app was running was dropped.
+  `startup.log` showed `0x800706BE` from `AppActivationArguments.Data`, read after the
+  redirecting instance had exited. It did not reproduce in 23 later attempts. The handler
+  now reads the arguments synchronously (#31).
 
 ## 3. Cross-platform compatibility (the point of v2)
 
