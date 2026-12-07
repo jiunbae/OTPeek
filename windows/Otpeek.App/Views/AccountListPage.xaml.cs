@@ -148,7 +148,7 @@ public sealed partial class AccountListPage : Page
             var error = new ContentDialog
             {
                 Title = "Could not delete account",
-                Content = ex.Message,
+                Content = OtpErrorText.Describe(ex),
                 CloseButtonText = "OK",
                 XamlRoot = XamlRoot
             };

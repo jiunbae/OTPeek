@@ -137,7 +137,7 @@ public partial class App
             {
                 error.Text = ex is OtpException.WrongPassword
                     ? "The vault master password is incorrect."
-                    : ex.Message;
+                    : OtpErrorText.Describe(ex);
                 args.Cancel = true;
             }
             finally
@@ -160,7 +160,7 @@ public partial class App
             }
             catch (Exception ex)
             {
-                await ShowMessageAsync(xamlRoot, "WebDAV sync failed", ex.Message);
+                await ShowMessageAsync(xamlRoot, "WebDAV sync failed", OtpErrorText.Describe(ex));
             }
             if (recoveryPath != null)
             {

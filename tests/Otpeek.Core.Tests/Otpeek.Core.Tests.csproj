@@ -32,6 +32,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\windows\Otpeek.Core\Otpeek.Core.csproj" />
+    <!-- Error wording only: the tests never load the native otpeek_ffi library. -->
+    <ProjectReference Include="..\..\windows\Otpeek.Interop\Otpeek.Interop.csproj" />
   </ItemGroup>
 
 </Project>

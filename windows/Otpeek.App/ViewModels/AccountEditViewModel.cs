@@ -126,7 +126,7 @@ public partial class AccountEditViewModel : BaseViewModel
         }
         catch (OtpException ex)
         {
-            ValidationError = $"Invalid OTP URI: {ex.Message}";
+            ValidationError = OtpErrorText.Describe(ex);
             return false;
         }
 

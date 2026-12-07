@@ -356,7 +356,7 @@ public sealed partial class MainWindow : Window
             var dialog = new ContentDialog
             {
                 Title = "Could not read an OTP account",
-                Content = ex.Message,
+                Content = OtpErrorText.Describe(ex),
                 CloseButtonText = "OK",
                 XamlRoot = Content.XamlRoot
             };

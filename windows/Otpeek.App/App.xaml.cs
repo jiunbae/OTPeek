@@ -268,7 +268,7 @@ public partial class App : Application
         {
             var xamlRoot = MainWindow?.Content?.XamlRoot;
             if (xamlRoot != null)
-                await ShowMessageAsync(xamlRoot, "Could not add account", ex.Message);
+                await ShowMessageAsync(xamlRoot, "Could not add account", OtpErrorText.Describe(ex));
         }
     }
 
@@ -363,7 +363,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             if (xamlRoot != null)
-                await ShowMessageAsync(xamlRoot, "Vault error", ex.Message);
+                await ShowMessageAsync(xamlRoot, "Vault error", OtpErrorText.Describe(ex));
         }
     }
 
@@ -693,7 +693,7 @@ public partial class App : Application
             }
             catch (OtpException ex)
             {
-                errorText.Text = $"Import failed: {ex.Message}";
+                errorText.Text = $"Import failed: {OtpErrorText.Describe(ex)}";
                 errorText.Visibility = Visibility.Visible;
                 e.Cancel = true;
             }
@@ -783,7 +783,7 @@ public partial class App : Application
             }
             catch (Exception ex)
             {
-                errorText.Text = $"Restore failed: {ex.Message}";
+                errorText.Text = $"Restore failed: {OtpErrorText.Describe(ex)}";
                 errorText.Visibility = Visibility.Visible;
                 e.Cancel = true;
             }
