@@ -93,7 +93,7 @@ struct WebDAVConnectionView: View {
             masterPassword = ""
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = userMessage(for: error)
         }
     }
 }

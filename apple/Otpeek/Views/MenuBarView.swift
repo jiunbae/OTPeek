@@ -179,7 +179,7 @@ struct MenuBarView: View {
                 }
             }
         } catch {
-            copyError = error.localizedDescription
+            copyError = userMessage(for: error)
             showingCopyError = true
         }
     }
