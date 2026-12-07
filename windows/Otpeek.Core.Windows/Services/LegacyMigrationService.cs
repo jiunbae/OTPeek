@@ -1,11 +1,15 @@
 using System.Security.Cryptography;
 using System.Text;
 using Otpeek.Core.Services.Interfaces;
+using Uniffi.Otpeek;
 
 namespace Otpeek.Core.Windows.Services;
 
-/// <summary>How many v1 accounts reached the vault, and how many had no secret to bring.</summary>
-public sealed record LegacyMigrationResult(int Imported, int Skipped, int Folders);
+/// <summary>
+/// How many v1 accounts reached the vault, how many could not (no secret, or one the core
+/// rejected), how many folders came along, and whether folders.dat could not be read.
+/// </summary>
+public sealed record LegacyMigrationResult(int Imported, int Skipped, int Folders, bool FoldersLost = false);
 
 /// <summary>
 /// Migrates the local store of the v1 Windows app into the v2 vault.
@@ -17,6 +21,8 @@ public sealed record LegacyMigrationResult(int Imported, int Skipped, int Folder
 ///    DPAPI fallback file <c>secrets\{base64safe(key)}.dat</c> (entropy = UTF8(key)).
 /// The 2.0 rebrand renamed these paths to "Otpeek" by mistake; that location is still
 /// checked second. After a migration the files are renamed <c>{name}.migrated</c>.
+/// Records keep their v1 ids and ids the vault already has are skipped, so running it
+/// again after an interrupted attempt does not duplicate anything.
 /// </summary>
 public interface ILegacyMigrationService
 {
@@ -82,15 +88,17 @@ public sealed class LegacyMigrationService : ILegacyMigrationService
         {
             throw new InvalidDataException(
                 $"The accounts from the previous version could not be read, so nothing was migrated. " +
-                $"The file was left at {accountsFile}. ({ex.Message})", ex);
+                $"The file was left at {accountsFile}; OTPeek tries again at each start until it is " +
+                $"migrated or moved away. ({ex.Message})", ex);
         }
 
         string foldersFile = Path.Combine(location.Dir, "folders.dat");
         string? foldersJson = null;
+        bool foldersLost = false;
         if (File.Exists(foldersFile))
         {
             try { foldersJson = Unprotect(foldersFile, null); }
-            catch { foldersJson = null; } // accounts still migrate, just without folders
+            catch { foldersLost = true; } // accounts still migrate, just without folders
         }
 
         LegacyV1Plan plan;
@@ -102,25 +110,46 @@ public sealed class LegacyMigrationService : ILegacyMigrationService
         {
             throw new InvalidDataException(
                 $"The accounts from the previous version are not in the expected format, so nothing " +
-                $"was migrated. The file was left at {accountsFile}.", ex);
+                $"was migrated. The file was left at {accountsFile}; OTPeek tries again at each start " +
+                $"until it is migrated or moved away.", ex);
         }
 
-        var vaultFolderIds = new Dictionary<Guid, string>();
+        var folderIds = client.ListFolders().Select(f => f.id).ToHashSet();
+        int folders = 0;
         foreach (var folder in plan.Folders)
-            vaultFolderIds[folder.V1Id] = client.AddFolder(folder.Folder).id;
+        {
+            if (folderIds.Add(folder.Folder.id))
+            {
+                client.AddFolder(folder.Folder);
+                folders++;
+            }
+        }
 
+        var accountIds = client.ListAccounts().Select(a => a.id).ToHashSet();
+        int imported = 0, skipped = plan.Skipped;
         foreach (var account in plan.Accounts)
         {
-            string? folderId = account.V1FolderId is Guid id && vaultFolderIds.TryGetValue(id, out var v)
-                ? v
-                : null;
-            client.AddAccount(account.Account with { folderId = folderId });
+            if (!accountIds.Add(account.Account.id))
+                continue; // an earlier, interrupted run already brought it
+            string? folderId = account.V1FolderId?.ToString();
+            try
+            {
+                client.AddAccount(account.Account with
+                {
+                    folderId = folderId != null && folderIds.Contains(folderId) ? folderId : null
+                });
+                imported++;
+            }
+            catch (OtpException.InvalidSecret)
+            {
+                skipped++; // one bad secret must not stop the rest
+            }
         }
 
         RenameLegacy(accountsFile);
         if (foldersJson != null)
             RenameLegacy(foldersFile);
-        return new LegacyMigrationResult(plan.Accounts.Count, plan.Skipped, plan.Folders.Count);
+        return new LegacyMigrationResult(imported, skipped, folders, foldersLost || plan.FoldersUnreadable);
     }
 
     private static string Unprotect(string path, byte[]? entropy)

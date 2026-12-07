@@ -20,7 +20,7 @@ public class LegacyV1DataTests
     private const string Accounts = """
     [
       {"Id":"aaaaaaaa-0000-0000-0000-000000000001","Issuer":"GitHub","AccountName":"me","Type":0,
-       "Algorithm":2,"Digits":8,"Period":60,"Counter":0,"IconPath":null,"Color":"#FF0000",
+       "Algorithm":2,"Digits":8,"Period":60,"Counter":0,"IconPath":"C:\\\\icons\\\\gh.png","Color":"#FF0000",
        "SortOrder":3,"IsFavorite":true,"CreatedAt":"2026-01-02T03:04:05Z","LastUsedAt":null,
        "Notes":"n","FolderId":"11111111-1111-1111-1111-111111111111"},
       {"Id":"aaaaaaaa-0000-0000-0000-000000000002","Issuer":"Bank","AccountName":"","Type":1,
@@ -64,6 +64,10 @@ public class LegacyV1DataTests
         gh.Account.isFavorite.Should().BeTrue();
         gh.Account.sortOrder.Should().Be(3);
         gh.Account.secret.Should().Be("JBSWY3DPEHPK3PXP");
+        gh.Account.id.Should().Be(Gh.ToString(), "the v1 id is kept so a second run adds nothing");
+        gh.Account.icon.Should().BeNull("v1 IconPath was a local path, not a v2 icon");
+        gh.Account.createdAt.Should().Be(DateTimeOffset.Parse("2026-01-02T03:04:05Z").ToUnixTimeMilliseconds());
+        plan.Folders[0].Folder.id.Should().Be(Work.ToString());
 
         var hotp = plan.Accounts[1];
         hotp.V1FolderId.Should().BeNull();
@@ -85,5 +89,15 @@ public class LegacyV1DataTests
 
         plan.Folders.Should().BeEmpty();
         plan.Accounts.Should().OnlyContain(a => a.V1FolderId == null);
+    }
+
+    [Fact]
+    public void Plan_WithUnreadableFolders_StillMapsAccounts()
+    {
+        var plan = LegacyV1Data.Plan(Accounts, "not json", Secret);
+
+        plan.FoldersUnreadable.Should().BeTrue();
+        plan.Folders.Should().BeEmpty();
+        plan.Accounts.Should().HaveCount(3);
     }
 }
