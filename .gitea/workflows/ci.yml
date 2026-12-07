@@ -86,6 +86,14 @@ jobs:
       - name: Build CLI (release)
         run: cargo build --locked -p otpeek-cli --release
 
+      # The C# bindings are committed; the Swift ones are generated per build.
+      - name: Check committed C# bindings match the FFI library
+        run: |
+          cargo build --locked -p otpeek-ffi --release
+          python3 ../windows/scripts/check-binding-checksums.py \
+            target/release/libotpeek_ffi.so \
+            ../windows/Otpeek.Interop/Generated/otpeek.cs
+
   # ---------------------------------------------------------------------------
   # Apple app. Builds the Rust xcframework + Swift bindings, generates the
   # Xcode project with XcodeGen, then builds both app schemes unsigned.

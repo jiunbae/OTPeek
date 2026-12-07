@@ -1791,8 +1791,7 @@ public interface IOtpClient {
     byte[] ExportBackup(string @password);
     OtpAccount? GetAccount(string @id);
     /// <summary>
-    /// Returns the number of accounts the import added or restored. Folders are
-    /// imported too but not counted; apps show this as "Imported N accounts".
+    /// Returns number of imported (non-skipped) entities.
     /// </summary>
     /// <exception cref="OtpException"></exception>
     uint ImportBackup(byte[] @data, string @password, bool @merge);
@@ -2036,8 +2035,7 @@ public class OtpClient : IOtpClient, IDisposable {
     
     
     /// <summary>
-    /// Returns the number of accounts the import added or restored. Folders are
-    /// imported too but not counted; apps show this as "Imported N accounts".
+    /// Returns number of imported (non-skipped) entities.
     /// </summary>
     /// <exception cref="OtpException"></exception>
     public uint ImportBackup(byte[] @data, string @password, bool @merge) {

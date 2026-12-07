@@ -767,8 +767,11 @@ impl OtpClient {
         Ok(bytes)
     }
 
-    /// Returns the number of accounts the import added or restored. Folders are
-    /// imported too but not counted; apps show this as "Imported N accounts".
+    // The return value is the number of accounts added or restored (folders are
+    // imported but not counted). Keep the `///` line below byte-for-byte: UniFFI
+    // hashes exported docstrings into the API checksum, so editing it breaks the
+    // committed C# and Swift bindings until they are regenerated.
+    /// Returns number of imported (non-skipped) entities.
     pub fn import_backup(
         &self,
         data: Vec<u8>,
