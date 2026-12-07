@@ -33,19 +33,6 @@
                 </StackPanel>
             </Button>
 
-            <Button x:Name="ScanAreaButton"
-                    HorizontalAlignment="Stretch"
-                    Padding="16,12">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <FontIcon Glyph="&#xE8B0;" FontSize="20" />
-                    <StackPanel>
-                        <TextBlock Text="Select Area" FontWeight="SemiBold" />
-                        <TextBlock Text="Draw a rectangle around the QR code"
-                                   FontSize="12" Opacity="0.7" />
-                    </StackPanel>
-                </StackPanel>
-            </Button>
-
             <Button x:Name="ImportImageButton"
                     HorizontalAlignment="Stretch"
                     Padding="16,12">

@@ -23,6 +23,7 @@ public class OtpWidgetDataProvider
 
     private List<QuickOtpCode> _cachedCodes = new();
     private DateTime _lastRefresh = DateTime.MinValue;
+    private bool _vaultUnreadable;
     private static readonly TimeSpan CacheExpiry = TimeSpan.FromSeconds(5);
 
     public OtpWidgetDataProvider()
@@ -354,7 +355,8 @@ public class OtpWidgetDataProvider
     {
         bool vaultPresent = File.Exists(Path.Combine(_dataDirectory, VaultFileName));
         bool keyPresent = File.Exists(Path.Combine(_dataDirectory, VmkFileName));
-        string emptyMessage = vaultPresent && !keyPresent
+        // A missing key, a damaged vault and a key that no longer fits all need the app.
+        string emptyMessage = vaultPresent && (!keyPresent || _vaultUnreadable)
             ? "Open OTPeek to unlock the vault"
             : "Add or favorite an account in OTPeek";
 
@@ -395,6 +397,9 @@ public class OtpWidgetDataProvider
         {
             _cachedCodes = _codeProvider.GetCodes(maxCount: 20).ToList();
             _lastRefresh = DateTime.UtcNow;
+            _vaultUnreadable = _codeProvider.LastVaultError != null;
+            if (_vaultUnreadable)
+                WidgetDiagnostics.Log("Data", $"Vault could not be opened: {_codeProvider.LastVaultError}");
             WidgetDiagnostics.Log("Data", $"Refreshed; codeCount={_cachedCodes.Count}, " +
                 $"vaultPresent={File.Exists(Path.Combine(_dataDirectory, VaultFileName))}, " +
                 $"keyPresent={File.Exists(Path.Combine(_dataDirectory, VmkFileName))}");

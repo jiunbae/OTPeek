@@ -34,6 +34,13 @@ public sealed class QuickOtpCodeProvider
 
     private readonly string _dataDirectory;
 
+    /// <summary>
+    /// Why the last <see cref="GetCodes"/> could not open the vault (type and message, no key
+    /// material), or null when it opened or there was nothing to open. An empty code list is
+    /// otherwise indistinguishable from a damaged vault or a key that no longer fits.
+    /// </summary>
+    public string? LastVaultError { get; private set; }
+
     public QuickOtpCodeProvider()
         : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Otpeek"))
     {
@@ -66,6 +73,7 @@ public sealed class QuickOtpCodeProvider
     {
         string vaultPath = Path.Combine(_dataDirectory, VaultFileName);
         string vmkPath = Path.Combine(_dataDirectory, VmkFileName);
+        LastVaultError = null;
         if (!File.Exists(vaultPath) || !File.Exists(vmkPath))
             return new List<QuickOtpCode>();
 
@@ -80,8 +88,9 @@ public sealed class QuickOtpCodeProvider
                 .Select(c => FromVaultCode(c, nowMs))
                 .ToList();
         }
-        catch
+        catch (Exception ex)
         {
+            LastVaultError = $"{ex.GetType().Name}: {ex.Message}";
             return new List<QuickOtpCode>();
         }
     }
