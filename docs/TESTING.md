@@ -259,6 +259,9 @@ implementation checked against the RFC 4226/6238 vectors:
   to report "Imported 3 accounts" because the core counted folders; #36 counts accounts only.
   v1 backups have no account ids, so importing the same v1 file twice used to add the accounts
   twice; since #43 a v1 merge skips accounts the vault already has.
+  Since #45 the ids are derived from the file's key and each account's fields, so two devices
+  that import the same file before syncing get the same ids and merge into one copy. Two
+  different exports of the same accounts still have different ids and can duplicate.
 - A v2 export from Windows imported into the 2.1.0 CLI with all four accounts, the folder, and
   identical codes. Since #37 the export asks for the password twice and keeps Export disabled
   until both match.
