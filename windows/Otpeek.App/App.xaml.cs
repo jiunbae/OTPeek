@@ -693,7 +693,7 @@ public partial class App : Application
 
         if (imported)
             await ShowMessageAsync(xamlRoot, "Import complete",
-                $"{importedCount} entity/entities were imported from the backup.");
+                $"Imported {importedCount} account{(importedCount == 1 ? "" : "s")} from the backup.");
     }
 
     /// <summary>
