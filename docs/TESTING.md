@@ -64,21 +64,25 @@ xcodebuild -project Otpeek.xcodeproj -scheme Otpeek-macOS build CODE_SIGNING_ALL
 - [ ] Add account by QR scan and by manual entry; codes match another authenticator
 - [x] Kill & relaunch: NO password prompt (VMK from Keychain)
 - [x] Widget shows codes and updates across periods; add/delete in app reflects
-      in widget without relaunch (iOS; the macOS widget is not checked yet)
-- [ ] Menu bar popup works; click-to-copy works
+      in widget without relaunch (iOS; on macOS codes and period updates were checked,
+      add/delete was not)
+- [x] Menu bar popup works; click-to-copy works
 - [x] Backup export → file; import on a clean install restores accounts. Export asks for
       the backup password twice and keeps Export disabled until both match (#42; checked
       on an iOS simulator with a temporary XCUITest, 2026-12-07)
-- [ ] File association: double-click a `.otpvault` in Finder → app opens the
-      import dialog; AirDrop the file from iPhone → same; export offers the
-      share sheet; opening a file on a FRESH install routes to restore
+- [x] File association: double-click a `.otpvault` in Finder → app opens the
+      import dialog; opening a file on a FRESH install routes to restore; the app
+      keeps one main window (#55)
+- [ ] AirDrop the file from iPhone → import dialog; export offers the share sheet
+      (needs a person with both devices)
 - [ ] iCloud sync (needs signing team + CloudKit container `iCloud.com.otpeek.app`
       provisioned in the developer portal): enable on device A, add account,
       sync; device B "Restore from iCloud" with master password → same accounts;
       edit on both sides → newest edit wins after both sync
-- [ ] Keychain access group matches your team prefix (widget can read the VMK —
+- [x] Keychain access group matches your team prefix (widget can read the VMK —
       if the widget shows an unlock error, reconcile the access-group string in
-      both entitlements files with your Team ID)
+      both entitlements files with your Team ID). On macOS this needed the data
+      protection keychain; see the macOS run below
 
 Checked on the iOS simulator only (macOS not run) on 2026-12-08 (main fff6bd4, Debug, ad-hoc signed) with a
 temporary XCUITest on an erased simulator. Expected codes came from an independent HMAC
@@ -103,9 +107,37 @@ implementation at the second the screen was read:
   different build of the app over the widget-check simulator removes its widgets, so run such
   tests from the WidgetCheck project, which does not reinstall OTPeek.
 - Not run: the QR camera (the iOS scanner is camera-only, so it needs a real QR in front of
-  the test phone), and the macOS widget, menu bar, Finder and AirDrop. This Mac's App Group
-  container holds a real vault and the app keeps its key in the login keychain, so the macOS
-  app was not run here.
+  the test phone). The macOS items ran later in a VM (below).
+
+The macOS app was checked on 2026-12-08 in the shared `macos-test` VM (tart on jiun-mbp,
+macOS 26.6.2), not on a Mac with a real vault. Debug builds were signed in the VM with a Mac
+Development certificate and profiles for the VM's device ID, so the keychain access group
+and App Group entitlements were the real ones:
+
+- Finder: opening a CLI backup on a fresh install opened **Restore Vault** with the file
+  selected and restored the right codes. With a vault, revealing a Windows backup in Finder
+  and pressing ⌘O opened **Import Backup**; a wrong password showed "Incorrect password.
+  Please try again.", the right one imported 8 accounts (folder and favorite kept).
+- Every `otpeek://` link or `.otpvault` file opened while the app ran added another main
+  window (four after three opens, all restored on the next launch). Fixed in #55: the window
+  count stayed at one for links, files, a cold launch by file, and a file opened after the
+  last window was closed.
+- Menu bar: the popup listed favorites and all accounts with the same codes as the main
+  window; clicking Dropbox showed a check mark and `pbpaste` returned the code shown
+  (659580); search narrowed the list to Slack; right-click offered Open OTPeek, Settings and
+  Quit.
+- Desktop widget: with the shipped key storage the widget showed "No Account", or asked for
+  the login keychain password on every refresh after the app had been re-signed. macOS put the
+  VMK in the file-based login keychain, whose items only the creating app reads freely. The
+  key now lives in the data protection keychain under the shared access group, and the app
+  moves an existing login keychain item on first launch. After that move both OTP Quick
+  sizes showed Microsoft's code without a prompt, changed at the 30 s boundary
+  (820 331 → 921 202), and matched the menu bar popup; a relaunch opened without a password.
+- A test build that deleted the old item by service and account lost the key: that delete
+  also removes the data protection copy. The shipped migration deletes the old item by its
+  persistent reference only after the new copy is written.
+- Running the app binary straight from SSH cannot write the login keychain
+  (`errSecInteractionNotAllowed`), so start the app with `open` when testing key storage.
 
 The v1 upgrade item has no distributed users to protect. The Apple apps before the Rust
 core (a .NET MAUI app from 2026-01-01, then the native `com.otpauthenticator.app` from

@@ -43,12 +43,7 @@ public final class KeychainHelper {
     }
 
     private func save(_ data: Data, account: String) -> Bool {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecAttrAccessGroup as String: accessGroup
-        ]
+        let query = itemQuery(account: account)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -91,10 +86,46 @@ public final class KeychainHelper {
 
     // MARK: - Private
 
-    private func load(account: String) -> Data? {
-        load(account: account, service: service, accessGroup: accessGroup)
+    /// The item's identity in the keychain the widget can read.
+    ///
+    /// On macOS a SecItem query without `kSecUseDataProtectionKeychain` goes to the
+    /// login keychain, whose items only the creating app reads without a prompt: the
+    /// widget extension asked for the login password on every refresh. The data
+    /// protection keychain shares items through keychain-access-groups instead. The
+    /// group is left unset so the first entry of that entitlement
+    /// (`<team>.group.com.otpeek.app`, held by both app and widget) is used.
+    private func itemQuery(account: String) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        #if os(macOS)
+        query[kSecUseDataProtectionKeychain as String] = true
+        #else
+        query[kSecAttrAccessGroup as String] = accessGroup
+        #endif
+        return query
     }
 
+    private func load(account: String) -> Data? {
+        var query = itemQuery(account: account)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecSuccess {
+            return result as? Data
+        }
+        #if os(macOS)
+        // Only a definite miss means the item may still be in the login keychain.
+        return status == errSecItemNotFound ? migrateFromLoginKeychain(account) : nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// Reads an item outside the shared keychain (v1 legacy secrets).
     private func load(account: String, service: String, accessGroup: String?) -> Data? {
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -111,13 +142,63 @@ public final class KeychainHelper {
 
     @discardableResult
     private func delete(_ account: String) -> Bool {
+        let status = SecItemDelete(itemQuery(account: account) as CFDictionary)
+        #if os(macOS)
+        // Without kSecUseDataProtectionKeychain a delete reaches both keychains,
+        // which is what removing the item should do anyway.
+        if !Self.isAppExtension {
+            let anyKeychain: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account
+            ]
+            SecItemDelete(anyKeychain as CFDictionary)
+        }
+        #endif
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
+
+    #if os(macOS)
+    /// Builds before 2026-12 stored items in the login keychain. The app copies such
+    /// an item into the shared keychain the first time it reads it, then deletes the
+    /// old copy. The widget never touches the login keychain, because that is what
+    /// raised the password prompt; it shows no codes until the app has run.
+    private func migrateFromLoginKeychain(_ account: String) -> Data? {
+        guard !Self.isAppExtension else { return nil }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
-            kSecAttrAccessGroup as String: accessGroup
+            kSecReturnData as String: true,
+            kSecReturnAttributes as String: true,
+            kSecReturnPersistentRef as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
         ]
-        let status = SecItemDelete(query as CFDictionary)
-        return status == errSecSuccess || status == errSecItemNotFound
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let found = result as? [String: Any],
+              let data = found[kSecValueData as String] as? Data else {
+            return nil
+        }
+        // A query without kSecUseDataProtectionKeychain can also match the data
+        // protection copy, which carries an access group; leave that one alone.
+        if let group = found[kSecAttrAccessGroup as String] as? String, !group.isEmpty {
+            return data
+        }
+        // Delete the old copy only once the shared one is written, and only by its
+        // persistent reference: a delete by service and account would also remove
+        // the copy just written to the data protection keychain.
+        if save(data, account: account),
+           let reference = found[kSecValuePersistentRef as String] as? Data {
+            let old: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecValuePersistentRef as String: reference
+            ]
+            SecItemDelete(old as CFDictionary)
+        }
+        return data
     }
+
+    private static let isAppExtension = Bundle.main.bundleURL.pathExtension == "appex"
+    #endif
 }
