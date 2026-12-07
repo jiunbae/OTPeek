@@ -146,10 +146,20 @@ public partial class App : Application
     private void OnAppInstanceActivated(object? sender, AppActivationArguments activationArgs)
     {
         // Read the arguments here, synchronously. Data is a proxy into the redirecting
-        // instance, which exits right after the redirect, so reading it later on the UI
-        // thread fails with RPC_E_CALL_FAILED (0x800706BE) and the link or file is dropped.
+        // instance, which exits as soon as this handler returns. Reading it later on the
+        // UI thread intermittently failed with 0x800706BE and dropped the link or file.
         var (path, uri) = ReadActivation(activationArgs);
-        MainWindow?.DispatcherQueue.TryEnqueue(async () =>
+        if (MainWindow == null)
+        {
+            // Startup has not created the window yet. Leave the values for OnLaunched,
+            // which handles pending files and links after the vault opens.
+            if (path != null)
+                _pendingImportPath = path;
+            if (uri != null)
+                _pendingAddUri = uri;
+            return;
+        }
+        MainWindow.DispatcherQueue.TryEnqueue(async () =>
         {
             if (path != null)
                 _pendingImportPath = path;
