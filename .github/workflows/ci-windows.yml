@@ -74,6 +74,14 @@ jobs:
       - name: Test Windows settings core
         run: dotnet test tests/Otpeek.Core.Tests/Otpeek.Core.Tests.csproj -c Release --no-restore
 
+      - name: Check committed C# bindings match otpeek_ffi.dll
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem core/target -Recurse -Filter otpeek_ffi.dll | Where-Object FullName -match 'release' | Select-Object -First 1
+          if (-not $dll) { throw 'otpeek_ffi.dll not found under core/target' }
+          python windows/scripts/check-binding-checksums.py $dll.FullName windows/Otpeek.Interop/Generated/otpeek.cs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       # NOTE: Otpeek.Widget is a CsWinRT component and needs the UAP platform SDK
       # (Platforms\UAP\...\Platform.xml), which isn't present on windows-latest, so
       # it can't be built standalone here. It compiles as part of the MSIX package
