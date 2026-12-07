@@ -767,7 +767,8 @@ impl OtpClient {
         Ok(bytes)
     }
 
-    /// Returns number of imported (non-skipped) entities.
+    /// Returns the number of accounts the import added or restored. Folders are
+    /// imported too but not counted; apps show this as "Imported N accounts".
     pub fn import_backup(
         &self,
         data: Vec<u8>,
@@ -832,7 +833,8 @@ impl OtpClient {
 }
 
 impl OtpClient {
-    /// Shared import merge logic. `merge = false` replaces the payload entirely;
+    /// Shared import merge logic; returns the number of accounts added or restored.
+    /// `merge = false` replaces the payload entirely;
     /// `merge = true` adds unknown ids and resurrects locally-tombstoned
     /// entities that are live in the backup (updated_at is bumped so a later
     /// sync doesn't re-delete them via LWW).
@@ -845,12 +847,16 @@ impl OtpClient {
         self.mutate(now, |vault| {
             let local = vault.payload_mut();
             if !merge {
-                let total = payload.accounts.len() + payload.folders.len();
+                let live_accounts = payload
+                    .accounts
+                    .iter()
+                    .filter(|a| a.deleted_at.is_none())
+                    .count();
                 *local = payload;
-                return Ok(total as u32);
+                return Ok(live_accounts as u32);
             }
 
-            let mut imported = 0;
+            let mut imported_accounts = 0;
             for mut folder in payload
                 .folders
                 .into_iter()
@@ -868,7 +874,6 @@ impl OtpClient {
                     Some(_) => continue,
                     None => local.folders.push(folder),
                 }
-                imported += 1;
             }
             for mut account in payload
                 .accounts
@@ -888,9 +893,9 @@ impl OtpClient {
                     Some(_) => continue,
                     None => local.accounts.push(account),
                 }
-                imported += 1;
+                imported_accounts += 1;
             }
-            Ok(imported)
+            Ok(imported_accounts)
         })
     }
 }
@@ -923,6 +928,62 @@ mod tests {
         assert!(
             matches!(error, OtpError::Backend { msg } if msg == "sync backend callback failed")
         );
+    }
+
+    #[test]
+    fn import_counts_accounts_not_folders_or_tombstones() {
+        let (source_dir, source) = client();
+        source
+            .add_from_uri("otpauth://totp/A:a@example.com?secret=JBSWY3DPEHPK3PXP&issuer=A".into())
+            .unwrap();
+        source
+            .add_from_uri("otpauth://totp/B:b@example.com?secret=GEZDGNBVGY3TQOJQ&issuer=B".into())
+            .unwrap();
+        let gone = source
+            .add_from_uri("otpauth://totp/C:c@example.com?secret=KRSXG5CTMVRXEZLU&issuer=C".into())
+            .unwrap();
+        source.delete_account(gone[0].id.clone()).unwrap();
+        source
+            .add_folder(OtpFolder {
+                id: String::new(),
+                name: "Work".into(),
+                icon: None,
+                color: None,
+                sort_order: 0,
+                created_at: 0,
+                updated_at: 0,
+                deleted_at: None,
+            })
+            .unwrap();
+        let backup = source.export_backup("backup-pass".into()).unwrap();
+
+        let (target_dir, target) = client();
+        // Two live accounts; the folder and the tombstoned account are not counted.
+        assert_eq!(
+            target
+                .import_backup(backup.clone(), "backup-pass".into(), true)
+                .unwrap(),
+            2
+        );
+        assert_eq!(target.list_folders().len(), 1);
+        // Nothing new on a second merge.
+        assert_eq!(
+            target
+                .import_backup(backup.clone(), "backup-pass".into(), true)
+                .unwrap(),
+            0
+        );
+        // Replace reports the live accounts it restored.
+        assert_eq!(
+            target
+                .import_backup(backup, "backup-pass".into(), false)
+                .unwrap(),
+            2
+        );
+        assert_eq!(target.list_accounts().len(), 2);
+
+        std::fs::remove_dir_all(source_dir).unwrap();
+        std::fs::remove_dir_all(target_dir).unwrap();
     }
 
     fn client() -> (std::path::PathBuf, Arc<OtpClient>) {
