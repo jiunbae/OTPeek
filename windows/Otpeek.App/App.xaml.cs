@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -1007,8 +1008,18 @@ public partial class App : Application
     {
         if (_trayPopupWindow != null)
         {
-            _trayPopupWindow.Activate();
-            return;
+            try
+            {
+                _trayPopupWindow.Activate();
+                return;
+            }
+            catch (COMException ex)
+            {
+                // Already closed without telling us. This runs in a tray DispatcherQueue
+                // callback, where an exception ends the process, so open a new one instead.
+                LogStartup("Tray popup was already closed", ex);
+                _trayPopupWindow = null;
+            }
         }
 
         var popup = new TrayPopupWindow();
