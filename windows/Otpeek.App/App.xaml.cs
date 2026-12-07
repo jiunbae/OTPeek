@@ -42,10 +42,22 @@ public partial class App : Application
     /// </summary>
     public static Window? MainWindow { get; private set; }
 
+    [ThreadStatic] private static bool _inFirstChance;
+
     public App()
     {
         UnhandledException += (_, eventArgs) =>
             LogStartup("WinUI unhandled exception", eventArgs.Exception);
+        // DIAGNOSTIC ONLY (not for merge): find the tray crash.
+        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+        {
+            if (_inFirstChance) return;
+            _inFirstChance = true;
+            try { LogStartup($"first-chance on thread {Environment.CurrentManagedThreadId}: {e.Exception.GetType().FullName}: {e.Exception.Message}{Environment.NewLine}{Environment.StackTrace}"); }
+            finally { _inFirstChance = false; }
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogStartup("AppDomain unhandled", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => LogStartup("Unobserved task", e.Exception);
 
         try
         {
