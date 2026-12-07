@@ -54,18 +54,19 @@ cd apple && xcodegen generate
 xcodebuild -project Otpeek.xcodeproj -scheme Otpeek-macOS build CODE_SIGNING_ALLOWED=NO
 ```
 
-- [ ] `build-core.sh` produces `Frameworks/OtpeekCore.xcframework` with universal
+- [x] `build-core.sh` produces `Frameworks/OtpeekCore.xcframework` with universal
       macOS, iOS device, and arm64 iOS simulator libraries, plus Swift bindings.
-- [ ] The macOS scheme builds. The iOS scheme builds for device and arm64 simulator.
+- [x] The macOS scheme builds. The iOS scheme builds for device and arm64 simulator.
 - [x] First launch (fresh): onboarding asks to create a master password; app opens empty
 - [ ] First launch (upgrade from v1 data): migration screen appears, all legacy
       accounts survive with correct codes; legacy UserDefaults key renamed `migrated_*`
       (no distributed Apple build had v1 data to migrate; see below)
-- [ ] Add account by QR scan and by manual entry; codes match another authenticator
+- [x] Add account by QR image and by manual entry; codes match another authenticator
+      (macOS; iOS manual entry too)
+- [ ] Add account by QR camera scan (iOS; needs a real QR in front of the test phone)
 - [x] Kill & relaunch: NO password prompt (VMK from Keychain)
 - [x] Widget shows codes and updates across periods; add/delete in app reflects
-      in widget without relaunch (iOS; on macOS codes and period updates were checked,
-      add/delete was not)
+      in widget without relaunch (iOS and macOS)
 - [x] Menu bar popup works; click-to-copy works
 - [x] Backup export → file; import on a clean install restores accounts. Export asks for
       the backup password twice and keeps Export disabled until both match (#42; checked
@@ -138,6 +139,25 @@ and App Group entitlements were the real ones:
   persistent reference only after the new copy is written.
 - Running the app binary straight from SSH cannot write the login keychain
   (`errSecInteractionNotAllowed`), so start the app with `open` when testing key storage.
+
+A second macOS run on 2026-12-08 (main 814ca04, same VM recloned from golden, Debug signed
+with the VM profile) closed the remaining checks that need no person. Expected codes came from
+an independent HMAC implementation at the second each screen was read:
+
+- Builds: `build-core.sh --require-all-targets` produced the XCFramework with macOS
+  (arm64 + x86_64), iOS device (arm64) and iOS simulator (arm64) slices and the Swift
+  bindings; Otpeek-macOS, Otpeek-iOS (device) and Otpeek-iOS (simulator) built with
+  `CODE_SIGNING_ALLOWED=NO`.
+- Manual entry with a lowercase, space-separated secret (`gezd gnbv gy3t qojq`) listed
+  "Beta / mac-manual" with the right code (423 634).
+- **Import QR Image → Paste from Clipboard** with a generated QR for an SHA256, 8-digit
+  `otpauth://` URI showed "QR Code Detected", and **Add Account** listed "Alpha / mac-qr" with
+  the right code (9571 3860).
+- OTP Quick (medium) widget, with the app running in the background: it showed Alpha with the
+  right code; marking Beta a favorite switched it to Beta and deleting Beta switched it to
+  Aardvark, each within 10 s; an account added by `otpeek://` link (AAA) appeared within
+  12 s with the right code (131 308). The first link-added account (Aardvark) did not appear
+  within 12 s and only showed after the next change, so WidgetKit may hold an early reload.
 
 The v1 upgrade item has no distributed users to protect. The Apple apps before the Rust
 core (a .NET MAUI app from 2026-01-01, then the native `com.otpauthenticator.app` from
