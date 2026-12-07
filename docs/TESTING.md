@@ -177,8 +177,9 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
 - [x] App launches; `[DllImport("otpeek_ffi")]` resolves (no DllNotFoundException)
 - [x] Fresh start: master-password creation dialog → empty list (a mismatched confirmation
       shows "Passwords do not match.")
-- [ ] Upgrade path: with a real v1 profile (`%LOCALAPPDATA%\Otpeek\accounts.dat`),
-      migration prompt appears, accounts survive, legacy file renamed `.migrated`
+- [x] Upgrade path: with a v1 (OtpAuthenticator) profile (`%LOCALAPPDATA%\OtpAuthenticator\`
+      `accounts.dat` + `folders.dat`, secrets in PasswordVault `OtpAuthenticator`), creating the
+      master password migrates the accounts into their folders and renames the files `.migrated`
 - [ ] Add via QR (screen capture + image file) and manual entry; codes correct
 - [x] Restart: no password prompt (VMK via DPAPI `vmk.bin`)
 - [ ] Tray popup, click-to-copy, folders, favorites
@@ -299,13 +300,37 @@ WebDAV was checked on VM 220 on 2026-12-07 against a localhost-only `rclone serv
   stale cached size, so the truncated vault failed to decrypt. Change the remote through
   WebDAV, or restart the server, when simulating a second client this way.
 
+The v1 migration was checked on VM 220 on 2026-12-08 (#48) with the CI x64 bundle. The v1
+profile was written from an unpackaged PowerShell, the way the unpackaged v1 app stored it:
+two secrets in PasswordVault, one only in the DPAPI fallback file, and one with no secret.
+
+- The MSIX app read the unpackaged PasswordVault entries and the fallback file. It reported
+  "3 account(s) were migrated … 2 folder(s) came with them. 1 account(s) could not be migrated
+  because their secret key was missing or invalid." under **Migration incomplete**.
+- The codes matched values computed independently: TOTP SHA1, TOTP SHA256 with 8 digits, and
+  HOTP at counter 5. Work and Personal each held their one account.
+- The real `%LOCALAPPDATA%\OtpAuthenticator` files were renamed `.migrated`; nothing was
+  redirected into the package. Relaunching showed no dialog and no password prompt.
+- An unreadable `accounts.dat` showed **Migration failed** with its path, stayed in place, and
+  was retried at the next start. Putting the real v1 files back migrated nothing twice: the
+  v1 ids are kept and ids already in the vault are skipped.
+- Before #48 the migration looked in `%LOCALAPPDATA%\Otpeek` and PasswordVault `Otpeek`. The
+  2.0 rebrand renamed those paths by mistake, so a real v1 profile was never found.
+
 ## 3. Cross-platform compatibility (the point of v2)
 
 - [ ] Export a backup on macOS → import on Windows and via CLI → identical codes
       at the same instant (and vice versa)
 - [ ] Two CLI devices using the same WebDAV vault converge after `otpeek sync now`.
-- [ ] HOTP account: `code` keeps the current counter. `code --advance` saves the
+- [x] HOTP account: `code` keeps the current counter. `code --advance` saves the
       next counter before printing. Syncing keeps the higher counter.
+
+On 2026-12-08 the 2.1.0 CLI (main) used a temporary vault and the RFC 4226 secret.
+`code` printed 755224 twice (count 0), and `code --advance` printed 755224 and then 287082.
+The next `code` showed 359152 (count 2). The sync merge keeps the higher counter
+(`hotp_counter_is_max_regardless_of_lww`). A local test of two CLI devices over WebDAV is
+blocked: the CLI accepts only HTTPS and trusts only the built-in public roots (`ureq` with
+`webpki-roots`), so a self-signed local server cannot be used without a code change.
 
 ## Where to report
 

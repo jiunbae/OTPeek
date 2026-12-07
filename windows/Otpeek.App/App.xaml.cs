@@ -311,6 +311,7 @@ public partial class App : Application
                     try
                     {
                         client.OpenWithStoredKey();
+                        await MigrateLegacyAsync(client, migration, xamlRoot);
                         return;
                     }
                     catch (OtpException)
@@ -320,6 +321,7 @@ public partial class App : Application
                 }
 
                 await OpenWithPasswordLoopAsync(client, xamlRoot);
+                await MigrateLegacyAsync(client, migration, xamlRoot);
                 return;
             }
 
@@ -352,18 +354,43 @@ public partial class App : Application
                 break;
             }
 
-            if (client.IsUnlocked && migration.HasLegacyData())
-            {
-                int count = migration.Migrate(client);
-                if (count > 0 && xamlRoot != null)
-                    await ShowMessageAsync(xamlRoot, "Migration complete",
-                        $"{count} account(s) were migrated from the previous version.");
-            }
+            await MigrateLegacyAsync(client, migration, xamlRoot);
         }
         catch (Exception ex)
         {
             if (xamlRoot != null)
                 await ShowMessageAsync(xamlRoot, "Vault error", OtpErrorText.Describe(ex));
+        }
+    }
+
+    /// <summary>
+    /// Brings a v1 (OtpAuthenticator) profile into the open vault. Runs on every unlock while
+    /// the v1 file is still in place, so an attempt that failed is retried next launch.
+    /// </summary>
+    private static async Task MigrateLegacyAsync(
+        IOtpClientService client, ILegacyMigrationService migration, XamlRoot? xamlRoot)
+    {
+        if (!client.IsUnlocked || !migration.HasLegacyData())
+            return;
+        try
+        {
+            var result = migration.Migrate(client);
+            if (xamlRoot == null || (result.Imported == 0 && result.Skipped == 0 && !result.FoldersLost))
+                return;
+            string text = $"{result.Imported} account(s) were migrated from the previous version.";
+            if (result.Folders > 0)
+                text += $" {result.Folders} folder(s) came with them.";
+            if (result.Skipped > 0)
+                text += $" {result.Skipped} account(s) could not be migrated because their secret key was missing or invalid.";
+            if (result.FoldersLost)
+                text += " The folders could not be read, so the accounts were added without folders.";
+            await ShowMessageAsync(xamlRoot,
+                result.Skipped > 0 || result.FoldersLost ? "Migration incomplete" : "Migration complete", text);
+        }
+        catch (Exception ex)
+        {
+            if (xamlRoot != null)
+                await ShowMessageAsync(xamlRoot, "Migration failed", OtpErrorText.Describe(ex));
         }
     }
 
