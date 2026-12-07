@@ -981,6 +981,17 @@ mod tests {
             2
         );
         assert_eq!(target.list_accounts().len(), 2);
+        // An account deleted locally and merged back from the backup counts once.
+        let first = target.list_accounts()[0].id.clone();
+        target.delete_account(first).unwrap();
+        let backup = source.export_backup("backup-pass".into()).unwrap();
+        assert_eq!(
+            target
+                .import_backup(backup, "backup-pass".into(), true)
+                .unwrap(),
+            1
+        );
+        assert_eq!(target.list_accounts().len(), 2);
 
         std::fs::remove_dir_all(source_dir).unwrap();
         std::fs::remove_dir_all(target_dir).unwrap();
