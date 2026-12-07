@@ -57,15 +57,16 @@ xcodebuild -project Otpeek.xcodeproj -scheme Otpeek-macOS build CODE_SIGNING_ALL
 - [ ] `build-core.sh` produces `Frameworks/OtpeekCore.xcframework` with universal
       macOS, iOS device, and arm64 iOS simulator libraries, plus Swift bindings.
 - [ ] The macOS scheme builds. The iOS scheme builds for device and arm64 simulator.
-- [ ] First launch (fresh): onboarding asks to create a master password; app opens empty
+- [x] First launch (fresh): onboarding asks to create a master password; app opens empty
 - [ ] First launch (upgrade from v1 data): migration screen appears, all legacy
       accounts survive with correct codes; legacy UserDefaults key renamed `migrated_*`
+      (no distributed Apple build had v1 data to migrate; see below)
 - [ ] Add account by QR scan and by manual entry; codes match another authenticator
-- [ ] Kill & relaunch: NO password prompt (VMK from Keychain)
+- [x] Kill & relaunch: NO password prompt (VMK from Keychain)
 - [ ] Widget shows codes and updates across periods; add/delete in app reflects
       in widget without relaunch
 - [ ] Menu bar popup works; click-to-copy works
-- [ ] Backup export → file; import on a clean install restores accounts. Export asks for
+- [x] Backup export → file; import on a clean install restores accounts. Export asks for
       the backup password twice and keeps Export disabled until both match (#42; checked
       on an iOS simulator with a temporary XCUITest, 2026-12-07)
 - [ ] File association: double-click a `.otpvault` in Finder → app opens the
@@ -78,6 +79,33 @@ xcodebuild -project Otpeek.xcodeproj -scheme Otpeek-macOS build CODE_SIGNING_ALL
 - [ ] Keychain access group matches your team prefix (widget can read the VMK —
       if the widget shows an unlock error, reconcile the access-group string in
       both entitlements files with your Team ID)
+
+Checked on the iOS simulator only (macOS not run) on 2026-12-08 (main fff6bd4, Debug, ad-hoc signed) with a
+temporary XCUITest on an erased simulator. Expected codes came from an independent HMAC
+implementation at the second the screen was read:
+
+- Fresh launch showed **Welcome** with **Create Master Password**. **Create Vault** stayed
+  disabled until both fields held the same 8+ character password, and the vault opened to
+  "No Accounts Yet".
+- Manual entry with a lowercase, space-separated secret (`jbsw y3dp ehpk 3pxp`) listed
+  "Manual / qa-manual" with the right code (164 389). After the app was terminated and
+  launched again it opened straight to the list, without a password prompt.
+- Opening a CLI backup (`.otpvault`) on a fresh install opened **Restore Vault** with the file
+  already selected. With the backup password it restored all three accounts with the right
+  codes (TOTP SHA1, TOTP SHA256 with 8 digits, HOTP at counter 7), and a relaunch needed no
+  password. The export half of the backup item is the iOS export that the CLI and Windows
+  imported (§3). The QR camera, the widget, the macOS menu bar, Finder and AirDrop were not
+  part of this run.
+
+The v1 upgrade item has no distributed users to protect. The Apple apps before the Rust
+core (a .NET MAUI app from 2026-01-01, then the native `com.otpauthenticator.app` from
+2026-01-03) have no signing team, release tooling or tags in the history; TestFlight and the
+App Store started in July with the Rust-core app under `com.otpeek.app`, released as 1.0. The
+native v1 kept accounts in the `group.com.otpauthenticator` defaults domain without an App
+Group entitlement, which the sandboxed current apps cannot read (on iOS it belongs to another
+app's container; on macOS a sandboxed app's suite resolves inside its own container), so
+`createVaultAndMigrate` only finds v1-format data in the current app's own domains. Data from
+a locally built v1 would have to be moved by hand, for example by re-adding the accounts.
 
 ### Widget timeline archive size
 
@@ -271,9 +299,9 @@ implementation checked against the RFC 4226/6238 vectors:
   merge depended on sync order and removed folders a user emptied on purpose, and recording
   the import's folder as deleted at import time removed a folder another device was still
   filing accounts into, leaving them pointing at a deleted folder.
-  A Mac or iPhone that migrated its pre-2.0 data keeps that data's original ids, so it and a
-  device that imported a v1 backup of the same accounts still show both copies after sync;
-  delete one by hand.
+  A Windows PC that migrated its v1 profile (#48) keeps that profile's original ids, so it and
+  a device that imported a v1 backup of the same accounts still show both copies after sync;
+  delete one by hand. (No distributed Apple build had v1 data to migrate; see §1.)
 - A v2 export from Windows imported into the 2.1.0 CLI with all four accounts, the folder, and
   identical codes. Since #37 the export asks for the password twice and keeps Export disabled
   until both match.
