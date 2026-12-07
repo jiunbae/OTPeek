@@ -262,6 +262,16 @@ implementation checked against the RFC 4226/6238 vectors:
   Since #45 the ids are derived from the file's key and each account's fields, so two devices
   that import the same file before syncing get the same ids and merge into one copy. Two
   different exports of the same accounts still have different ids and can duplicate.
+  If one device already had a folder with the v1 folder's name and another did not, the first
+  folds the import into its own folder and the second keeps the import's folder, so after sync
+  one of the two same-name folders can be left empty (no accounts are lost; delete it by hand).
+  #47 tried two automatic cleanups and dropped both: removing emptied duplicates during the
+  merge depended on sync order and removed folders a user emptied on purpose, and recording
+  the import's folder as deleted at import time removed a folder another device was still
+  filing accounts into, leaving them pointing at a deleted folder.
+  A Mac or iPhone that migrated its pre-2.0 data keeps that data's original ids, so it and a
+  device that imported a v1 backup of the same accounts still show both copies after sync;
+  delete one by hand.
 - A v2 export from Windows imported into the 2.1.0 CLI with all four accounts, the folder, and
   identical codes. Since #37 the export asks for the password twice and keeps Export disabled
   until both match.
