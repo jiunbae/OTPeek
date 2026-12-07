@@ -257,7 +257,8 @@ implementation checked against the RFC 4226/6238 vectors:
 - A legacy v1 `.otpbackup` (2 accounts, 1 folder) imported after a wrong password showed
   "Invalid Password"; the TOTP and HOTP (counter 5) codes and the folder were right. It used
   to report "Imported 3 accounts" because the core counted folders; #36 counts accounts only.
-  v1 backups have no account ids, so importing the same v1 file twice adds the accounts twice.
+  v1 backups have no account ids, so importing the same v1 file twice used to add the accounts
+  twice; since #43 a v1 merge skips accounts the vault already has.
 - A v2 export from Windows imported into the 2.1.0 CLI with all four accounts, the folder, and
   identical codes. Since #37 the export asks for the password twice and keeps Export disabled
   until both match.
