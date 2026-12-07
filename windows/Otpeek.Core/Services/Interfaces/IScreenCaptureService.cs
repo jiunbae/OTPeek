@@ -6,12 +6,6 @@ namespace Otpeek.Core.Services.Interfaces;
 public interface IScreenCaptureService
 {
     /// <summary>
-    /// 사용자가 선택한 화면/창 캡처
-    /// </summary>
-    /// <returns>캡처 결과 (BGRA 픽셀 데이터)</returns>
-    Task<CaptureResult?> CaptureWithPickerAsync();
-
-    /// <summary>
     /// 전체 화면 캡처 (모든 모니터)
     /// </summary>
     /// <returns>각 모니터의 캡처 결과 목록</returns>

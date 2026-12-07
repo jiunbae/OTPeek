@@ -180,9 +180,9 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
 - [x] Upgrade path: with a v1 (OtpAuthenticator) profile (`%LOCALAPPDATA%\OtpAuthenticator\`
       `accounts.dat` + `folders.dat`, secrets in PasswordVault `OtpAuthenticator`), creating the
       master password migrates the accounts into their folders and renames the files `.migrated`
-- [ ] Add via QR (screen capture + image file) and manual entry; codes correct
+- [x] Add via QR (screen capture + image file) and manual entry; codes correct
 - [x] Restart: no password prompt (VMK via DPAPI `vmk.bin`)
-- [ ] Tray popup, click-to-copy, folders, favorites
+- [x] Tray popup, click-to-copy, folders, favorites
 - [x] Backup export/import (v2), legacy v1 `.otpbackup` import
 - [x] `otpeek://totp/…` adds the account both when OTPeek is closed and when it is already
       running (20 links in a row while running, all added, one process)
@@ -199,14 +199,15 @@ Verified on a Windows 11 x64 workstation on 2026-07-18:
       a `< Prev · n / m · Next >` row inside the card switches accounts, with no clipped progress
       or Refresh footer; medium shows up to five and large shows up to eight live codes;
       clicking any row copies that account's fresh code
-- [ ] Widget rows show cached issuer favicons when available and fall back to initials only
+- [x] Widget rows show cached issuer favicons when available and fall back to initials only
       for missing or unsupported images; no instructional/count summary consumes row space
 - [x] Tray uses the branded shield icon; left-click opens the rich live surface with favicon
       fallbacks and a one-second countdown, while right-click immediately opens a native menu
       with ellipsized labels and right-aligned OTP plus remaining time; reopening refreshes the
       displayed values, and selecting a row after a TOTP boundary copies the fresh code
-- [ ] Widget empty/error states remain visible instead of terminating the provider; inspect
-      `%LOCALAPPDATA%\Otpeek\widget.log` for COM activation and refresh diagnostics
+- [x] Widget empty/error states remain visible instead of terminating the provider; inspect
+      `%LOCALAPPDATA%\Otpeek\widget.log` for COM activation and refresh diagnostics (a vault
+      the widget cannot open logs `Vault could not be opened: …` and asks to open OTPeek)
 - [ ] Known intentional drops: OneDrive/Google Drive sync, account Notes field,
       last-used ordering — confirm nothing else went missing
 
@@ -317,10 +318,38 @@ two secrets in PasswordVault, one only in the DPAPI fallback file, and one with 
 - Before #48 the migration looked in `%LOCALAPPDATA%\Otpeek` and PasswordVault `Otpeek`. The
   2.0 rebrand renamed those paths by mistake, so a real v1 profile was never found.
 
+The remaining Windows items were checked on VM 220 on 2026-12-08 with the CI bundle, first
+from main ed8b10c and then from #50:
+
+- QR **screen capture**: a QR shown in a window on screen was recognised by **Scan Screen**
+  and added as `ScreenQR`. **Select Area** only captured the first monitor, a subset of
+  Scan Screen, so #50 removed it.
+- Folders and favorites: a folder created from **New Folder** took an account through
+  **Move to Folder…** (Edit view, folder box, **Save Account**). The Work, Favorites and
+  Uncategorized filters showed the right accounts. The tray popup ("Favorites first · click
+  an account to copy") and the right-click menu both listed the favorite first.
+- Widget icons: GitHub, Microsoft and AWS showed cached favicons and QA Internal its
+  initial. A cache file in a format the widget cannot draw (WebP bytes) fell back to the
+  initial. Before #50 an unknown issuer borrowed a logo from the account name: "Bank" with
+  account "apple-hotp" got Apple's and "ScreenQR" with "screen@example.com" got
+  example.com's. Now the account name is used only when there is no issuer, so neither
+  logo was fetched again.
+- Widget states: no vault, and a vault without `vmk.bin` ("Open OTPeek to unlock the
+  vault"), stayed visible. A damaged vault with the key present used to show the empty
+  "Add or favorite…" text with nothing logged. Since #50 it shows the unlock message and logs
+  `Vault could not be opened: Corrupt: @msg=bad magic`, and restoring the file brought the
+  rows back in the same provider process.
+- Known crash, not fixed: with the app running, changing the tray icon's
+  `HKCU\Control Panel\NotifyIconSettings\<id>\IsPromoted` (what "show in taskbar" does)
+  ended Otpeek.exe about a second later with 0xc000027b (a stowed WinRT exception, reported
+  in combase/CoreMessagingXP) in 2 of about 3 toggles. Restarting Explorer did not trigger it,
+  and `startup.log` had no entry. The tray icon (H.NotifyIcon) is the likely place to look.
+
 ## 3. Cross-platform compatibility (the point of v2)
 
-- [ ] Export a backup on macOS → import on Windows and via CLI → identical codes
-      at the same instant (and vice versa)
+- [x] Export a backup on macOS → import on Windows and via CLI → identical codes
+      at the same instant (and vice versa). Checked with the iOS app, which shares the
+      export/import code; see below.
 - [x] Two CLI devices using the same WebDAV vault converge after `otpeek sync now`.
 - [x] HOTP account: `code` keeps the current counter. `code --advance` saves the
       next counter before printing. Syncing keeps the higher counter.
@@ -342,6 +371,17 @@ not used.
   and A added AWS. A advanced the HOTP counter twice and B once.
 - After the syncs B → A → B, both devices listed AWS, Bank and GitHub with identical codes.
   The next HOTP code on both was 359152 (count 2), so the higher counter won.
+
+Apple backups were checked against Windows and the CLI on 2026-12-08 (main ed8b10c). The
+Apple side was the iOS app on the simulator, driven by XCUITest; it uses the same
+`apple/Shared` export and import as macOS, which would have needed automation permission
+on this Mac. Windows was VM 220 with the CI bundle, and the CLI used a temporary vault.
+- An iOS export with GitHub (SHA1), AWS (SHA256, 8 digits, 60 s), Bank (HOTP, counter 5)
+  and Example (SHA512) imported into the CLI and into Windows with all four accounts. The
+  codes matched each other and an independent HMAC implementation at the same second.
+- A CLI export (Dropbox, Slack with 8 digits, a HOTP at counter 7) imported into iOS with
+  matching codes. A Windows export imported into iOS with matching codes, its favorite and
+  its Work folder.
 
 ## Where to report
 

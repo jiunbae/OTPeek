@@ -71,33 +71,7 @@ public partial class QrScannerViewModel : BaseViewModel
                     return;
             }
 
-            StatusMessage = "No QR code found on screen. Try selecting a specific area.";
-        });
-
-        IsScanning = false;
-    }
-
-    [RelayCommand]
-    private async Task ScanWithPickerAsync()
-    {
-        if (IsScanning) return;
-
-        await ExecuteAsync(async () =>
-        {
-            IsScanning = true;
-            StatusMessage = "Select a window or screen area...";
-            ClearPreview();
-
-            var capture = await _screenCaptureService.CaptureWithPickerAsync();
-            if (capture == null || !capture.IsSuccess)
-            {
-                StatusMessage = "Capture cancelled or failed";
-                return;
-            }
-
-            var text = _qrCodeService.DecodeFromImage(capture.PixelData, capture.Width, capture.Height);
-            if (!AcceptScannedText(text))
-                StatusMessage = "No QR code found in selected area";
+            StatusMessage = "No QR code found on screen. Make the whole QR code visible, or use an image file.";
         });
 
         IsScanning = false;

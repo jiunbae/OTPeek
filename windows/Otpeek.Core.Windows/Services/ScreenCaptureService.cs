@@ -8,13 +8,6 @@ namespace Otpeek.Core.Windows.Services;
 /// </summary>
 public class ScreenCaptureService : IScreenCaptureService
 {
-    public Task<CaptureResult?> CaptureWithPickerAsync()
-    {
-        // 전체 화면 캡처로 대체 (Win2D 없이는 Picker 사용 불가)
-        return CaptureAllScreensAsync().ContinueWith(t =>
-            t.Result.FirstOrDefault());
-    }
-
     public async Task<IReadOnlyList<CaptureResult>> CaptureAllScreensAsync()
     {
         var results = new List<CaptureResult>();

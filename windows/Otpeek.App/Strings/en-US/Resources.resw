@@ -145,14 +145,8 @@
   <data name="QrScanner_Title" xml:space="preserve">
     <value>Scan QR Code</value>
   </data>
-  <data name="QrScanner_Instructions" xml:space="preserve">
-    <value>Select an area of the screen containing the QR code</value>
-  </data>
   <data name="QrScanner_Capture" xml:space="preserve">
     <value>Capture Screen</value>
-  </data>
-  <data name="QrScanner_NotFound" xml:space="preserve">
-    <value>No QR code found in the selected area</value>
   </data>
   <data name="QrScanner_InvalidCode" xml:space="preserve">
     <value>Invalid OTP QR code</value>

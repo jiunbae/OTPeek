@@ -29,7 +29,6 @@ public sealed partial class QrScannerDialog : ContentDialog
 
         // Event handlers
         ScanScreenButton.Click += OnScanScreenClick;
-        ScanAreaButton.Click += OnScanAreaClick;
         ImportImageButton.Click += OnImportImageClick;
         ParseUriButton.Click += OnParseUriClick;
 
@@ -50,7 +49,6 @@ public sealed partial class QrScannerDialog : ContentDialog
             case nameof(ViewModel.IsScanning):
                 LoadingProgress.Visibility = ViewModel.IsScanning ? Visibility.Visible : Visibility.Collapsed;
                 ScanScreenButton.IsEnabled = !ViewModel.IsScanning;
-                ScanAreaButton.IsEnabled = !ViewModel.IsScanning;
                 ImportImageButton.IsEnabled = !ViewModel.IsScanning;
                 break;
 
@@ -104,16 +102,6 @@ public sealed partial class QrScannerDialog : ContentDialog
         await Task.Delay(500);
 
         await ViewModel.ScanScreenCommand.ExecuteAsync(null);
-
-        await this.ShowQueuedAsync();
-    }
-
-    private async void OnScanAreaClick(object sender, RoutedEventArgs e)
-    {
-        this.Hide();
-        await Task.Delay(300);
-
-        await ViewModel.ScanWithPickerCommand.ExecuteAsync(null);
 
         await this.ShowQueuedAsync();
     }
