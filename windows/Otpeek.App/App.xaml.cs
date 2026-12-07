@@ -145,9 +145,26 @@ public partial class App : Application
     /// </summary>
     private void OnAppInstanceActivated(object? sender, AppActivationArguments activationArgs)
     {
-        MainWindow?.DispatcherQueue.TryEnqueue(async () =>
+        // Read the arguments here, synchronously. Data is a proxy into the redirecting
+        // instance, which exits as soon as this handler returns. Reading it later on the
+        // UI thread intermittently failed with 0x800706BE and dropped the link or file.
+        var (path, uri) = ReadActivation(activationArgs);
+        if (MainWindow == null)
         {
-            CapturePendingFile(activationArgs);
+            // Startup has not created the window yet. Leave the values for OnLaunched,
+            // which handles pending files and links after the vault opens.
+            if (path != null)
+                _pendingImportPath = path;
+            if (uri != null)
+                _pendingAddUri = uri;
+            return;
+        }
+        MainWindow.DispatcherQueue.TryEnqueue(async () =>
+        {
+            if (path != null)
+                _pendingImportPath = path;
+            if (uri != null)
+                _pendingAddUri = uri;
             ShowMainWindow();
             await HandlePendingFileAsync();
             await HandlePendingAddUriAsync();
@@ -159,28 +176,41 @@ public partial class App : Application
     /// </summary>
     private void CapturePendingFile(AppActivationArguments activationArgs)
     {
-        switch (activationArgs.Kind)
-        {
-            // .otpvault 파일 연결
-            case ExtendedActivationKind.File
-                when activationArgs.Data is Windows.ApplicationModel.Activation.IFileActivatedEventArgs fileArgs:
-            {
-                var file = fileArgs.Files.FirstOrDefault();
-                if (file != null && !string.IsNullOrEmpty(file.Path))
-                    _pendingImportPath = file.Path;
-                break;
-            }
+        var (path, uri) = ReadActivation(activationArgs);
+        if (path != null)
+            _pendingImportPath = path;
+        if (uri != null)
+            _pendingAddUri = uri;
+    }
 
-            // otpeek:// 앱 딥링크
-            case ExtendedActivationKind.Protocol
-                when activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs:
+    /// <summary>
+    /// 활성화 인자에서 .otpvault 파일 경로와 otpeek:// 딥링크(otpauth URI)를 꺼냅니다.
+    /// </summary>
+    private static (string? Path, string? Uri) ReadActivation(AppActivationArguments activationArgs)
+    {
+        try
+        {
+            switch (activationArgs.Kind)
             {
-                var uri = ParseOtpeekDeepLink(protoArgs.Uri);
-                if (uri != null)
-                    _pendingAddUri = uri;
-                break;
+                // .otpvault 파일 연결
+                case ExtendedActivationKind.File
+                    when activationArgs.Data is Windows.ApplicationModel.Activation.IFileActivatedEventArgs fileArgs:
+                {
+                    var file = fileArgs.Files.FirstOrDefault();
+                    return (file != null && !string.IsNullOrEmpty(file.Path) ? file.Path : null, null);
+                }
+
+                // otpeek:// 앱 딥링크
+                case ExtendedActivationKind.Protocol
+                    when activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs:
+                    return (null, ParseOtpeekDeepLink(protoArgs.Uri));
             }
         }
+        catch (Exception ex)
+        {
+            LogStartup($"Could not read {activationArgs.Kind} activation", ex);
+        }
+        return (null, null);
     }
 
     /// <summary>
@@ -673,7 +703,7 @@ public partial class App : Application
 
         if (imported)
             await ShowMessageAsync(xamlRoot, "Import complete",
-                $"{importedCount} entity/entities were imported from the backup.");
+                $"Imported {importedCount} account{(importedCount == 1 ? "" : "s")} from the backup.");
     }
 
     /// <summary>

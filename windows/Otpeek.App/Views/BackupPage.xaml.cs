@@ -96,7 +96,7 @@ public sealed partial class BackupPage : Page
 
             ImportInfoBar.Severity = InfoBarSeverity.Success;
             ImportInfoBar.Title = "Import Successful";
-            ImportInfoBar.Message = $"{count} entity/entities imported successfully.";
+            ImportInfoBar.Message = $"Imported {count} account{(count == 1 ? "" : "s")} successfully.";
             ImportInfoBar.IsOpen = true;
         }
         catch (OtpException.WrongPassword)
