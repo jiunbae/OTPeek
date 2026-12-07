@@ -40,6 +40,11 @@
     <Compile Include="..\..\windows\Otpeek.Interop\OtpErrorText.cs" Link="Interop\OtpErrorText.cs" />
   </ItemGroup>
 
+  <!-- The widget card template, checked as data. -->
+  <ItemGroup>
+    <None Include="..\..\windows\Otpeek.Widget\Templates\OtpWidgetTemplate.json" Link="Widget\OtpWidgetTemplate.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\windows\Otpeek.Core\Otpeek.Core.csproj" />
   </ItemGroup>

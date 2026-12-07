@@ -62,6 +62,11 @@ public class OtpWidgetDataProvider
                 int remainingSeconds = CurrentRemainingSeconds(entry);
                 bool isHotp = entry.RemainingSeconds == 0 && entry.Progress >= 0.99;
                 double timeProgress = CurrentProgress(entry, remainingSeconds);
+                // The small layout shows one account, so its "Copied" badge only
+                // applies when that account (or an unspecified one) was copied.
+                bool isCopiedCurrent = copied &&
+                    (copiedAccountId == null ||
+                     string.Equals(entry.Id, copiedAccountId, StringComparison.Ordinal));
                 var entries = _cachedCodes
                     .Take(MaxVisibleAccounts)
                     .Select((visibleEntry, visibleIndex) =>
@@ -123,14 +128,16 @@ public class OtpWidgetDataProvider
                     timeProgress,
                     progressText = BuildProgressText(timeProgress),
                     remainingSeconds,
-                    countdownLabel = isHotp ? "HOTP" : $"{remainingSeconds}s",
-                    countdownColor = !isHotp && remainingSeconds < 10 ? "attention" : "default",
+                    statusLabel = isCopiedCurrent
+                        ? "Copied"
+                        : isHotp ? "HOTP" : $"{remainingSeconds}s",
+                    statusColor = isCopiedCurrent
+                        ? "good"
+                        : !isHotp && remainingSeconds < 10 ? "attention" : "default",
                     progressColor = !isHotp && remainingSeconds < 10 ? "attention" : "accent",
                     accountCount = _cachedCodes.Count,
                     currentIndex = index + 1,
                     positionLabel = $"{index + 1} / {_cachedCodes.Count}",
-                    copyLabel = copied ? "Copied" : "Copy",
-                    copyStyle = copied ? "positive" : "default",
                     hasNext = index < _cachedCodes.Count - 1,
                     hasPrev = index > 0,
                     visibleAccountCount = entries.Count,
@@ -365,14 +372,12 @@ public class OtpWidgetDataProvider
             timeProgress = 1.0,
             progressText = BuildProgressText(1.0),
             remainingSeconds = 30,
-            countdownLabel = string.Empty,
-            countdownColor = "default",
+            statusLabel = string.Empty,
+            statusColor = "default",
             progressColor = "accent",
             accountCount = 0,
             currentIndex = 0,
             positionLabel = string.Empty,
-            copyLabel = "Copy",
-            copyStyle = "default",
             hasNext = false,
             hasPrev = false,
             visibleAccountCount = 0,

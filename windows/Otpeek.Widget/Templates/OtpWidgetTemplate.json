@@ -30,37 +30,115 @@
       "$when": "${$host.widgetSize == 'small'}",
       "items": [
         {
-          "type": "ColumnSet",
+          "type": "Container",
           "$when": "${hasAccount}",
-          "columns": [
+          "selectAction": {
+            "type": "Action.Execute",
+            "verb": "copy",
+            "tooltip": "Copy ${issuer} code",
+            "data": {
+              "accountId": "${accountId}"
+            }
+          },
+          "items": [
             {
-              "type": "Column",
-              "width": "auto",
-              "verticalContentAlignment": "center",
-              "items": [
+              "type": "ColumnSet",
+              "columns": [
                 {
-                  "type": "Image",
-                  "$when": "${hasIcon}",
-                  "url": "${icon}",
-                  "width": "32px",
-                  "height": "32px",
-                  "altText": "${issuer}"
+                  "type": "Column",
+                  "width": "auto",
+                  "verticalContentAlignment": "center",
+                  "items": [
+                    {
+                      "type": "Image",
+                      "$when": "${hasIcon}",
+                      "url": "${icon}",
+                      "width": "24px",
+                      "height": "24px",
+                      "altText": "${issuer}"
+                    },
+                    {
+                      "type": "Container",
+                      "$when": "${!hasIcon}",
+                      "style": "accent",
+                      "minHeight": "24px",
+                      "verticalContentAlignment": "center",
+                      "items": [
+                        {
+                          "type": "TextBlock",
+                          "text": "${initial}",
+                          "size": "small",
+                          "weight": "bolder",
+                          "horizontalAlignment": "center",
+                          "color": "light"
+                        }
+                      ]
+                    }
+                  ]
                 },
                 {
-                  "type": "Container",
-                  "$when": "${!hasIcon}",
-                  "style": "accent",
-                  "minHeight": "32px",
+                  "type": "Column",
+                  "width": "stretch",
+                  "verticalContentAlignment": "center",
+                  "spacing": "small",
+                  "items": [
+                    {
+                      "type": "TextBlock",
+                      "text": "${issuer}",
+                      "weight": "bolder",
+                      "wrap": true,
+                      "maxLines": 1
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "width": "auto",
                   "verticalContentAlignment": "center",
                   "items": [
                     {
                       "type": "TextBlock",
-                      "text": "${initial}",
+                      "text": "${statusLabel}",
                       "weight": "bolder",
-                      "horizontalAlignment": "center",
-                      "color": "light"
+                      "color": "${statusColor}",
+                      "horizontalAlignment": "right"
                     }
                   ]
+                }
+              ]
+            },
+            {
+              "type": "TextBlock",
+              "text": "${otpCode}",
+              "fontType": "monospace",
+              "size": "extraLarge",
+              "weight": "bolder",
+              "wrap": false,
+              "spacing": "small"
+            }
+          ]
+        },
+        {
+          "type": "ColumnSet",
+          "$when": "${hasAccount && accountCount > 1}",
+          "spacing": "small",
+          "columns": [
+            {
+              "type": "Column",
+              "width": "auto",
+              "$when": "${hasPrev}",
+              "selectAction": {
+                "type": "Action.Execute",
+                "verb": "prev",
+                "tooltip": "Previous account"
+              },
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "text": "< Prev",
+                  "size": "small",
+                  "weight": "bolder",
+                  "color": "accent"
                 }
               ]
             },
@@ -71,33 +149,33 @@
               "items": [
                 {
                   "type": "TextBlock",
-                  "text": "${countdownLabel}",
+                  "text": "${positionLabel}",
+                  "size": "small",
+                  "isSubtle": true,
+                  "horizontalAlignment": "center"
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "width": "auto",
+              "$when": "${hasNext}",
+              "selectAction": {
+                "type": "Action.Execute",
+                "verb": "next",
+                "tooltip": "Next account"
+              },
+              "items": [
+                {
+                  "type": "TextBlock",
+                  "text": "Next >",
+                  "size": "small",
                   "weight": "bolder",
-                  "color": "${countdownColor}",
-                  "horizontalAlignment": "right"
+                  "color": "accent"
                 }
               ]
             }
           ]
-        },
-        {
-          "type": "TextBlock",
-          "$when": "${hasAccount}",
-          "text": "${issuer}",
-          "isSubtle": true,
-          "wrap": true,
-          "maxLines": 1,
-          "spacing": "small"
-        },
-        {
-          "type": "TextBlock",
-          "$when": "${hasAccount}",
-          "text": "${otpCode}",
-          "fontType": "monospace",
-          "size": "extraLarge",
-          "weight": "bolder",
-          "wrap": false,
-          "spacing": "small"
         }
       ]
     },
@@ -208,30 +286,6 @@
           ]
         }
       ]
-    }
-  ],
-  "actions": [
-    {
-      "type": "Action.Execute",
-      "$when": "${hasAccount && $host.widgetSize == 'small'}",
-      "title": "${copyLabel}",
-      "style": "${copyStyle}",
-      "verb": "copy",
-      "data": {
-        "accountId": "${accountId}"
-      }
-    },
-    {
-      "type": "Action.Execute",
-      "$when": "${hasPrev && $host.widgetSize == 'small'}",
-      "title": "Previous",
-      "verb": "prev"
-    },
-    {
-      "type": "Action.Execute",
-      "$when": "${hasNext && $host.widgetSize == 'small'}",
-      "title": "Next",
-      "verb": "next"
     }
   ]
 }
