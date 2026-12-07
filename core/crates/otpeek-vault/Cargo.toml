@@ -18,9 +18,11 @@ uuid.workspace = true
 base64 = "0.22"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha2.workspace = true
+hmac.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["std", "alloc"] }
 
 [dev-dependencies]
+uuid.workspace = true
 aes-gcm.workspace = true
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha2.workspace = true
