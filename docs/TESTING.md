@@ -179,6 +179,16 @@ builds need an Apple ID, so the VM ran Debug builds of the same sources (e3ac4b4
   "Locked / Open OTPeek to unlock" and raised no keychain prompt. One app launch moved the key
   and the widget then showed QA Second's code. The 1.1.1 widget's keychain dialog ignores
   synthetic clicks; ending SecurityAgent (`sudo kill -9`) dismissed it.
+- OTP Code widget account choice across a locked period, checked on 2026-12-09 on the iOS
+  simulator (iOS 26, main 760945e, Debug) with a temporary XCUITest. The widget's Account
+  picker listed all six accounts and Twitter was chosen. After `simctl keychain reset` and an
+  app launch, the OTP Code and OTP List widgets showed the locked state, and the picker still
+  read Twitter. After unlocking with the master password, the widget showed Twitter's code
+  again, so the choice survives.
+- While locked, tapping the Account value opens nothing. Throwing an error from
+  `suggestedEntities` and returning an empty titled `IntentItemSection` were both tried, and
+  iOS 26 showed neither, so the code was left as is. A placeholder "locked" entry would show
+  up but, if chosen, would leave the widget without an account after unlocking.
 
 The v1 upgrade item has no distributed users to protect. The Apple apps before the Rust
 core (a .NET MAUI app from 2026-01-01, then the native `com.otpauthenticator.app` from
