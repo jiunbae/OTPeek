@@ -49,7 +49,7 @@ The test helpers accept only emulator5660/5662, using explicit loopback TCP tran
 
 16KB validation checks every bundled native ELF (Rust and JNA), APK zip alignment, AAB page alignment and runtime PAGE_SIZE=16384. A successful debug APK is not a substitute for release/R8 and physical-device verification. See [implementation plan](../docs/android/IMPLEMENTATION_PLAN.md) and [implementation validation](../docs/android/BUILD_VALIDATION.md) for actual results and remaining gates.
 
-Verified local results: debug/release/R8/AAB builds, JVM 4 fixtures, API35 4KB and API36 16KB each 7 fixtures, all native ELF/ZIP/AAB alignment, and R8 native vault-create smoke passed. Lint has 0 errors and 12 warnings. Physical authentication, camera, SAF provider/recovery, older API and OEM behavior remain release gates.
+Verified local results: debug/release/R8/AAB builds, JVM 4 fixtures, API35 4KB and API36 16KB each 7 fixtures, all native ELF/ZIP/AAB alignment, and R8 native vault-create smoke passed. Lint has 0 errors and 12 warnings. Physical authentication, camera, SAF provider/recovery, older API and OEM behavior remain release gates. On 2026-12-09/10 the app was moved onto main and core 2.1.1; that run is recorded in `docs/android/PORT_CORE_2_1_1_20261209.md` (106 workspace tests, 20 instrumentation tests on API36 16KB).
 
 Disk cleanup on 2026-10-27 retained only `otpeek-fixture-36-16k` (API36, ARM64, 16KB), matching targetSdk36 and native page-size QA. API26/30/34/35 images and their five AVDs were removed with the SDK tools; earlier test evidence remains preserved. Repeat testing on those APIs now requires reinstalling their images, so the earlier matrix is historical evidence. This emulator does not replace physical-device or Store certification checks.
 
