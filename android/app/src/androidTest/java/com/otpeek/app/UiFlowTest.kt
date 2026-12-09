@@ -70,6 +70,42 @@ class UiFlowTest {
         rule.waitUntil(30000) { rule.onAllNodesWithText("HOTP · 1").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(context.getString(R.string.generate_first)).performScrollTo().assertIsDisplayed()
     }
+    @Test fun manualTotpCopyMatchesRfcCode() {
+        rule.onNodeWithText(context.getString(R.string.master_password)).performScrollTo().performTextInput("fixture-master")
+        rule.onNodeWithText(context.getString(R.string.confirm_password)).performScrollTo().performTextInput("fixture-master")
+        rule.onNodeWithText(context.getString(R.string.create)).performScrollTo().performClick()
+        rule.waitUntil(30000) { File(root, "active").exists() }
+        createdFixture = true
+        rule.waitUntil(30000) { rule.onAllNodesWithText(context.getString(R.string.add)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(context.getString(R.string.add)).performClick()
+        rule.onNodeWithText(context.getString(R.string.secret)).performTextInput("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+        rule.onNodeWithText(context.getString(R.string.account)).performTextInput("RFC TOTP fixture")
+        rule.onAllNodesWithText(context.getString(R.string.add)).onLast().performClick()
+        rule.waitUntil(30000) { rule.onAllNodesWithText("RFC TOTP fixture", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        // Copy early in a period so the shown code, the clip and the expected value share one period.
+        while (System.currentTimeMillis() / 1000 % 30 > 15) Thread.sleep(250)
+        val expected = rfcTotp(System.currentTimeMillis() / 1000)
+        val shown = hasText(expected) or hasText(expected.substring(0, 3) + " " + expected.substring(3))
+        rule.waitUntil(10000) { rule.onAllNodes(shown).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(context.getString(R.string.copy)).performScrollTo().performClick()
+        rule.runOnUiThread {
+            val manager = context.getSystemService(ClipboardManager::class.java)
+            assertTrue(manager.primaryClipDescription?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
+            assertEquals(expected, manager.primaryClip?.getItemAt(0)?.text?.toString())
+        }
+    }
+
+    /** RFC 6238 SHA1 test key "12345678901234567890", computed independently of the Rust core. */
+    private fun rfcTotp(epochSeconds: Long): String {
+        val mac = javax.crypto.Mac.getInstance("HmacSHA1")
+        mac.init(javax.crypto.spec.SecretKeySpec("12345678901234567890".toByteArray(), "HmacSHA1"))
+        val h = mac.doFinal(java.nio.ByteBuffer.allocate(8).putLong(epochSeconds / 30).array())
+        val o = h.last().toInt() and 15
+        val v = ((h[o].toInt() and 0x7f) shl 24) or ((h[o + 1].toInt() and 0xff) shl 16) or
+            ((h[o + 2].toInt() and 0xff) shl 8) or (h[o + 3].toInt() and 0xff)
+        return "%06d".format(v % 1_000_000)
+    }
+
     @Test fun draftPasswordIsDiscardedOnRecreation() {
         rule.onNodeWithText(context.getString(R.string.master_password)).performScrollTo().performTextInput("fixture-draft")
         rule.activityRule.scenario.recreate()
