@@ -43,6 +43,7 @@
     <string name="wrong_password">Incorrect password or damaged encrypted data.</string>
     <string name="key_unavailable">Device key unavailable. Use the vault password.</string>
     <string name="auth_cancelled">Device authentication cancelled or unavailable. Use the vault password.</string>
+    <string name="code_expired">This code just changed. Tap Copy again.</string>
     <string name="operation_failed">Could not complete this operation. Check the input, file, or storage space. Your existing vault is retained; unlock again if needed.</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>

@@ -25,7 +25,6 @@ data class VaultUiState(
 
 class VaultViewModel(application: Application) : AndroidViewModel(application) {
     internal val repository = VaultRepository(application)
-    private val serial = Mutex()
     private val mutable = MutableStateFlow(VaultUiState(exists = repository.exists, biometric = repository.biometricEnabled))
     val state = mutable.asStateFlow()
     @Volatile private var generation = 0L
@@ -183,9 +182,16 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             repository.restore(data, password, merge, newMaster)
         } finally { data.fill(0) }
     }
+    fun copy(row: AccountRow, clipboard: ClipboardGuard) {
+        if (!clipboard.copy(row)) mutable.value = mutable.value.copy(message = getApplication<Application>().getString(R.string.code_expired))
+    }
     override fun onCleared() {
         generation++
         operation?.cancel()
         CoroutineScope(Dispatchers.IO).launch { serial.withLock { repository.lock() } }
+    }
+    companion object {
+        /** One lock per process: a cleared ViewModel's blocking FFI call can still be running. */
+        private val serial = Mutex()
     }
 }

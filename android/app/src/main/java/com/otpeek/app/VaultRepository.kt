@@ -1,7 +1,6 @@
 package com.otpeek.app
 
 import android.content.Context
-import android.util.AtomicFile
 import uniffi.otpeek.*
 import java.io.File
 import java.util.UUID
@@ -16,10 +15,10 @@ data class AccountRow(
     val validUntil: Long,
 )
 
-/** All calls are serialized by VaultViewModel. No platform OTP or vault crypto. */
+/** All calls are serialized by VaultViewModel's process-wide lock. No platform OTP or vault crypto. */
 class VaultRepository(context: Context) {
     private val root = File(context.noBackupFilesDir, "otpeek").apply { mkdirs() }
-    private val activeFile = AtomicFile(File(root, "active"))
+    private val activeFile = File(root, "active")
     private var client: OtpClient? = null
     private val consumedCodes = mutableMapOf<String, OtpCode>()
     val exists: Boolean get() = activeDirectory()?.let { File(it, "vault.otpvault").isFile } == true
@@ -28,7 +27,7 @@ class VaultRepository(context: Context) {
     fun wrappingFile(): File = File(requireNotNull(activeDirectory()), "wrapped-vmk")
 
     private fun activeDirectory(): File? = try {
-        val id = activeFile.readFully().toString(Charsets.UTF_8)
+        val id = DurableFile.read(activeFile).toString(Charsets.UTF_8)
         UUID.fromString(id)
         File(root, id)
     } catch (_: Exception) { null }
@@ -42,7 +41,7 @@ class VaultRepository(context: Context) {
     }
     fun open(password: String) {
         val dir = requireNotNull(activeDirectory())
-        BackupGuard.check(File(path(dir)).readBytes())
+        BackupGuard.check(File(path(dir)).readBytes(), allowLegacy = false)
         val opened = OtpClient.openWithPassword(path(dir), password)
         try { validate(opened) } catch (e: Exception) { opened.close(); throw e }
         lock()
@@ -87,11 +86,14 @@ class VaultRepository(context: Context) {
         try {
             opened = factory(dir)
             validate(opened)
+            // The vault must still pass the open/import checks once it is active.
+            require(File(path(dir)).length() <= BackupGuard.MAX_BYTES) { "Vault too large" }
             val old = activeDirectory()
             if (preserveWrapping && old != null) {
                 File(old, "wrapped-vmk").takeIf { it.isFile }?.copyTo(File(dir, "wrapped-vmk"))
             }
-            atomicWrite(activeFile, dir.name.toByteArray())
+            // Throws unless the new pointer is durable, so the old vault is only removed after it.
+            DurableFile.write(activeFile, dir.name.toByteArray())
             activated = true
             lock()
             client = opened
@@ -100,7 +102,12 @@ class VaultRepository(context: Context) {
                 it.deleteRecursively()
             }
         } finally {
-            if (!activated) { opened?.close(); dir.deleteRecursively() }
+            if (!activated) {
+                opened?.close()
+                // If the pointer did move before the error, keep both directories; the
+                // next unlock opens the vault the pointer names.
+                if (activeDirectory()?.name != dir.name) dir.deleteRecursively()
+            }
         }
     }
     fun rows(now: Long): List<AccountRow> = current().listAccounts().map { a ->
@@ -141,12 +148,17 @@ class VaultRepository(context: Context) {
     fun delete(id: String) { mutate { it.deleteAccount(id) }; consumedCodes.remove(id) }
     fun export(password: String): ByteArray {
         require(password.length >= 10)
-        return current().exportBackup(password)
+        val data = current().exportBackup(password)
+        // Refuse a backup this app could not import again.
+        try { BackupGuard.check(data, allowLegacy = false) } catch (e: Exception) { data.fill(0); throw e }
+        return data
     }
     fun vaultKey(): ByteArray = current().vaultKey()
     private fun mutate(action: (OtpClient) -> Unit) {
         try { action(current()) } catch (e: Exception) {
-            // Rust mutations don't roll back on persistence failure. Force reauthentication.
+            // Core saves a staged copy before replacing its state, so a failed write (I/O or a
+            // stale revision from another writer) leaves memory unchanged. Lock anyway so the
+            // next unlock reloads the vault from disk.
             lock()
             throw e
         }
@@ -159,12 +171,5 @@ class VaultRepository(context: Context) {
     private fun checkAccount(a: OtpAccount) {
         require(validateSecret(a.secret))
         require(a.digits in 6u..8u && a.period > 0u)
-    }
-    companion object {
-        fun atomicWrite(file: AtomicFile, bytes: ByteArray) {
-            val stream = file.startWrite()
-            try { stream.write(bytes); file.finishWrite(stream) }
-            catch (e: Exception) { file.failWrite(stream); throw e }
-        }
     }
 }

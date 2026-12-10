@@ -3,7 +3,6 @@ package com.otpeek.app
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.AtomicFile
 import android.util.Base64
 import org.json.JSONObject
 import java.io.File
@@ -42,27 +41,28 @@ object VaultKeyStore {
         val previous = readAlias(file)
         val data = JSONObject().put("alias", alias).put("iv", encode(cipher.iv))
             .put("ciphertext", encode(cipher.doFinal(vmk)))
-        VaultRepository.atomicWrite(AtomicFile(file), data.toString().toByteArray())
+        // Throws if the new wrapping is not durable, which keeps the previous alias.
+        DurableFile.write(file, data.toString().toByteArray())
         if (previous != null && previous != alias) deleteAlias(previous)
     }
     fun decryption(file: File): Cipher = try {
-        val data = JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+        val data = JSONObject(DurableFile.read(file).toString(Charsets.UTF_8))
         val key = store().getKey(data.getString("alias"), null) as? SecretKey ?: throw DeviceKeyUnavailable()
         Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, decode(data.getString("iv"))))
         }
     } catch (_: Exception) { throw DeviceKeyUnavailable() }
     fun unwrap(file: File, cipher: Cipher): ByteArray = try {
-        val data = JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+        val data = JSONObject(DurableFile.read(file).toString(Charsets.UTF_8))
         cipher.doFinal(decode(data.getString("ciphertext")))
     } catch (_: Exception) { throw DeviceKeyUnavailable() }
     fun remove(file: File) {
         readAlias(file)?.let { deleteAlias(it) }
-        AtomicFile(file).delete()
+        DurableFile.delete(file)
     }
     fun deleteAlias(alias: String) { store().deleteEntry(alias) }
     private fun readAlias(file: File): String? = try {
-        JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8)).getString("alias")
+        JSONObject(DurableFile.read(file).toString(Charsets.UTF_8)).getString("alias")
     } catch (_: Exception) { null }
     private fun encode(data: ByteArray) = Base64.encodeToString(data, Base64.NO_WRAP)
     private fun decode(data: String) = Base64.decode(data, Base64.NO_WRAP)

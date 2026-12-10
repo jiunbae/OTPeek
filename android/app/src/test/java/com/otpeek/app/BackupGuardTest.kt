@@ -16,6 +16,11 @@ class BackupGuardTest {
         val data = ByteBuffer.allocate(68).order(ByteOrder.LITTLE_ENDIAN).put("OTPB".toByteArray()).putInt(1).array()
         assertTrue(BackupGuard.check(data))
     }
+    @Test fun vaultChecksRejectLegacyFormat() {
+        val data = ByteBuffer.allocate(68).order(ByteOrder.LITTLE_ENDIAN).put("OTPB".toByteArray()).putInt(1).array()
+        assertThrows(IllegalArgumentException::class.java) { BackupGuard.check(data, allowLegacy = false) }
+    }
+    @Test fun limitMatchesCoreVaultLimit() { assertEquals(16 * 1024 * 1024, BackupGuard.MAX_BYTES) }
     @Test fun untrustedCostsRejectedBeforeRust() {
         listOf(fixture(memory = 4294967295), fixture(time = 2147483647), fixture(parallel = 256)).forEach {
             assertThrows(IllegalArgumentException::class.java) { BackupGuard.check(it) }

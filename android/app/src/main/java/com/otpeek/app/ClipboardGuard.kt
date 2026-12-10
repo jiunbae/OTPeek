@@ -15,10 +15,11 @@ class ClipboardGuard private constructor(context: Context) {
     private var owner: String? = null
     private var deadline = 0L
     private val expire = Runnable { clearExpired() }
-    fun copy(row: AccountRow) {
+    /** Returns false when the shown code is blank or has already expired. */
+    fun copy(row: AccountRow): Boolean {
         val now = System.currentTimeMillis()
         val started = SystemClock.elapsedRealtime()
-        if (row.code.isBlank() || (!row.hotp && row.validUntil <= now)) return
+        if (row.code.isBlank() || (!row.hotp && row.validUntil <= now)) return false
         val id = UUID.randomUUID().toString()
         manager.setPrimaryClip(ClipData.newPlainText("OTPeek", row.code).apply {
             description.extras = PersistableBundle().apply {
@@ -31,6 +32,7 @@ class ClipboardGuard private constructor(context: Context) {
         deadline = started + lifetime
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, maxOf(0L, deadline - SystemClock.elapsedRealtime()))
+        return true
     }
     fun clearExpired() {
         if (owner != null && SystemClock.elapsedRealtime() >= deadline) clear()

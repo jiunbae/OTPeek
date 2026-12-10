@@ -79,7 +79,7 @@ fun OtpApp(model: VaultViewModel, gate: BiometricGate, clipboard: ClipboardGuard
                                         if (row.hotp) TextButton(onClick = { model.next(row.id) }, enabled = !state.busy && row.counter != ULong.MAX_VALUE) {
                                             Text(stringResource(R.string.generate))
                                         }
-                                        TextButton(onClick = { clipboard.copy(row) }, enabled = !state.busy && row.code.isNotBlank()) { Text(stringResource(R.string.copy)) }
+                                        TextButton(onClick = { model.copy(row, clipboard) }, enabled = !state.busy && row.code.isNotBlank()) { Text(stringResource(R.string.copy)) }
                                         TextButton(onClick = { deleteId = row.id }, enabled = !state.busy) { Text(stringResource(R.string.delete)) }
                                     }
                                 }

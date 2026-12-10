@@ -82,17 +82,30 @@ class UiFlowTest {
         rule.onNodeWithText(context.getString(R.string.account)).performTextInput("RFC TOTP fixture")
         rule.onAllNodesWithText(context.getString(R.string.add)).onLast().performClick()
         rule.waitUntil(30000) { rule.onAllNodesWithText("RFC TOTP fixture", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        // Copy early in a period so the shown code, the clip and the expected value share one period.
-        while (System.currentTimeMillis() / 1000 % 30 > 15) Thread.sleep(250)
-        val expected = rfcTotp(System.currentTimeMillis() / 1000)
-        val shown = hasText(expected) or hasText(expected.substring(0, 3) + " " + expected.substring(3))
-        rule.waitUntil(10000) { rule.onAllNodes(shown).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText(context.getString(R.string.copy)).performScrollTo().performClick()
-        rule.runOnUiThread {
-            val manager = context.getSystemService(ClipboardManager::class.java)
-            assertTrue(manager.primaryClipDescription?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
-            assertEquals(expected, manager.primaryClip?.getItemAt(0)?.text?.toString())
+        val manager = context.getSystemService(ClipboardManager::class.java)
+        // The app reads the real clock, so retry if a period boundary falls between the
+        // expected value, the click and the clipboard read.
+        var checked = false
+        for (attempt in 0 until 3) {
+            while (System.currentTimeMillis() / 1000 % 30 > 15) Thread.sleep(250)
+            val period = System.currentTimeMillis() / 30000
+            val expected = rfcTotp(period * 30)
+            val shown = hasText(expected) or hasText(expected.substring(0, 3) + " " + expected.substring(3))
+            rule.waitUntil(10000) { rule.onAllNodes(shown).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText(context.getString(R.string.copy)).performScrollTo().performClick()
+            var clip: String? = null
+            var sensitive = false
+            rule.runOnUiThread {
+                sensitive = manager.primaryClipDescription?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
+                clip = manager.primaryClip?.getItemAt(0)?.text?.toString()
+            }
+            if (System.currentTimeMillis() / 30000 != period) continue
+            assertTrue(sensitive)
+            assertEquals(expected, clip)
+            checked = true
+            break
         }
+        assertTrue("Clock crossed a TOTP period on every attempt", checked)
     }
 
     /** RFC 6238 SHA1 test key "12345678901234567890", computed independently of the Rust core. */
@@ -103,7 +116,7 @@ class UiFlowTest {
         val o = h.last().toInt() and 15
         val v = ((h[o].toInt() and 0x7f) shl 24) or ((h[o + 1].toInt() and 0xff) shl 16) or
             ((h[o + 2].toInt() and 0xff) shl 8) or (h[o + 3].toInt() and 0xff)
-        return "%06d".format(v % 1_000_000)
+        return String.format(java.util.Locale.ROOT, "%06d", v % 1_000_000)
     }
 
     @Test fun draftPasswordIsDiscardedOnRecreation() {

@@ -6,10 +6,11 @@ import java.nio.ByteOrder
 
 /** Resource preflight only; authentication/decryption remains in the Rust vault. */
 object BackupGuard {
-    const val MAX_BYTES = 8 * 1024 * 1024
-    fun check(data: ByteArray): Boolean {
+    /** Same as otpeek-vault MAX_VAULT_BYTES, so anything the core writes can be opened again. */
+    const val MAX_BYTES = 16 * 1024 * 1024
+    fun check(data: ByteArray, allowLegacy: Boolean = true): Boolean {
         require(data.size in 16..MAX_BYTES) { "Invalid backup size" }
-        if (data.copyOfRange(0, 4).contentEquals("OTPB".toByteArray())) {
+        if (allowLegacy && data.copyOfRange(0, 4).contentEquals("OTPB".toByteArray())) {
             require(data.size >= 68 && word(data, 4) == 1) { "Invalid legacy backup" }
             return true
         }
