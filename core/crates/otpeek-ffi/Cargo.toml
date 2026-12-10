@@ -10,12 +10,18 @@ crate-type = ["staticlib", "cdylib", "lib"]
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+default = ["bindgen"]
+# The uniffi-bindgen binary needs uniffi/cli; Android builds the library with --no-default-features.
+bindgen = ["uniffi/cli"]
 
 [dependencies]
 otpeek-core = { path = "../otpeek-core" }
 otpeek-vault = { path = "../otpeek-vault" }
 # Swift and C# supply their own sync backends over UniFFI.
 otpeek-sync = { path = "../otpeek-sync", default-features = false }
-uniffi = { workspace = true, features = ["cli"] }
+uniffi.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
