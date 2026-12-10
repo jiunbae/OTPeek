@@ -17,8 +17,8 @@ class CommitUncertain(cause: Throwable) : java.io.IOException(cause)
  * pointer still names it.
  */
 object DurableFile {
-    /** Test hook: runs after the rename, to inject a post-rename failure. */
-    @androidx.annotation.VisibleForTesting internal var afterMove: (() -> Unit)? = null
+    /** Test hook: runs before each directory fsync, to inject a failure. */
+    @androidx.annotation.VisibleForTesting internal var beforeDirectorySync: (() -> Unit)? = null
     fun write(file: File, bytes: ByteArray) {
         val dir = requireNotNull(file.parentFile)
         val temp = File(dir, file.name + ".tmp")
@@ -34,7 +34,6 @@ object DurableFile {
             throw e
         }
         try {
-            afterMove?.invoke()
             syncDirectory(dir)
             if (!file.readBytes().contentEquals(bytes)) throw IOException("Write verification failed")
         } catch (e: Exception) { throw CommitUncertain(e) }
@@ -47,7 +46,9 @@ object DurableFile {
         if (file.exists() && !file.delete()) throw IOException("Delete failed")
     }
 
-    private fun syncDirectory(dir: File) {
+    /** Makes renames in [dir] durable. Throws if the directory cannot be synced. */
+    fun syncDirectory(dir: File) {
+        beforeDirectorySync?.invoke()
         val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
         try { Os.fsync(fd) } finally { Os.close(fd) }
     }

@@ -53,12 +53,15 @@ class VaultOwnershipTest {
             repo.create("fixture-master")
             repo.addManual("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "RFC", "kept", false, HashAlgorithm.SHA1, 6u, 30u, 0uL)
             val before = File(dir, "otpeek/active").readText()
-            DurableFile.afterMove = { throw java.io.IOException("injected directory fsync failure") }
+            DurableFile.beforeDirectorySync = { throw java.io.IOException("injected directory fsync failure") }
             try {
                 assertThrows(CommitUncertain::class.java) {
                     repo.addUri("otpauth://totp/RFC:added?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=RFC")
                 }
-            } finally { DurableFile.afterMove = null }
+                // While the pointer cannot be made durable, unlocking (writable access) is refused.
+                assertThrows(java.io.IOException::class.java) { repo.open("fixture-master") }
+                assertFalse(repo.unlocked)
+            } finally { DurableFile.beforeDirectorySync = null }
             // No further writes through the old client.
             assertFalse(repo.unlocked)
             val after = File(dir, "otpeek/active").readText()
@@ -67,7 +70,7 @@ class VaultOwnershipTest {
             assertTrue(File(dir, "otpeek/$after/vault.otpvault").isFile)
             repo.open("fixture-master")
             assertEquals(listOf("added", "kept"), repo.rows(0).map { it.name }.sorted())
-        } finally { DurableFile.afterMove = null; repo.lock(); dir.deleteRecursively() }
+        } finally { DurableFile.beforeDirectorySync = null; repo.lock(); dir.deleteRecursively() }
     }
 
     @Test fun durableWriteReplacesAndVerifies() {

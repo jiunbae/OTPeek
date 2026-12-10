@@ -45,12 +45,16 @@ class VaultRepository(context: Context) {
         require(file.length() <= BackupGuard.MAX_BYTES) { "Vault too large" }
         BackupGuard.check(file.readBytes(), allowLegacy = false)
         val dir = requireNotNull(file.parentFile)
+        // An earlier pointer write may have stopped before its directory sync; finish it before
+        // allowing writes to the vault the pointer names.
+        DurableFile.syncDirectory(root)
         val opened = OtpClient.openWithPassword(path(dir), password)
         try { validate(opened) } catch (e: Exception) { opened.close(); throw e }
         lock()
         client = opened
     }
     fun openKey(key: ByteArray) {
+        DurableFile.syncDirectory(root)
         val opened = OtpClient.openWithKey(path(requireNotNull(activeDirectory())), key)
         try { validate(opened) } catch (e: Exception) { opened.close(); throw e }
         lock()
