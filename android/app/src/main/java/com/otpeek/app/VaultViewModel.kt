@@ -125,7 +125,8 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
             alias = newAlias
             val authenticated = withContext(Dispatchers.Main) { gate.authenticate(cipher) }
             currentCoroutineContext().ensureActive()
-            VaultKeyStore.save(repository.wrappingFile(), newAlias, authenticated, vmk)
+            try { VaultKeyStore.save(repository.wrappingFile(), newAlias, authenticated, vmk) }
+            catch (e: CommitUncertain) { saved = true; throw e }
             saved = true
         } finally {
             vmk.fill(0)

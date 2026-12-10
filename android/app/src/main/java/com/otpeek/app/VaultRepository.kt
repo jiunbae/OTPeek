@@ -40,8 +40,11 @@ class VaultRepository(context: Context) {
         consumedCodes.clear()
     }
     fun open(password: String) {
-        val dir = requireNotNull(activeDirectory())
-        BackupGuard.check(File(path(dir)).readBytes(), allowLegacy = false)
+        val file = File(path(requireNotNull(activeDirectory())))
+        // Bound the allocation before reading the file.
+        require(file.length() <= BackupGuard.MAX_BYTES) { "Vault too large" }
+        BackupGuard.check(file.readBytes(), allowLegacy = false)
+        val dir = requireNotNull(file.parentFile)
         val opened = OtpClient.openWithPassword(path(dir), password)
         try { validate(opened) } catch (e: Exception) { opened.close(); throw e }
         lock()
@@ -93,7 +96,15 @@ class VaultRepository(context: Context) {
                 File(old, "wrapped-vmk").takeIf { it.isFile }?.copyTo(File(dir, "wrapped-vmk"))
             }
             // Throws unless the new pointer is durable, so the old vault is only removed after it.
-            DurableFile.write(activeFile, dir.name.toByteArray())
+            try { DurableFile.write(activeFile, dir.name.toByteArray()) }
+            catch (e: CommitUncertain) {
+                // The pointer may name either vault. Stop writing through the old client and keep
+                // both directories; the next unlock opens whichever the pointer names.
+                lock()
+                opened?.close()
+                activated = true
+                throw e
+            }
             activated = true
             lock()
             client = opened
@@ -102,12 +113,7 @@ class VaultRepository(context: Context) {
                 it.deleteRecursively()
             }
         } finally {
-            if (!activated) {
-                opened?.close()
-                // If the pointer did move before the error, keep both directories; the
-                // next unlock opens the vault the pointer names.
-                if (activeDirectory()?.name != dir.name) dir.deleteRecursively()
-            }
+            if (!activated) { opened?.close(); dir.deleteRecursively() }
         }
     }
     fun rows(now: Long): List<AccountRow> = current().listAccounts().map { a ->

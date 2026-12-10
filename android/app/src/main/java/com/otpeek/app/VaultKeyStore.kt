@@ -41,9 +41,11 @@ object VaultKeyStore {
         val previous = readAlias(file)
         val data = JSONObject().put("alias", alias).put("iv", encode(cipher.iv))
             .put("ciphertext", encode(cipher.doFinal(vmk)))
-        // Throws if the new wrapping is not durable, which keeps the previous alias.
+        // Throws if the new wrapping is not durable, which keeps the previous alias. After
+        // CommitUncertain the file may name either alias, so the caller keeps both.
         DurableFile.write(file, data.toString().toByteArray())
-        if (previous != null && previous != alias) deleteAlias(previous)
+        // A leftover alias is harmless; failing here would make the caller drop the new one.
+        if (previous != null && previous != alias) runCatching { deleteAlias(previous) }
     }
     fun decryption(file: File): Cipher = try {
         val data = JSONObject(DurableFile.read(file).toString(Charsets.UTF_8))

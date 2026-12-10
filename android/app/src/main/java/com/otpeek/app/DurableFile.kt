@@ -8,12 +8,17 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
+/** The rename may have happened: the file can hold either the old or the new bytes. */
+class CommitUncertain(cause: Throwable) : java.io.IOException(cause)
+
 /**
  * Small-file replacement that reports every failure. android.util.AtomicFile logs sync and
  * rename failures without throwing, so a caller could delete the previous vault while the
  * pointer still names it.
  */
 object DurableFile {
+    /** Test hook: runs after the rename, to inject a post-rename failure. */
+    @androidx.annotation.VisibleForTesting internal var afterMove: (() -> Unit)? = null
     fun write(file: File, bytes: ByteArray) {
         val dir = requireNotNull(file.parentFile)
         val temp = File(dir, file.name + ".tmp")
@@ -28,8 +33,11 @@ object DurableFile {
             temp.delete()
             throw e
         }
-        syncDirectory(dir)
-        if (!file.readBytes().contentEquals(bytes)) throw IOException("Write verification failed")
+        try {
+            afterMove?.invoke()
+            syncDirectory(dir)
+            if (!file.readBytes().contentEquals(bytes)) throw IOException("Write verification failed")
+        } catch (e: Exception) { throw CommitUncertain(e) }
     }
 
     fun read(file: File): ByteArray = file.readBytes()

@@ -46,6 +46,30 @@ class VaultOwnershipTest {
         } finally { repo.lock(); dir.deleteRecursively() }
     }
 
+    @Test fun failureAfterPointerRenameLocksAndKeepsBothVaults() {
+        val dir = File(context.noBackupFilesDir, "fixture-${UUID.randomUUID()}").apply { mkdirs() }
+        val repo = VaultRepository(fixtureContext(dir))
+        try {
+            repo.create("fixture-master")
+            repo.addManual("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "RFC", "kept", false, HashAlgorithm.SHA1, 6u, 30u, 0uL)
+            val before = File(dir, "otpeek/active").readText()
+            DurableFile.afterMove = { throw java.io.IOException("injected directory fsync failure") }
+            try {
+                assertThrows(CommitUncertain::class.java) {
+                    repo.addUri("otpauth://totp/RFC:added?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=RFC")
+                }
+            } finally { DurableFile.afterMove = null }
+            // No further writes through the old client.
+            assertFalse(repo.unlocked)
+            val after = File(dir, "otpeek/active").readText()
+            assertNotEquals(before, after)
+            assertTrue(File(dir, "otpeek/$before/vault.otpvault").isFile)
+            assertTrue(File(dir, "otpeek/$after/vault.otpvault").isFile)
+            repo.open("fixture-master")
+            assertEquals(listOf("added", "kept"), repo.rows(0).map { it.name }.sorted())
+        } finally { DurableFile.afterMove = null; repo.lock(); dir.deleteRecursively() }
+    }
+
     @Test fun durableWriteReplacesAndVerifies() {
         val dir = File(context.cacheDir, "durable-${UUID.randomUUID()}").apply { mkdirs() }
         try {

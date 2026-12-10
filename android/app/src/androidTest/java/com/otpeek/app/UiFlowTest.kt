@@ -91,7 +91,10 @@ class UiFlowTest {
             val period = System.currentTimeMillis() / 30000
             val expected = rfcTotp(period * 30)
             val shown = hasText(expected) or hasText(expected.substring(0, 3) + " " + expected.substring(3))
-            rule.waitUntil(10000) { rule.onAllNodes(shown).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10000) {
+                rule.onAllNodes(shown).fetchSemanticsNodes().isNotEmpty() || System.currentTimeMillis() / 30000 != period
+            }
+            if (System.currentTimeMillis() / 30000 != period) continue
             rule.onNodeWithText(context.getString(R.string.copy)).performScrollTo().performClick()
             var clip: String? = null
             var sensitive = false
