@@ -54,8 +54,8 @@ and widgets, tray or WebDAV after the upgrade.
 
 | | |
 |---|---|
-| Existing users | Seamless. Their machines already trust the certificate, so `Install-OTPeek.ps1` upgrades with no new trust prompt (shown when the test certificate was already trusted). Installing the bundle directly should work too, but that was not tested |
-| New users | Same as v2.0.1: one UAC prompt to trust the certificate |
+| Existing users | No new trust step on devices that still trust the v2.0.1 certificate: `Install-OTPeek.ps1` upgrades with no new trust prompt (shown when the test certificate was already trusted). Installing the bundle directly should work too, but that was not tested |
+| New users | Same as v2.0.1: the certificate must be trusted once, with administrator approval. For an administrator that is one UAC prompt; for a standard user see the wrong-account risk above |
 | Needs | Access to the PC that holds the key, approved for this signing. Its presence was confirmed in that user's `Cert:\CurrentUser\My` on 2026-12-08; whether it is exportable (and so could be backed up) is unknown. `signtool` with `/sha1 C8A1591F…` there, or the bundle copied in and signed in place. The key does not leave that PC |
 | Ongoing cost | Every future release depends on that PC being online and on separate approval to use it. The key has no backup unless one is approved separately |
 | Certificate expiry | 2029-07-18 |
@@ -64,8 +64,8 @@ and widgets, tray or WebDAV after the upgrade.
 
 | | |
 |---|---|
-| Existing users | The upgrade and data preservation work (shown in the check). The new `.cer` must be trusted once: `Install-OTPeek.ps1` asks for UAC approval, as on a first install. Installing the bundle directly without the script (`Add-AppxPackage`) fails with 0x800B0109 until then. The old certificate stays trusted on their machines and keeps authorizing anything signed with the old key. That is acceptable when rotating for continuity, and it keeps a v2.0.1 rollback installable. If the old key were ever compromised, users would need to remove that trust |
-| New users | Same as today: one UAC prompt |
+| Existing users | The upgrade and data preservation work (shown in the check). The new `.cer` must be trusted once with administrator approval, as on a first install (one UAC prompt for an administrator; for a standard user see the wrong-account risk above). Installing the bundle directly without the script (`Add-AppxPackage`) fails with 0x800B0109 until then. The old certificate stays trusted on their machines and keeps authorizing anything signed with the old key. That is acceptable when rotating for continuity, and it keeps a v2.0.1 rollback installable. If the old key were ever compromised, users would need to remove that trust |
+| New users | Same as option A |
 | Needs | Approval to create the key, decide whether it is exportable, and choose where to keep it (Vault, and optionally a CI secret). Replace the published `.cer`. Add a release-notes line explaining the one-time trust prompt |
 | Ongoing cost | Releases no longer depend on one PC. The key can be backed up and rotated like the Apple signing material |
 | Certificate expiry | Chosen at creation |
@@ -75,7 +75,9 @@ and widgets, tray or WebDAV after the upgrade.
 - A certificate from a public CA would avoid the trust step, but it costs money.
 - Shipping only through the Microsoft Store would also avoid it, but Store submission is out
   of scope. Store builds are re-signed by Microsoft and do not affect the sideload release.
-- An unsigned package cannot be sideloaded outside Developer Mode.
+- Shipping unsigned: Windows 11 can install unsigned packages for testing (`-AllowUnsigned`), but
+  only under a different publisher identity, so such a package cannot update the signed
+  `Otpeek_w79tjv2bqb53c` family in place.
 
 ## Recommendation
 
