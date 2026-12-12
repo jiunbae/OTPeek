@@ -1,0 +1,33 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211224617
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\f-pre-224615.log' | Out-Null; try { & 'C:\otpeek-test\f-pre.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 9056
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+pkg=2.0.1.0 pfn=Otpeek_w79tjv2bqb53c sig=Developer
+proc=2000 C:\Program Files\WindowsApps\Otpeek_2.0.1.0_x64__w79tjv2bqb53c\Otpeek.exe
+settings.dat 726 D9830FE9FB39B06F
+startup.log 767 7CEDCBB9B12BCD21
+vault.otpvault 997 AE89B2498D9932AE
+vmk.bin 262 593A2652A9C42305
+[Text] id= name=alice
+[Text] id= name=399 971
+[Text] id= name=bob
+[Text] id= name=4710 9699
+expected now=1796996782 alice=399971 bob=47109699
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211224623
+**********************

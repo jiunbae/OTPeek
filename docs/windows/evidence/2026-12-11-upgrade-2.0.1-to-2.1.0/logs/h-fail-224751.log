@@ -1,0 +1,39 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211224752
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\h-fail-224751.log' | Out-Null; try { & 'C:\otpeek-test\h-fail.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 4972
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+[start] pkg=2.0.1.0 status=Ok proc=2000 settings.dat:D9830FE9FB39 vault.otpvault:AE89B2498D99 vmk.bin:593A2652A9C4
+trusted test cert? False
+>> 종료 오류(Add-AppxPackage): "기본 설정 변수 "ErrorActionPreference" 또는 일반 매개 변수가 Stop으로 설정되어 있으므로 실행 중인 명령이 중지되었습니다. 배포에 실패했습니다. HRESULT: 0x800B0109, 인증서 체인은 처리되었지만, 신뢰 공급자에 의해 신뢰되지 않는 루트 인증서에서 중지되었습니다.
+
+오류 0x800B0109: 앱 패키지 또는 번들에서 서명의 루트 인증서는 신뢰할 수 있어야 합니다.
+
+참고: 추가 정보에 대해서는 이벤트 로그에서 [ActivityId] f8fbd52b-8974-0000-79da-fcf87489dd01을(를) 찾아보거나 명령줄 Get-AppPackageLog -ActivityID f8fbd52b-8974-0000-79da-fcf87489dd01을(를) 사용하십시오.
+"
+F1 failed as expected: 배포에 실패했습니다. HRESULT: 0x800B0109, 인증서 체인은 처리되었지만, 신뢰 공급자에 의해 신뢰되지 않는 루트 인증서에서 중지되었습니다. HRESULT=0x80131500
+[after F1] pkg=2.0.1.0 status=Ok proc=2000 settings.dat:D9830FE9FB39 vault.otpvault:AE89B2498D99 vmk.bin:593A2652A9C4
+F2 signature status: HashMismatch
+F2 installer script: exit=1 powershell.exe : The OTPeek package signature is invalid: 파일의 해시가 디지털 서명에 저장된 해시와 일치하지 않으므로 C:\otpeek-test\cor
+[after F2 script] pkg=2.0.1.0 status=Ok proc=2000 settings.dat:D9830FE9FB39 vault.otpvault:AE89B2498D99 vmk.bin:593A2652A9C4
+F2 direct unexpectedly installed
+[after F2 direct] pkg=2.1.0.0 status=Ok proc= settings.dat:D9830FE9FB39 vault.otpvault:AE89B2498D99 vmk.bin:593A2652A9C4
+after failures UI: alice, 389 984, bob, 1403 4725
+expected alice=389984 bob=14034725
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211224857
+**********************

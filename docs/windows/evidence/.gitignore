@@ -1,0 +1,2 @@
+# Evidence transcripts are kept on purpose (the root .gitignore drops *.log).
+!/2026-12-11-upgrade-2.0.1-to-2.1.0/logs/*.log

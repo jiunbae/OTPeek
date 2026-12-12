@@ -1,0 +1,25 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211224316
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\d-settings-224314.log' | Out-Null; try { & 'C:\otpeek-test\d-settings.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 8116
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+PS>종료 오류(): "id 'ClipboardClearCombo' not found"
+>> 종료 오류(): "id 'ClipboardClearCombo' not found"
+FATAL: id 'ClipboardClearCombo' not found
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211224335
+**********************

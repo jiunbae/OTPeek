@@ -1,0 +1,42 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211224510
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\e-export-224508.log' | Out-Null; try { & 'C:\otpeek-test\e-export.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 8500
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+[Window] id= name=Popup
+[Window] id= name=Create Backup Password
+[Text] id= name=Create Backup Password
+[Text] id= name=Enter a password to encrypt your backup:
+[Edit] id= name=Password
+[Button] id=PrimaryButton name=OK
+[Button] id=CloseButton name=Cancel
+[Text] id= name=Encrypted on this device
+[Text] id= name=Backup & Restore
+[Text] id= name=Move your encrypted vault safely between devices without exposing account secrets.
+[Text] id= name=EXPORT
+[Text] id= name=Create an encrypted backup
+[Text] id= name=Exports all accounts and folders as a password-protected .otpvault file.
+[Text] id= name=Export Backup
+[Text] id= name=IMPORT
+[Text] id= name=Restore an encrypted vault
+[Text] id= name=Choose whether imported accounts are merged with or replace this vault.
+[Text] id= name=Import mode
+[Text] id= name=Merge is recommended. Replace removes accounts and folders that are not present in the backup.
+[Text] id= name=Import Backup
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211224518
+**********************

@@ -1,0 +1,34 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211225142
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\j-upgrade-225141.log' | Out-Null; try { & 'C:\otpeek-test\j-upgrade.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 5860
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+allusers: Otpeek_2.0.1.0_x64__w79tjv2bqb53c users=tester:Installed
+WindowsApps 2.1.0 dir present: False
+test cert trusted before: False
+[U1 before (2.0.1 running)] pkg=2.0.1.0 pfn=Otpeek_w79tjv2bqb53c status=Ok proc=4236 settings.dat:D9830FE9FB39 vault.otpvault:AE89B2498D99 vmk.bin:593A2652A9C4
+U1 installer exit=0 :: Trusting the OTPeek release certificate for this Windows installation... / Installing OTPeek... / OTPeek is installed. Open it from the Start menu.
+[U1 after install] pkg=2.1.0.0 pfn=Otpeek_w79tjv2bqb53c status=Ok proc= settings.dat:D9830FE9FB39 vault.otpvault:AE89B2498D99 vmk.bin:593A2652A9C4
+installed signer: NotSigned
+[U1 2.1.0 first launch] UI: alice, 048 248, bob, 2261 9541 | expected alice=048248 bob=22619541 carol=048248
+modules: coreclr.dll Microsoft.UI.Xaml.dll otpeek_ffi.DLL
+U1 settings: clipboard=1 minute theme=Dark favicons=Off copyOnClick=On tray=On
+version text: Version 2.1.0.0
+[U1 after launch] pkg=2.1.0.0 pfn=Otpeek_w79tjv2bqb53c status=Ok proc=8792 settings.dat:D9830FE9FB39 vault.otpvault:AE89B2498D99 vmk.bin:593A2652A9C4
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211225257
+**********************

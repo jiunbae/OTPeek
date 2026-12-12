@@ -1,0 +1,32 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211224444
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\d-settings-224443.log' | Out-Null; try { & 'C:\otpeek-test\d-settings.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 4276
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+before: clipboard=30 seconds theme=System default favicons=On copyOnClick=On tray=On
+settings.dat exists=False
+after: clipboard=1 minute theme=Dark favicons=Off copyOnClick=On tray=On
+
+Name           Length LastWriteTime         
+----           ------ -------------         
+settings.dat      726 2026-12-11 오후 10:44:56
+startup.log       767 2026-12-11 오후 10:41:58
+vault.otpvault    997 2026-12-11 오후 10:42:57
+vmk.bin           262 2026-12-11 오후 10:41:54
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211224458
+**********************

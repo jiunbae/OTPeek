@@ -1,0 +1,65 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211224103
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\b-explore-224102.log' | Out-Null; try { & 'C:\otpeek-test\b-explore.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 8644
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+TOP: [WinUIDesktopWin32WindowClass] OTPeek pid=2000
+TOP: [Shell_TrayWnd]  pid=5848
+TOP: [CASCADIA_HOSTING_WINDOW_CLASS] C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe pid=7696
+TOP: [Progman] Program Manager pid=5848
+[Window] id= name=Popup
+[Window] id= name=Create master password
+[Text] id= name=Create master password
+[Text] id= name=Your accounts are protected by an end-to-end-encrypted vault. Choose a master password. It cannot be recovered if lost.
+[Edit] id= name=Master password
+[Edit] id= name=Confirm password
+[Button] id=PrimaryButton name=Create
+[Button] id=CloseButton name=Cancel
+[Button] id=TogglePaneButton name=Close Navigation
+[Text] id=HeaderText name=Quick Actions
+[ListItem] id=ImportQrNavItem name=Import QR Image
+[ListItem] id=AddAccountNavItem name=Add Manually
+[ListItem] id=PasteUriNavItem name=Paste from Clipboard
+[Text] id=HeaderText name=Library
+[ListItem] id=AllAccountsNavItem name=All Accounts
+[ListItem] id=FavoritesNavItem name=Favorites
+[ListItem] id=UncategorizedNavItem name=Uncategorized
+[Text] id=HeaderText name=Folders
+[Text] id=HeaderText name=Tools
+[ListItem] id= name=Backup & Restore
+[Text] id= name=Encrypted on this device
+[ListItem] id=AddFolderNavItem name=New Folder
+[ListItem] id=SettingsItem name=Settings
+[Group] id=SearchBox name=Search accounts
+[Edit] id=TextBox name=Search accounts
+[Text] id= name=Search accounts
+[Button] id=ScanQrButton name=Import QR image
+[Button] id=AddButton name=Add account
+[Text] id= name=Add Account
+[Text] id=PageTitle name=All Accounts
+[Text] id= name=Vault is locked
+[Text] id= name=Unlock OTPeek to view your accounts.
+[Button] id= name=Import QR Image
+[Button] id= name=Add Account
+
+
+Name : Otpeek
+Id   : 2000
+mods : coreclr.dll,Microsoft.UI.Xaml.dll
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211224134
+**********************
