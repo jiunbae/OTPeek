@@ -1,0 +1,34 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211225324
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\k-core-225322.log' | Out-Null; try { & 'C:\otpeek-test\k-core.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 5180
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+C1 carol saved
+[C1 after add] UI: alice, 451 658, bob, 9561 7557, carol, 451 658 | expected alice=451658 bob=95617557 carol=451658
+[C1 vault rewritten?] pkg=2.1.0.0 pfn=Otpeek_w79tjv2bqb53c status=Ok proc=8792 .vault.otpvault.lock:E3B0C44298FC settings.dat:D9830FE9FB39 vault.otpvault:A131A54D3779 vmk.bin:593A2652A9C4
+C2 clipboard=451658 expected alice=451658
+C3 password fields: Password, Confirm password
+C3 backup-210: 1303 / dialog: Popup,Success
+C4 dialog fields: Password
+C4 result: IMPORT | Import mode | Import Backup
+C4 all accounts: All Accounts  3
+[C4 after import] UI: alice, 652 415, bob, 9447 4410, carol, 652 415 | expected alice=652415 bob=94474410 carol=652415
+[C5 after restart] UI: alice, 142 543, bob, 9447 4410, carol, 142 543 | expected alice=142543 bob=94474410 carol=142543
+[C5] pkg=2.1.0.0 pfn=Otpeek_w79tjv2bqb53c status=Ok proc=1652 .vault.otpvault.lock:E3B0C44298FC settings.dat:D9830FE9FB39 vault.otpvault:D534EF54A458 vmk.bin:593A2652A9C4
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211225449
+**********************

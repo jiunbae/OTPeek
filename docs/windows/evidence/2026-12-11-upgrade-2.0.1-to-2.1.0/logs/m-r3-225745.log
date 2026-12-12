@@ -1,0 +1,29 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211225746
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\m-r3-225745.log' | Out-Null; try { & 'C:\otpeek-test\m-r3.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 2288
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+R3 data dir after remove: False
+R3 fresh install exit=0
+R3 dialogs: Popup,Restore from this backup,Master password,Search accounts
+R3 after restore dialogs:
+PS>종료 오류(): "id 'CloseButton' not found"
+[R3 restored from 2.0.1 backup] UI: alice, 692 784, bob, 0104 0801 | expected alice=692784 bob=01040801 carol=692784
+[R3] pkg=2.1.0.0 pfn=Otpeek_w79tjv2bqb53c status=Ok proc=2472 vault.otpvault:C6315AC3D4C8 vmk.bin:4A2F8E864C88
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211225838
+**********************

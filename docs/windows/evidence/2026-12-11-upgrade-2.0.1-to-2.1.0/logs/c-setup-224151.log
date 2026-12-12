@@ -1,0 +1,87 @@
+﻿**********************
+Windows PowerShell 기록 시작
+시작 시간: 20261211224152
+사용자 이름: TESTVM\tester
+RunAs 사용자: TESTVM\tester
+구성 이름: 
+Machine: TESTVM (Microsoft Windows NT 10.0.26300.0)
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command & { Start-Transcript -Path 'C:\otpeek-test\logs\c-setup-224151.log' | Out-Null; try { & 'C:\otpeek-test\c-setup.ps1' } catch { Write-Output ('FATAL: ' + $_) } finally { Stop-Transcript | Out-Null } }
+프로세스 ID: 6104
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+after create:
+PS>종료 오류(): "id 'SaveButton' not found"
+save failed: id 'SaveButton' not found
+[Button] id=TogglePaneButton name=Close Navigation
+[Text] id=HeaderText name=Quick Actions
+[ListItem] id=ImportQrNavItem name=Import QR Image
+[ListItem] id=AddAccountNavItem name=Add Manually
+[ListItem] id=PasteUriNavItem name=Paste from Clipboard
+[Text] id=HeaderText name=Library
+[ListItem] id=AllAccountsNavItem name=All Accounts  0
+[ListItem] id=FavoritesNavItem name=Favorites  0
+[ListItem] id=UncategorizedNavItem name=Uncategorized  0
+[Text] id=HeaderText name=Folders
+[Text] id=HeaderText name=Tools
+[ListItem] id= name=Backup & Restore
+[Text] id= name=Encrypted on this device
+[ListItem] id=AddFolderNavItem name=New Folder
+[ListItem] id=SettingsItem name=Settings
+[Group] id=SearchBox name=Search accounts
+[Edit] id=TextBox name=Search accounts
+[Text] id= name=Search accounts
+[Button] id=ScanQrButton name=Import QR image
+[Button] id=AddButton name=Add account
+[Text] id= name=Add Account
+[Text] id=PageTitle name=All Accounts
+[Text] id= name=No accounts yet
+[Text] id= name=Scan a QR code or add an account manually to get started.
+[Button] id= name=Import QR Image
+[Button] id= name=Add Account
+PS>종료 오류(): "id 'SaveButton' not found"
+save failed: id 'SaveButton' not found
+[Button] id=TogglePaneButton name=Close Navigation
+[Text] id=HeaderText name=Quick Actions
+[ListItem] id=ImportQrNavItem name=Import QR Image
+[ListItem] id=AddAccountNavItem name=Add Manually
+[ListItem] id=PasteUriNavItem name=Paste from Clipboard
+[Text] id=HeaderText name=Library
+[ListItem] id=AllAccountsNavItem name=All Accounts  0
+[ListItem] id=FavoritesNavItem name=Favorites  0
+[ListItem] id=UncategorizedNavItem name=Uncategorized  0
+[Text] id=HeaderText name=Folders
+[Text] id=HeaderText name=Tools
+[ListItem] id= name=Backup & Restore
+[Text] id= name=Encrypted on this device
+[ListItem] id=AddFolderNavItem name=New Folder
+[ListItem] id=SettingsItem name=Settings
+[Group] id=SearchBox name=Search accounts
+[Edit] id=TextBox name=Search accounts
+[Text] id= name=Search accounts
+[Button] id=ScanQrButton name=Import QR image
+[Button] id=AddButton name=Add account
+[Text] id= name=Add Account
+[Text] id=PageTitle name=All Accounts
+[Text] id= name=No accounts yet
+[Text] id= name=Scan a QR code or add an account manually to get started.
+[Button] id= name=Import QR Image
+[Button] id= name=Add Account
+now=1796996553 alice=229787 bob=59599534
+
+Name           Length
+----           ------
+Favicons             
+startup.log    767   
+vault.otpvault 366   
+vmk.bin        262
+**********************
+Windows PowerShell 기록 끝
+종료 시간: 20261211224233
+**********************

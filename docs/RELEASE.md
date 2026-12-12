@@ -171,6 +171,9 @@ certificate before requesting UAC approval to trust it under
 `Cert:\LocalMachine\TrustedPeople`; the signing private key must never be included
 in release artifacts.
 
+The signing key for 2.1.0 is still undecided; see
+[the signing decision brief](windows/SIGNING_DECISION.md) and the 2026-12-11 upgrade evidence it links to.
+
 For local widget and shell-integration testing without creating a signing certificate,
 enable Windows Developer Mode and register the loose package:
 
