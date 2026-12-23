@@ -11,11 +11,13 @@ cached to disk.
 
 ## Install
 
-Requires the [`otpeek`](https://github.com/jiunbae/otpeek) CLI and a vault it
-can open without asking. Run `otpeek list` once in a terminal and enter the
-master password: the CLI then keeps the vault key in the Keychain, and the
-widget opens the vault with it. (With `OTPEEK_VAULT_PASSWORD` set the CLI uses
-that password instead and saves nothing.)
+Requires the [`otpeek`](https://github.com/jiunbae/otpeek) CLI and a vault at
+its default location that the CLI can open without asking. Run `otpeek list`
+once in a terminal and enter the master password: the CLI then keeps the vault
+key in the Keychain, and the widget opens the vault with it. If
+`OTPEEK_VAULT_PASSWORD` is set, the CLI uses that password instead and saves
+nothing, so unset it for this step. The widget does not see variables that only
+your shell sets.
 
 ```bash
 bsf install https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek

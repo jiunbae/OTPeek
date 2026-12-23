@@ -1,7 +1,9 @@
-//! Integration tests for the `otp` CLI.
+//! Integration tests for the `otpeek` CLI.
 //!
 //! These drive the real binary against a temp vault, using `$OTPEEK_VAULT` and
 //! `$OTPEEK_VAULT_PASSWORD` so no keyring / interactive prompt is involved.
+//! The no-terminal tests drop the password; those look a temp vault's key up in
+//! the real keystore (and miss) but never write to it.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -371,38 +373,22 @@ fn missing_query_exits_1() {
     otp(&v).args(["code", "nope"]).assert().failure().code(1);
 }
 
-/// A widget or launcher runs `otpeek` with no terminal and, until the vault key
-/// is in the keystore, no password. It must fail at once with a hint instead
-/// of the tty layer's bare "Device not configured".
+/// Runs `otpeek` with no controlling terminal and no password, as a GUI app,
+/// widget or launcher does, and returns stderr. The run must fail at once.
 #[cfg(unix)]
-#[test]
-fn code_without_terminal_or_password_explains_what_to_do() {
+fn fails_without_terminal(vault: &Path, envs: &[(&str, &str)], args: &[&str]) -> String {
     use std::os::unix::process::CommandExt;
 
-    let dir = TempDir::new().unwrap();
-    let v = vault_in(&dir);
-    init(&v);
-    otp(&v)
-        .args([
-            "add",
-            "--issuer",
-            "GitHub",
-            "--account",
-            "alice",
-            "--secret",
-            SECRET,
-        ])
-        .assert()
-        .success();
-
     let mut cmd = std::process::Command::new(assert_cmd::cargo::cargo_bin("otpeek"));
-    cmd.env("OTPEEK_VAULT", &v)
+    cmd.env("OTPEEK_VAULT", vault)
         .env_remove("OTPEEK_VAULT_PASSWORD")
-        .args(["code", "alice", "--json"])
+        .env_remove("OTPEEK_BACKUP_PASSWORD")
+        .envs(envs.iter().copied())
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    // Drop the controlling terminal, as a GUI-launched process has none.
+    // SAFETY: setsid and last_os_error are async-signal-safe.
     unsafe {
         cmd.pre_exec(|| {
             if libc::setsid() == -1 {
@@ -412,11 +398,49 @@ fn code_without_terminal_or_password_explains_what_to_do() {
         });
     }
     let out = cmd.output().expect("otpeek runs");
-    let stderr = String::from_utf8_lossy(&out.stderr);
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
     assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
-    assert!(out.stdout.is_empty(), "no code without a password");
-    assert!(stderr.contains("OTPEEK_VAULT_PASSWORD"), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "nothing printed without a password");
     assert!(stderr.contains("no terminal"), "stderr: {stderr}");
+    stderr
+}
+
+#[cfg(unix)]
+#[test]
+fn without_a_terminal_errors_say_what_to_do() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+
+    let stderr = fails_without_terminal(&v, &[], &["code", "alice", "--json"]);
+    assert!(stderr.contains("otpeek list"), "stderr: {stderr}");
+    assert!(
+        stderr.contains("$OTPEEK_VAULT_PASSWORD"),
+        "stderr: {stderr}"
+    );
+
+    // Restoring has no saved key to fall back on, so only the variable helps.
+    let fresh = dir.path().join("fresh.otpvault");
+    let stderr = fails_without_terminal(&fresh, &[], &["restore", v.to_str().unwrap()]);
+    assert!(
+        stderr.contains("$OTPEEK_VAULT_PASSWORD"),
+        "stderr: {stderr}"
+    );
+    assert!(!stderr.contains("otpeek list"), "stderr: {stderr}");
+    assert!(!fresh.exists());
+
+    // The vault opens here; it is the backup password that is missing.
+    let backup = dir.path().join("backup.otpvault");
+    let stderr = fails_without_terminal(
+        &v,
+        &[("OTPEEK_VAULT_PASSWORD", PW)],
+        &["export", backup.to_str().unwrap()],
+    );
+    assert!(
+        stderr.contains("$OTPEEK_BACKUP_PASSWORD"),
+        "stderr: {stderr}"
+    );
+    assert!(!backup.exists());
 }
 
 #[test]

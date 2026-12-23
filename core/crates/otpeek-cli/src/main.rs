@@ -1,4 +1,4 @@
-//! `otp` — CLI for the OTPeek vault.
+//! `otpeek` — CLI for the OTPeek vault.
 //! See docs/ARCHITECTURE.md §8 (frozen contract).
 //!
 //! Depends only on otpeek-core / otpeek-vault / otpeek-sync (never otpeek-ffi).
@@ -395,19 +395,20 @@ fn parse_algorithm(s: Option<&str>) -> Result<HashAlgorithm> {
 // Master password acquisition
 // ---------------------------------------------------------------------------
 
-/// Shown when the prompt fails, which in practice means there is no terminal:
-/// a menu-bar widget, a launcher or a cron job running `otpeek` gets only
-/// "Device not configured" from the tty layer otherwise.
-const NO_TERMINAL_HINT: &str = "could not ask for the master password (no terminal?). \
-     Run any otpeek command once in a terminal so the vault key is saved in the OS keystore, \
-     or set $OTPEEK_VAULT_PASSWORD";
+/// Ask on the terminal. A menu-bar widget, a launcher or a cron job has none
+/// and would otherwise see only the tty layer's "Device not configured", so
+/// `hint` names what to do instead for this particular password.
+fn ask_password(prompt: &str, hint: &str) -> Result<String> {
+    rpassword::prompt_password(prompt)
+        .with_context(|| format!("could not ask for a password (no terminal?); {hint}"))
+}
 
 /// Password for opening an existing vault: $OTPEEK_VAULT_PASSWORD or a prompt.
-fn open_password() -> Result<String> {
+fn open_password(prompt: &str, hint: &str) -> Result<String> {
     if let Some(p) = env_password() {
         return Ok(p);
     }
-    rpassword::prompt_password("Master password: ").context(NO_TERMINAL_HINT)
+    ask_password(prompt, hint)
 }
 
 /// A brand-new master password (init): env fallback for headless use, else
@@ -416,10 +417,9 @@ fn new_master_password() -> Result<String> {
     if let Some(p) = env_password() {
         return Ok(p);
     }
-    const HINT: &str =
-        "could not ask for a new master password (no terminal?); set $OTPEEK_VAULT_PASSWORD";
-    let pw = rpassword::prompt_password("New master password: ").context(HINT)?;
-    let confirm = rpassword::prompt_password("Confirm master password: ").context(HINT)?;
+    const HINT: &str = "set $OTPEEK_VAULT_PASSWORD";
+    let pw = ask_password("New master password: ", HINT)?;
+    let confirm = ask_password("Confirm master password: ", HINT)?;
     if pw != confirm {
         bail!("passwords do not match");
     }
@@ -469,7 +469,7 @@ fn webdav_password(url: &str, user: &str, allow_legacy: bool) -> Result<String> 
             return Ok(p);
         }
     }
-    rpassword::prompt_password("WebDAV password: ").context("reading WebDAV password")
+    ask_password("WebDAV password: ", "set $OTP_WEBDAV_PASSWORD")
 }
 
 // ---------------------------------------------------------------------------
@@ -505,7 +505,11 @@ fn open_session(flag: &Option<String>) -> Result<Session> {
             return Ok(Session { vault, path });
         }
     }
-    let pw = open_password()?;
+    let pw = open_password(
+        "Master password: ",
+        "run `otpeek list` once in a terminal to save the vault key in the OS keystore, \
+         or set $OTPEEK_VAULT_PASSWORD",
+    )?;
     let vault = Vault::open_with_password(&data, &pw)?;
     keyring_store_vmk(&path, &vault.vmk());
     Ok(Session { vault, path })
@@ -987,8 +991,9 @@ fn cmd_export(flag: &Option<String>, file: &str, password_stdin: bool) -> Result
     } else if let Some(pw) = env_backup_password() {
         pw
     } else {
-        let pw = rpassword::prompt_password("Backup password: ")?;
-        let confirm = rpassword::prompt_password("Confirm backup password: ")?;
+        const HINT: &str = "set $OTPEEK_BACKUP_PASSWORD or use --password-stdin";
+        let pw = ask_password("Backup password: ", HINT)?;
+        let confirm = ask_password("Confirm backup password: ", HINT)?;
         if pw != confirm {
             bail!("passwords do not match");
         }
@@ -1011,7 +1016,7 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
         .with_context(|| format!("reading {file}"))?;
     let pw = match env_backup_password() {
         Some(p) => p,
-        None => open_password()?,
+        None => open_password("Backup password: ", "set $OTPEEK_BACKUP_PASSWORD")?,
     };
 
     let payload = if legacy {
@@ -1088,7 +1093,7 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
         SyncCmd::Setup { backend } => match backend {
             SyncBackendCmd::Webdav { url, user } => {
                 otpeek_sync::webdav::WebDavBackend::validate_url(&url)?;
-                let pw = rpassword::prompt_password("WebDAV password: ")?;
+                let pw = ask_password("WebDAV password: ", "run this command in a terminal")?;
                 if let Ok(entry) = webdav_keyring_entry(&url, &user) {
                     entry
                         .set_password(&pw)
@@ -1205,7 +1210,10 @@ fn cmd_restore(flag: &Option<String>, args: RestoreArgs) -> Result<()> {
             .with_context(|| format!("reading {target}"))?
     };
 
-    let pw = open_password()?;
+    let pw = open_password(
+        "Master password of the backup: ",
+        "set $OTPEEK_VAULT_PASSWORD to the master password of the backup",
+    )?;
     let mut vault = Vault::open_with_password(&blob, &pw)?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -1221,7 +1229,7 @@ fn cmd_passwd(flag: &Option<String>) -> Result<()> {
     let old = if let Some(p) = env_password() {
         p
     } else {
-        rpassword::prompt_password("Current master password: ")?
+        ask_password("Current master password: ", "set $OTPEEK_VAULT_PASSWORD")?
     };
     let new = if let Ok(p) = std::env::var("OTPEEK_NEW_PASSWORD") {
         if p.is_empty() {
@@ -1229,8 +1237,9 @@ fn cmd_passwd(flag: &Option<String>) -> Result<()> {
         }
         p
     } else {
-        let pw = rpassword::prompt_password("New master password: ")?;
-        let confirm = rpassword::prompt_password("Confirm new master password: ")?;
+        const HINT: &str = "set $OTPEEK_NEW_PASSWORD";
+        let pw = ask_password("New master password: ", HINT)?;
+        let confirm = ask_password("Confirm new master password: ", HINT)?;
         if pw != confirm {
             bail!("passwords do not match");
         }
