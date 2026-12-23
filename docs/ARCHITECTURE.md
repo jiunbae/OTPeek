@@ -432,8 +432,8 @@ Change notification across processes (app ↔ widget) is platform-side
   (headless): prompt for master password (`rpassword`), or `$OTPEEK_VAULT_PASSWORD`.
 - WebDAV password: `$OTP_WEBDAV_PASSWORD`, the `"otpeek-webdav"` keyring entry
   for the URL and username, or a prompt. If the keystore cannot save it,
-  `sync setup` still saves the URL and username, warns, and leaves the password
-  to `$OTP_WEBDAV_PASSWORD` or the prompt.
+  `sync setup` still saves the URL and username, and warns. An older
+  keystore entry, if any, stays in use unless `$OTP_WEBDAV_PASSWORD` is set.
 
 Commands (clap v4, kebab-case):
 

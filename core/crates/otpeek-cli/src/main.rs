@@ -453,13 +453,28 @@ fn webdav_keyring_entry(url: &str, user: &str) -> Result<keyring::Entry, keyring
     keyring::Entry::new(KEYRING_WEBDAV, &account)
 }
 
-/// Without a keystore the settings are still useful: every sync can take the
-/// password from the environment. It must never be written anywhere else.
-fn webdav_password_not_saved(err: &keyring::Error) -> String {
-    format!(
+/// Point `cfg` at the WebDAV vault and save the password with `store`. Without a
+/// keystore the settings are still useful, because every sync can take the
+/// password from the environment; the returned warning says so. The password
+/// must never be written anywhere else.
+fn configure_webdav(
+    cfg: &mut Config,
+    url: String,
+    user: String,
+    store: impl FnOnce() -> Result<(), keyring::Error>,
+) -> Option<String> {
+    cfg.sync = Some(SyncConfig {
+        backend: "webdav".to_string(),
+        url,
+        user,
+    });
+    let err = store().err()?;
+    Some(format!(
         "warning: the WebDAV password was not saved, because the OS keystore did not accept it: {err}\n\
-         Set $OTP_WEBDAV_PASSWORD when you run `otpeek sync now`, or enter the password when asked in a terminal."
-    )
+         Set $OTP_WEBDAV_PASSWORD when you run `otpeek sync now`. Without it, sync uses an older password \
+         if the keystore still has one, or asks in a terminal.\n\
+         Unattended runs also need $OTPEEK_VAULT_PASSWORD when the keystore is unavailable."
+    ))
 }
 
 fn webdav_password(url: &str, user: &str, allow_legacy: bool) -> Result<String> {
@@ -1103,19 +1118,14 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             SyncBackendCmd::Webdav { url, user } => {
                 otpeek_sync::webdav::WebDavBackend::validate_url(&url)?;
                 let pw = ask_password("WebDAV password: ", "run this command in a terminal")?;
-                let unsaved = webdav_keyring_entry(&url, &user)
-                    .and_then(|entry| entry.set_password(&pw))
-                    .err();
                 let mut cfg = read_config()?;
-                cfg.sync = Some(SyncConfig {
-                    backend: "webdav".to_string(),
-                    url: url.clone(),
-                    user,
+                let warning = configure_webdav(&mut cfg, url.clone(), user.clone(), || {
+                    webdav_keyring_entry(&url, &user)?.set_password(&pw)
                 });
                 write_config(&cfg)?;
                 println!("Configured WebDAV sync -> {url}");
-                if let Some(err) = unsaved {
-                    eprintln!("{}", webdav_password_not_saved(&err));
+                if let Some(warning) = warning {
+                    eprintln!("{warning}");
                 }
                 Ok(())
             }
@@ -1303,16 +1313,30 @@ mod tests {
     }
 
     #[test]
-    fn unsaved_webdav_password_warning_names_the_variable_but_not_the_password() {
+    fn webdav_settings_survive_a_keystore_failure_without_the_password() {
         use keyring::credential::CredentialApi;
 
-        let secret = "do-not-print-me";
+        let url = "https://example.test/vault.otpvault";
+        let secret = "do-not-save-me";
         let mock = keyring::mock::MockCredential::default();
+        let mut cfg = Config::default();
+        let mut configure = || {
+            configure_webdav(&mut cfg, url.into(), "me".into(), || {
+                mock.set_password(secret)
+            })
+        };
+
+        assert_eq!(configure(), None);
+        assert_eq!(mock.get_password().unwrap(), secret);
+
         mock.set_error(keyring::Error::NoStorageAccess("locked".into()));
-        let err = mock.set_password(secret).unwrap_err();
-        let warning = webdav_password_not_saved(&err);
-        assert!(warning.contains("$OTP_WEBDAV_PASSWORD"), "{warning}");
+        let warning = configure().expect("a failed save is reported");
         assert!(warning.contains("locked"), "{warning}");
+        assert!(warning.contains("$OTP_WEBDAV_PASSWORD"), "{warning}");
         assert!(!warning.contains(secret), "{warning}");
+        assert_eq!(
+            toml::to_string(&cfg).unwrap(),
+            format!("[sync]\nbackend = \"webdav\"\nurl = \"{url}\"\nuser = \"me\"\n")
+        );
     }
 }

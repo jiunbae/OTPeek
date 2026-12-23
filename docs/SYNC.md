@@ -87,8 +87,11 @@ otpeek sync now
 - `sync setup` keeps the WebDAV password in the system keystore. Where that is not
   available, such as a Linux server without Secret Service, it saves only the URL
   and username and warns you. Supply the password in `OTP_WEBDAV_PASSWORD` for each
-  `otpeek sync now`, or enter it when asked. Take the value from a secret manager
-  rather than typing it on the command line, where the shell history would keep it.
+  `otpeek sync now`. Without the variable, sync uses an older password if the
+  keystore still has one, or asks in a terminal. Unattended runs also need
+  `OTPEEK_VAULT_PASSWORD` when the keystore is unavailable. Take the values from a
+  secret manager rather than typing them on the command line, where the shell
+  history would keep them.
 
 ## Path C — No server at all: encrypted backup file
 
