@@ -142,6 +142,7 @@ on macOS). Set `OTPEEK_VAULT` to override it.
 The vault key lives in the OS keystore; headless environments can use
 `$OTPEEK_VAULT_PASSWORD` (and `$OTPEEK_BACKUP_PASSWORD` for export/import).
 Configure sync: `otpeek sync setup webdav <url> --user <name>`, then `otpeek sync now`.
+On Linux, `--copy` keeps the code on the clipboard for up to a minute.
 For HOTP, `otpeek code <account>` displays the current code.
 Use `otpeek code <account> --advance` to save the incremented counter before
 displaying or copying the code. This option is for HOTP and cannot be combined

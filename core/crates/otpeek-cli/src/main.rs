@@ -83,6 +83,10 @@ enum Command {
     Restore(RestoreArgs),
     /// Change the master password.
     Passwd,
+    /// Internal: keep `code --copy` available after the command exits.
+    #[cfg(target_os = "linux")]
+    #[command(hide = true)]
+    HoldClipboard,
 }
 
 #[derive(Args)]
@@ -284,6 +288,8 @@ fn run(cli: Cli) -> Result<()> {
         Command::Sync { action } => cmd_sync(&vault_flag, action),
         Command::Restore(args) => cmd_restore(&vault_flag, args),
         Command::Passwd => cmd_passwd(&vault_flag),
+        #[cfg(target_os = "linux")]
+        Command::HoldClipboard => cmd_hold_clipboard(),
     }
 }
 
@@ -1235,11 +1241,73 @@ fn cmd_passwd(flag: &Option<String>) -> Result<()> {
     Ok(())
 }
 
+#[cfg(not(target_os = "linux"))]
 fn copy_to_clipboard(text: &str) -> Result<()> {
     let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
     clipboard
         .set_text(text.to_string())
         .context("writing clipboard")?;
+    Ok(())
+}
+
+/// On Linux the clipboard is served by the process that wrote it, so the text would
+/// be gone as soon as this command exits. A background copy of `otpeek` keeps it.
+#[cfg(target_os = "linux")]
+fn copy_to_clipboard(text: &str) -> Result<()> {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+
+    let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
+    let mut command = Command::new(std::env::current_exe().context("finding otpeek")?);
+    // The code goes through stdin: arguments are visible to other users. The holder
+    // needs none of the passwords, and must not keep the caller's pipes open.
+    for name in [
+        "OTPEEK_VAULT_PASSWORD",
+        "OTPEEK_BACKUP_PASSWORD",
+        "OTPEEK_NEW_PASSWORD",
+        "OTP_WEBDAV_PASSWORD",
+    ] {
+        command.env_remove(name);
+    }
+    let mut holder = command
+        .arg("hold-clipboard")
+        .current_dir("/")
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .context("keeping the clipboard")?;
+    if let Some(mut stdin) = holder.stdin.take() {
+        stdin
+            .write_all(text.as_bytes())
+            .context("writing clipboard")?;
+    }
+    for _ in 0..40 {
+        if clipboard.get_text().is_ok_and(|current| current == text) {
+            return Ok(());
+        }
+        if holder.try_wait()?.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let _ = holder.kill();
+    let _ = holder.wait();
+    bail!("the clipboard did not accept the code");
+}
+
+/// Serves the text on stdin until something else is copied or a minute has passed.
+#[cfg(target_os = "linux")]
+fn cmd_hold_clipboard() -> Result<()> {
+    use arboard::SetExtLinux;
+    use std::time::{Duration, Instant};
+
+    let text = std::io::read_to_string(std::io::stdin())?;
+    arboard::Clipboard::new()?
+        .set()
+        .wait_until(Instant::now() + Duration::from_secs(60))
+        .text(text)?;
     Ok(())
 }
 
