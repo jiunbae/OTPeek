@@ -1,0 +1,23 @@
+== whoami: TESTVM\tester  elevated: True
+== otpeek packages (all users):
+== otpeek certs:
+== local users:
+  Administrator enabled=False
+  DefaultAccount enabled=False
+  Guest enabled=False
+  tester enabled=True
+  WDAGUtilityAccount enabled=False
+== admins:
+  TESTVM\Administrator
+  TESTVM\tester
+== profiles:
+  C:\Users\tester
+== winlogon AutoAdminLogon=0 DefaultUserName=tester HasPw=False
+== UAC EnableLUA=1 ConsentPromptBehaviorAdmin=5 ConsentPromptBehaviorUser=3 PromptOnSecureDesktop=1
+== tasks otpeek*:
+== dirs: 
+== sdk:
+  C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\makeappx.exe
+  C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe
+== csc: True
+== C: free GB: 20.24

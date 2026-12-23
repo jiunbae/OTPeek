@@ -1,0 +1,38 @@
+autologon set to otpstd; rebooting
+exitcode=0 exited=1
+ 사용자 이름           세션 이름          ID  상태    유휴 시간  로그온 시간
+ otpstd                console             1  활성        none   2026-12-16 오전 11:15
+exitcode=1 exited=1
+installer sha256 BBE4EB6454DA161A16F7A40F8A9F6AA8E98B2FFACECF4737334CDB09AD0A1AAB
+sessions:
+   사용자 이름           세션 이름          ID  상태    유휴 시간  로그온 시간
+   otpstd                console             1  활성        none   2026-12-16 오전 11:15
+UAC ConsentPromptBehaviorUser before: 3
+=== T3-final-std-untrusted-uac-autodeny  (task otpeek-it-otpstd, 2026-12-16T11:21:30)
+task result: 1
+process start trace (powershell.exe):
+  start-trace: powershell.exe pid=2220 parent=1752 session=1
+시작 시간: 20261216112133
+사용자 이름: TESTVM\otpstd
+구성 이름:
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\otpeek-insttest\runner.ps1
+프로세스 ID: 2220
+runner: user=TESTVM\otpstd adminRoleInToken=False mock=none installer=C:\otpeek-insttest\rel\Install-OTPeek.ps1
+runner: Start-Process resolves to Cmdlet Microsoft.PowerShell.Management
+Windows will ask for administrator approval to trust the OTPeek release certificate...
+Only the certificate is added with that approval; OTPeek is then installed for this account.
+PS>종료 오류(Start-Process): "그룹 정책에서 이 프로그램을 차단했습니다. 자세한 내용은 시스템 관리자에게 문의하십시오 오류로 인해 이 명령을 실행할 수 없습니다."
+>> 종료 오류(): "Administrator approval was not given or elevation failed, so the OTPeek certificate was not trusted. OTPeek was not installed. (그룹 정책에서 이 프로그램을 차단했습니다. 자세한 내용은 시스템 관리자에게 문의하십시오 오류로 인해 이 명령을 실행할 수 없습니다.)"
+runner: INSTALLER THREW: Administrator approval was not given or elevation failed, so the OTPeek certificate was not trusted. OTPeek was not installed. (그룹 정책에서 이 프로그램을 차단했습니다. 자세한 내용은 시스템 관리자에게 문의하십시오 오류로 인해 이 명령을 실행할 수 없습니다.)
+runner: Get-AppxPackage (own) =
+종료 시간: 20261216112134
+--- check 2026-12-16T11:21:37
+Get-AppxPackage -User otpadm : (none)
+Get-AppxPackage -User otpstd : (none)
+Get-AppxPackage -User tester : (none)
+AllUsers:
+TrustedPeople CN=Otpeek: (none)
+powershell.exe processes seen while the task ran (owner, token):
+  pid=2220 parent=1752 owner=TESTVM\otpstd session=1 elevated=False type=Default cmd="powershell.exe" -NoProfile -ExecutionPolicy Bypass -File C:\otpeek-insttest\runner.ps1
+UAC ConsentPromptBehaviorUser restored: 3
+exitcode=0 exited=1

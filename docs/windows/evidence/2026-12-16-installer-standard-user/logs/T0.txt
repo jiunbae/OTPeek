@@ -1,0 +1,30 @@
+--- check 2026-12-16T10:42:16
+Get-AppxPackage -User otpstd : (none)
+Get-AppxPackage -User tester : (none)
+AllUsers: 
+TrustedPeople CN=Otpeek: (none)
+broker log tail:
+  2026-12-16T10:32:32 broker start as TESTVM\tester elevated=True
+  2026-12-16T10:42:00 broker start as TESTVM\tester elevated=True
+=== T0-old-std-untrusted-mock  (task otpeek-it-std, mode mock, 2026-12-16T10:42:17)
+task result: 0
+시작 시간: 20261216104218
+사용자 이름: TESTVM\otpstd
+구성 이름: 
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\otpeek-insttest\runner.ps1
+프로세스 ID: 2336
+runner: user=TESTVM\otpstd adminRoleInToken=False mode=mock installer=C:\otpeek-insttest\rel-old\Install-OTPeek.ps1
+Windows will request approval to trust the OTPeek release certificate...
+runner: installer returned normally
+runner: Get-AppxPackage (own) =
+종료 시간: 20261216104221
+--- check 2026-12-16T10:42:23
+Get-AppxPackage -User otpstd : (none)
+Get-AppxPackage -User tester : Otpeek_2.1.0.0_x64__w79tjv2bqb53c [Developer]
+AllUsers: Otpeek_2.1.0.0_x64__w79tjv2bqb53c -> tester:Installed
+TrustedPeople CN=Otpeek: D5E88487D3F04F9C5425E12907B41DD52740EA62
+broker log tail:
+  2026-12-16T10:42:00 broker start as TESTVM\tester elevated=True
+  2026-12-16T10:42:19 request 821c7d7933464afebac87625110ff79e file=powershell.exe argsLen=216
+    args: -NoProfile -ExecutionPolicy Bypass -File "C:\otpeek-insttest\rel-old\Install-OTPeek.ps1" -PackagePath "C:\otpeek-insttest\rel-old\OTPeek_2.1.0.0_x64.msix" -CertificatePath "C:\otpeek-insttest\rel-old\OTPeek-Test.cer"
+  2026-12-16T10:42:21 request 821c7d7933464afebac87625110ff79e exit=0

@@ -1,0 +1,4 @@
+otpstd groups: Users
+task otpeek-it-admlimited user=tester logon=S4U run=Limited
+task otpeek-it-broker user=tester logon=S4U run=Highest
+task otpeek-it-std user=otpstd logon=Password run=Limited

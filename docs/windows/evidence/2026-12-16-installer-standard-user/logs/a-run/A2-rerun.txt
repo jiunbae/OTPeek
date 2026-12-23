@@ -1,0 +1,43 @@
+pushed C:\otpeek-insttest\h\a-run.ps1
+pushed C:\otpeek-insttest\h\job.ps1
+pushed C:\otpeek-insttest\h\check.ps1
+copied
+exitcode=0 exited=1
+installer sha256 BBE4EB6454DA161A16F7A40F8A9F6AA8E98B2FFACECF4737334CDB09AD0A1AAB
+sessions:
+   사용자 이름           세션 이름          ID  상태    유휴 시간  로그온 시간
+   otpadm                console             1  활성        none   2026-12-16 오전 11:04
+UAC ConsentPromptBehaviorAdmin before: 5
+TrustedPeople key SDDL before: O:SYG:SYD:AI(A;ID;KR;;;BU)(A;CIIOID;GR;;;BU)(A;ID;KA;;;BA)(A;CIIOID;GA;;;BA)(A;ID;KA;;;SY)(A;CIIOID;GA;;;SY)(A;CIIOID;GA;;;CO)(A;ID;KR;;;AC)(A;CIIOID;GR;;;AC)(A;ID;KR;;;S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681)(A;CIIOID;GR;;;S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681)
+deny ACE added (Administrators: CreateSubKey,SetValue, inherited by Certificates)
+precheck: admin store write fails as intended: "1"개의 인수가 있는 "Open"을(를) 호출하는 동안 예외가 발생했습니다. "액세스가 거부되었습니다.
+"
+=== A2-final-admin-splittoken-child-store-write-fails-rerun  (task otpeek-it-otpadm, 2026-12-16T11:14:38)
+task result: 1
+process start trace (powershell.exe):
+  start-trace: powershell.exe pid=5448 parent=1724 session=1
+  start-trace: powershell.exe pid=6900 parent=5448 session=1
+시작 시간: 20261216111440
+사용자 이름: TESTVM\otpadm
+구성 이름:
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\otpeek-insttest\runner.ps1
+프로세스 ID: 5448
+runner: user=TESTVM\otpadm adminRoleInToken=False mock=none installer=C:\otpeek-insttest\rel\Install-OTPeek.ps1
+runner: Start-Process resolves to Cmdlet Microsoft.PowerShell.Management
+Windows will ask for administrator approval to trust the OTPeek release certificate...
+Only the certificate is added with that approval; OTPeek is then installed for this account.
+PS>종료 오류(): "Trusting the OTPeek certificate failed (exit code 2). OTPeek was not installed."
+runner: INSTALLER THREW: Trusting the OTPeek certificate failed (exit code 2). OTPeek was not installed.
+runner: Get-AppxPackage (own) =
+종료 시간: 20261216111442
+--- check 2026-12-16T11:14:45
+Get-AppxPackage -User otpadm : (none)
+Get-AppxPackage -User otpstd : (none)
+Get-AppxPackage -User tester : (none)
+AllUsers:
+TrustedPeople CN=Otpeek: (none)
+powershell.exe processes seen while the task ran (owner, token):
+  pid=5448 parent=1724 owner=TESTVM\otpadm session=1 elevated=False type=Limited cmd="powershell.exe" -NoProfile -ExecutionPolicy Bypass -File C:\otpeek-insttest\runner.ps1
+TrustedPeople key SDDL restored, matches before: True
+UAC ConsentPromptBehaviorAdmin restored: 5
+exitcode=0 exited=1

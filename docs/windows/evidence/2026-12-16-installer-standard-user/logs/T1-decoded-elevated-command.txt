@@ -1,0 +1,11 @@
+$ErrorActionPreference = 'Stop'
+try {
+    $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String('MIIDADCCAeigAwIBAgIQ...'))
+    if ($certificate.Thumbprint -ne 'D5E88487D3F04F9C5425E12907B41DD52740EA62') { exit 3 }
+    $store = [System.Security.Cryptography.X509Certificates.X509Store]::new('TrustedPeople', 'LocalMachine')
+    $store.Open('ReadWrite')
+    try { $store.Add($certificate) } finally { $store.Close() }
+    exit 0
+} catch {
+    exit 2
+}

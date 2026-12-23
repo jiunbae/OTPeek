@@ -35,13 +35,19 @@ and widgets, tray or WebDAV after the upgrade.
 
 ## Risks that apply to both options
 
-- **Standard users may get the package installed for the wrong account.** On a standard-user
-  session, UAC asks for another administrator's credentials. `Install-OTPeek.ps1` then relaunches
-  itself elevated as that administrator and runs the per-user `Add-AppxPackage` there. It can
-  report success while the intended user's package is unchanged. The tests ran as an
-  administrator, so this was not exercised. Before release, test as a standard user. The likely
-  fix is to elevate only the certificate import and register the package in the original
-  session.
+- **Standard users may get the package installed for the wrong account (fixed by the installer
+  change that added the 2026-12-16 evidence).** On a standard-user session, UAC asks
+  for another administrator's credentials. The `Install-OTPeek.ps1` before that change relaunched
+  itself elevated as that administrator and ran the per-user `Add-AppxPackage` there, so it
+  reported success while the intended user got nothing. With the fix, only the certificate
+  import runs elevated, and the package is registered in the original session. The
+  [2026-12-16 check](evidence/2026-12-16-installer-standard-user/README.md) reproduced the bug with
+  the old script (package registered for the administrator only) and showed the fixed script
+  registering it for the standard user only (a test stand-in did the elevated step there). A
+  second run used real elevation without a prompt: a non-elevated administrator got the
+  certificate trusted by the real elevated child and the package registered for themselves, a
+  failing child stopped the install, and a refused elevation was handled. No UAC prompt was
+  answered by a person.
 - **No timestamp.** The v2.0.1 signature carries no timestamp (its PKCS#7 has no
   countersignature). Without one, Windows will most likely refuse new installs of a bundle once
   its certificate expires, although installed copies keep working. Sign 2.1.0 with a timestamp
@@ -89,7 +95,8 @@ separately approved backup of the existing key (or a move to B) before the next 
 Whichever is chosen, before publishing:
 
 - rerun the upgrade step (U1 in the evidence) with the actually signed bundle;
-- test the installer as a standard user;
+- click through one real UAC credential prompt as a standard user (the 2026-12-16 check did not answer a real prompt; see its
+  [Not covered](evidence/2026-12-16-installer-standard-user/README.md#not-covered) list);
 - decide on timestamping.
 
 ## Decisions needed
