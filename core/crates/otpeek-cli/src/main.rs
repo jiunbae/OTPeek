@@ -453,6 +453,15 @@ fn webdav_keyring_entry(url: &str, user: &str) -> Result<keyring::Entry, keyring
     keyring::Entry::new(KEYRING_WEBDAV, &account)
 }
 
+/// Without a keystore the settings are still useful: every sync can take the
+/// password from the environment. It must never be written anywhere else.
+fn webdav_password_not_saved(err: &keyring::Error) -> String {
+    format!(
+        "warning: the WebDAV password was not saved, because the OS keystore did not accept it: {err}\n\
+         Set $OTP_WEBDAV_PASSWORD when you run `otpeek sync now`, or enter the password when asked in a terminal."
+    )
+}
+
 fn webdav_password(url: &str, user: &str, allow_legacy: bool) -> Result<String> {
     if let Ok(p) = std::env::var("OTP_WEBDAV_PASSWORD") {
         if !p.is_empty() {
@@ -1094,11 +1103,9 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             SyncBackendCmd::Webdav { url, user } => {
                 otpeek_sync::webdav::WebDavBackend::validate_url(&url)?;
                 let pw = ask_password("WebDAV password: ", "run this command in a terminal")?;
-                if let Ok(entry) = webdav_keyring_entry(&url, &user) {
-                    entry
-                        .set_password(&pw)
-                        .context("storing WebDAV password in keyring")?;
-                }
+                let unsaved = webdav_keyring_entry(&url, &user)
+                    .and_then(|entry| entry.set_password(&pw))
+                    .err();
                 let mut cfg = read_config()?;
                 cfg.sync = Some(SyncConfig {
                     backend: "webdav".to_string(),
@@ -1107,6 +1114,9 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
                 });
                 write_config(&cfg)?;
                 println!("Configured WebDAV sync -> {url}");
+                if let Some(err) = unsaved {
+                    eprintln!("{}", webdav_password_not_saved(&err));
+                }
                 Ok(())
             }
         },
@@ -1290,5 +1300,19 @@ mod tests {
             ("configured".into(), true)
         );
         assert!(restore_webdav_user("https://other.test/vault", None, None, configured).is_err());
+    }
+
+    #[test]
+    fn unsaved_webdav_password_warning_names_the_variable_but_not_the_password() {
+        use keyring::credential::CredentialApi;
+
+        let secret = "do-not-print-me";
+        let mock = keyring::mock::MockCredential::default();
+        mock.set_error(keyring::Error::NoStorageAccess("locked".into()));
+        let err = mock.set_password(secret).unwrap_err();
+        let warning = webdav_password_not_saved(&err);
+        assert!(warning.contains("$OTP_WEBDAV_PASSWORD"), "{warning}");
+        assert!(warning.contains("locked"), "{warning}");
+        assert!(!warning.contains(secret), "{warning}");
     }
 }
