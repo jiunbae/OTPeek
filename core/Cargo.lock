@@ -1234,6 +1234,7 @@ dependencies = [
  "comfy-table",
  "dirs",
  "keyring",
+ "libc",
  "otpeek-core",
  "otpeek-sync",
  "otpeek-vault",

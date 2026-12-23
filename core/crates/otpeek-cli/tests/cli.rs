@@ -371,6 +371,54 @@ fn missing_query_exits_1() {
     otp(&v).args(["code", "nope"]).assert().failure().code(1);
 }
 
+/// A widget or launcher runs `otpeek` with no terminal and, until the vault key
+/// is in the keystore, no password. It must fail at once with a hint instead
+/// of the tty layer's bare "Device not configured".
+#[cfg(unix)]
+#[test]
+fn code_without_terminal_or_password_explains_what_to_do() {
+    use std::os::unix::process::CommandExt;
+
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    otp(&v)
+        .args([
+            "add",
+            "--issuer",
+            "GitHub",
+            "--account",
+            "alice",
+            "--secret",
+            SECRET,
+        ])
+        .assert()
+        .success();
+
+    let mut cmd = std::process::Command::new(assert_cmd::cargo::cargo_bin("otpeek"));
+    cmd.env("OTPEEK_VAULT", &v)
+        .env_remove("OTPEEK_VAULT_PASSWORD")
+        .args(["code", "alice", "--json"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    // Drop the controlling terminal, as a GUI-launched process has none.
+    unsafe {
+        cmd.pre_exec(|| {
+            if libc::setsid() == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let out = cmd.output().expect("otpeek runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "no code without a password");
+    assert!(stderr.contains("OTPEEK_VAULT_PASSWORD"), "stderr: {stderr}");
+    assert!(stderr.contains("no terminal"), "stderr: {stderr}");
+}
+
 #[test]
 fn export_then_import_roundtrip() {
     let dir = TempDir::new().unwrap();

@@ -11,8 +11,11 @@ cached to disk.
 
 ## Install
 
-Requires the [`otpeek`](https://github.com/jiunbae/otpeek) CLI and a vault
-unlocked via the Keychain (`otpeek unlock`).
+Requires the [`otpeek`](https://github.com/jiunbae/otpeek) CLI and a vault it
+can open without asking. Run `otpeek list` once in a terminal and enter the
+master password: the CLI then keeps the vault key in the Keychain, and the
+widget opens the vault with it. (With `OTPEEK_VAULT_PASSWORD` set the CLI uses
+that password instead and saves nothing.)
 
 ```bash
 bsf install https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek

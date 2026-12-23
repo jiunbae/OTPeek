@@ -395,12 +395,19 @@ fn parse_algorithm(s: Option<&str>) -> Result<HashAlgorithm> {
 // Master password acquisition
 // ---------------------------------------------------------------------------
 
+/// Shown when the prompt fails, which in practice means there is no terminal:
+/// a menu-bar widget, a launcher or a cron job running `otpeek` gets only
+/// "Device not configured" from the tty layer otherwise.
+const NO_TERMINAL_HINT: &str = "could not ask for the master password (no terminal?). \
+     Run any otpeek command once in a terminal so the vault key is saved in the OS keystore, \
+     or set $OTPEEK_VAULT_PASSWORD";
+
 /// Password for opening an existing vault: $OTPEEK_VAULT_PASSWORD or a prompt.
 fn open_password() -> Result<String> {
     if let Some(p) = env_password() {
         return Ok(p);
     }
-    rpassword::prompt_password("Master password: ").context("reading password")
+    rpassword::prompt_password("Master password: ").context(NO_TERMINAL_HINT)
 }
 
 /// A brand-new master password (init): env fallback for headless use, else
@@ -409,9 +416,10 @@ fn new_master_password() -> Result<String> {
     if let Some(p) = env_password() {
         return Ok(p);
     }
-    let pw = rpassword::prompt_password("New master password: ").context("reading password")?;
-    let confirm =
-        rpassword::prompt_password("Confirm master password: ").context("reading password")?;
+    const HINT: &str =
+        "could not ask for a new master password (no terminal?); set $OTPEEK_VAULT_PASSWORD";
+    let pw = rpassword::prompt_password("New master password: ").context(HINT)?;
+    let confirm = rpassword::prompt_password("Confirm master password: ").context(HINT)?;
     if pw != confirm {
         bail!("passwords do not match");
     }
@@ -483,7 +491,7 @@ impl Session {
 fn open_session(flag: &Option<String>) -> Result<Session> {
     let path = resolve_vault_path(flag)?;
     if !path.exists() {
-        bail!("vault not found at {} (run `otp init`)", path.display());
+        bail!("vault not found at {} (run `otpeek init`)", path.display());
     }
     let data = otpeek_vault::read_vault_file(&path)?;
 
@@ -1101,7 +1109,7 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             let cfg = read_config()?;
             let sc = cfg
                 .sync
-                .ok_or_else(|| anyhow!("sync not configured (run `otp sync setup ...`)"))?;
+                .ok_or_else(|| anyhow!("sync not configured (run `otpeek sync setup ...`)"))?;
             let backend = build_backend(&sc)?;
             let mut session = open_session(flag)?;
             session.vault.check_file_revision(&session.path)?;
