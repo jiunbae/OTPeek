@@ -243,6 +243,11 @@ struct SyncConfig {
     backend: String,
     url: String,
     user: String,
+    /// Older versions saved the WebDAV password under the URL alone. Such an
+    /// entry belongs to the username configured back then, so `sync setup` sets
+    /// this once the URL or username changes. Absent in configs they wrote.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    ignore_url_only_password: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -463,35 +468,60 @@ fn configure_webdav(
     user: String,
     store: impl FnOnce() -> Result<(), keyring::Error>,
 ) -> Option<String> {
+    let keeps_url_only_password = cfg.sync.as_ref().is_some_and(|old| {
+        old.backend == "webdav"
+            && old.url == url
+            && old.user == user
+            && !old.ignore_url_only_password
+    });
     cfg.sync = Some(SyncConfig {
         backend: "webdav".to_string(),
         url,
         user,
+        ignore_url_only_password: !keeps_url_only_password,
     });
     let err = store().err()?;
     Some(format!(
         "warning: the WebDAV password was not saved, because the OS keystore did not accept it: {err}\n\
          Set $OTP_WEBDAV_PASSWORD when you run `otpeek sync now`. Without it, sync uses an older password \
-         if the keystore still has one, or asks in a terminal.\n\
+         saved for this username, if the keystore still has one, or asks in a terminal.\n\
          Unattended runs also need $OTPEEK_VAULT_PASSWORD when the keystore is unavailable."
     ))
 }
 
-fn webdav_password(url: &str, user: &str, allow_legacy: bool) -> Result<String> {
+/// The entry older versions saved under the URL alone, whoever it belongs to.
+fn url_only_webdav_password(url: &str) -> Option<String> {
+    keyring::Entry::new(KEYRING_WEBDAV, url)
+        .and_then(|entry| entry.get_password())
+        .ok()
+}
+
+/// `allow_url_only` must be true only if `user` is the one the URL-only entry
+/// was saved for; otherwise it would send one user's password as another's.
+fn saved_webdav_password(url: &str, user: &str, allow_url_only: bool) -> Option<String> {
+    match webdav_keyring_entry(url, user).and_then(|entry| entry.get_password()) {
+        Ok(p) => Some(p),
+        // Any other error means this user's own entry may exist but is unreadable.
+        Err(keyring::Error::NoEntry) if allow_url_only => url_only_webdav_password(url),
+        Err(_) => None,
+    }
+}
+
+fn webdav_password(url: &str, user: &str, allow_url_only: bool) -> Result<String> {
     if let Ok(p) = std::env::var("OTP_WEBDAV_PASSWORD") {
         if !p.is_empty() {
             return Ok(p);
         }
     }
-    if let Ok(p) = webdav_keyring_entry(url, user).and_then(|entry| entry.get_password()) {
+    if let Some(p) = saved_webdav_password(url, user, allow_url_only) {
         return Ok(p);
     }
-    if allow_legacy {
-        if let Ok(p) =
-            keyring::Entry::new(KEYRING_WEBDAV, url).and_then(|entry| entry.get_password())
-        {
-            return Ok(p);
-        }
+    if !allow_url_only && url_only_webdav_password(url).is_some() {
+        eprintln!(
+            "note: an older version saved a WebDAV password for this URL without a username. \
+             It may belong to another user, so it is not used. Enter the password for {user} again; \
+             `otpeek sync setup` saves it."
+        );
     }
     ask_password("WebDAV password: ", "set $OTP_WEBDAV_PASSWORD")
 }
@@ -1176,7 +1206,7 @@ fn build_backend(sc: &SyncConfig) -> Result<Box<dyn otpeek_sync::SyncBackend>> {
     match sc.backend.as_str() {
         "webdav" => {
             otpeek_sync::webdav::WebDavBackend::validate_url(&sc.url)?;
-            let pw = webdav_password(&sc.url, &sc.user, true)?;
+            let pw = webdav_password(&sc.url, &sc.user, !sc.ignore_url_only_password)?;
             Ok(Box::new(otpeek_sync::webdav::WebDavBackend::new(
                 sc.url.clone(),
                 sc.user.clone(),
@@ -1200,7 +1230,7 @@ fn restore_webdav_user(
     load_config()?
         .sync
         .filter(|sc| sc.backend == "webdav" && sc.url == target && !sc.user.is_empty())
-        .map(|sc| (sc.user, true))
+        .map(|sc| (sc.user, !sc.ignore_url_only_password))
         .ok_or_else(|| anyhow!("WebDAV user unknown; pass --user or set OTP_WEBDAV_USER"))
 }
 
@@ -1211,13 +1241,13 @@ fn cmd_restore(flag: &Option<String>, args: RestoreArgs) -> Result<()> {
 
     let blob = if target.starts_with("http://") || target.starts_with("https://") {
         otpeek_sync::webdav::WebDavBackend::validate_url(target)?;
-        let (user, allow_legacy) = restore_webdav_user(
+        let (user, allow_url_only) = restore_webdav_user(
             target,
             args.user,
             std::env::var("OTP_WEBDAV_USER").ok(),
             read_config,
         )?;
-        let pw = webdav_password(target, &user, allow_legacy)?;
+        let pw = webdav_password(target, &user, allow_url_only)?;
         let backend = otpeek_sync::webdav::WebDavBackend::new(target.to_string(), user, pw);
         let remote = otpeek_sync::SyncBackend::fetch(&backend)?
             .ok_or_else(|| anyhow!("no remote vault found"))?;
@@ -1302,6 +1332,7 @@ mod tests {
                     backend: "webdav".into(),
                     url: url.into(),
                     user: "configured".into(),
+                    ignore_url_only_password: false,
                 }),
             })
         };
@@ -1336,7 +1367,35 @@ mod tests {
         assert!(!warning.contains(secret), "{warning}");
         assert_eq!(
             toml::to_string(&cfg).unwrap(),
-            format!("[sync]\nbackend = \"webdav\"\nurl = \"{url}\"\nuser = \"me\"\n")
+            format!("[sync]\nbackend = \"webdav\"\nurl = \"{url}\"\nuser = \"me\"\nignore_url_only_password = true\n")
         );
+    }
+
+    #[test]
+    fn url_only_password_is_used_only_for_the_username_it_was_saved_for() {
+        let url = "https://example.test/vault.otpvault";
+        // As written by the released versions, which have no marker.
+        let mut cfg: Config = toml::from_str(&format!(
+            "[sync]\nbackend = \"webdav\"\nurl = \"{url}\"\nuser = \"alice\"\n"
+        ))
+        .unwrap();
+        let allowed = |cfg: &Config| {
+            restore_webdav_user(url, None, None, || {
+                Ok(toml::from_str(&toml::to_string(cfg).unwrap()).unwrap())
+            })
+            .unwrap()
+        };
+        let mut setup = |url: &str, user: &str| {
+            configure_webdav(&mut cfg, url.into(), user.into(), || Ok(()));
+            allowed(&cfg)
+        };
+        assert_eq!(setup(url, "alice"), ("alice".into(), true));
+        assert_eq!(setup(url, "bob"), ("bob".into(), false));
+        // Nothing records whose entry it is any more, so going back asks again.
+        assert_eq!(setup(url, "alice"), ("alice".into(), false));
+
+        let mut fresh = Config::default();
+        configure_webdav(&mut fresh, url.into(), "alice".into(), || Ok(()));
+        assert_eq!(allowed(&fresh), ("alice".into(), false));
     }
 }
