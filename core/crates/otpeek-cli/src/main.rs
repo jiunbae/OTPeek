@@ -1258,7 +1258,8 @@ fn copy_to_clipboard(text: &str) -> Result<()> {
     use std::process::{Command, Stdio};
 
     let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
-    let mut command = Command::new(std::env::current_exe().context("finding otpeek")?);
+    // This path still works if an upgrade has just replaced the binary.
+    let mut command = Command::new("/proc/self/exe");
     // The code goes through stdin: arguments are visible to other users. The holder
     // needs none of the passwords, and must not keep the caller's pipes open.
     for name in [
@@ -1284,10 +1285,12 @@ fn copy_to_clipboard(text: &str) -> Result<()> {
             .context("writing clipboard")?;
     }
     for _ in 0..40 {
+        // Checked first: a clipboard manager may take the text over and end the holder.
+        let exited = holder.try_wait()?.is_some();
         if clipboard.get_text().is_ok_and(|current| current == text) {
             return Ok(());
         }
-        if holder.try_wait()?.is_some() {
+        if exited {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -1306,6 +1309,7 @@ fn cmd_hold_clipboard() -> Result<()> {
     let text = std::io::read_to_string(std::io::stdin())?;
     arboard::Clipboard::new()?
         .set()
+        .exclude_from_history()
         .wait_until(Instant::now() + Duration::from_secs(60))
         .text(text)?;
     Ok(())

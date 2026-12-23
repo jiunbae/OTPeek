@@ -585,5 +585,5 @@ Ground rules for all agents:
 - Vault file at rest = AES-256-GCM with a random 256-bit key; brute force applies to
   the keystore (device security) or Argon2id(password) for the remote blob.
 - Clipboard writes (CLI `--copy`, apps) should be flagged transient where supported;
-  no auto-clear in v2 (note in README).
+  no auto-clear in v2, except that the Linux CLI stops serving the code after a minute.
 - PBKDF2 100k (v1) is import-only; all new writes are Argon2id.
