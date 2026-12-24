@@ -127,6 +127,13 @@ $developmentPackage = Get-AppxPackage -Name Otpeek -ErrorAction SilentlyContinue
     Select-Object -First 1
 if ($developmentPackage) {
     Write-Host 'Replacing the existing OTPeek development registration...'
+    # Removing a package also deletes its data, and the vault is part of that.
+    $packageData = Join-Path $env:LOCALAPPDATA "Packages\$($developmentPackage.PackageFamilyName)\LocalCache\Local\Otpeek"
+    if (Test-Path -LiteralPath (Join-Path $packageData 'vault.otpvault')) {
+        $backup = Join-Path $env:LOCALAPPDATA "Otpeek.Backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
+        Copy-Item -LiteralPath $packageData -Destination $backup -Recurse -ErrorAction Stop
+        Write-Warning "The vault of the replaced package was copied to $backup. To restore it, open vault.otpvault from that folder in OTPeek and enter your master password."
+    }
     Remove-AppxPackage -Package $developmentPackage.PackageFullName
 }
 Add-AppxPackage -Path $package -ForceApplicationShutdown

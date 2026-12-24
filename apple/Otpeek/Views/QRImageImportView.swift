@@ -193,25 +193,11 @@ struct QRImageImportView: View {
                     .foregroundColor(.green)
 
                 if let account = try? parseOtpauthUri(uri: code, nowMs: Int64(Date().timeIntervalSince1970 * 1000)) {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(account.issuerText.isEmpty ? "Unknown" : account.issuerText)
-                                .font(.headline)
-                            Text(account.accountName)
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                        }
-
-                        Spacer()
-
-                        Button("Add Account") {
-                            appState.addFromUri(code)
-                            dismiss()
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .padding()
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.1)))
+                    addRow(title: account.issuerText.isEmpty ? "Unknown" : account.issuerText,
+                           detail: account.accountName, button: "Add Account", code: code)
+                } else if code.lowercased().hasPrefix("otpauth-migration://") {
+                    addRow(title: "Google Authenticator export", detail: "May contain several accounts",
+                           button: "Add Accounts", code: code)
                 } else {
                     Text("Invalid OTP QR code format")
                         .foregroundColor(.red)
@@ -223,6 +209,28 @@ struct QRImageImportView: View {
             Label(error, systemImage: "exclamationmark.triangle")
                 .foregroundColor(.red)
         }
+    }
+
+    private func addRow(title: String, detail: String, button: String, code: String) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(title)
+                    .font(.headline)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+
+            Spacer()
+
+            Button(button) {
+                errorMessage = appState.addFromUri(code)
+                if errorMessage == nil { dismiss() }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding()
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.1)))
     }
 
     // MARK: - macOS Methods

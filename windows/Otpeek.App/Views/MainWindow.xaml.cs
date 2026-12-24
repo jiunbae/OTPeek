@@ -109,11 +109,12 @@ public sealed partial class MainWindow : Window
         }
 
         var accounts = _client.ListAccounts();
+        var folders = _client.ListFolders();
         AllAccountsNavItem.Content = $"All Accounts  {accounts.Count}";
         FavoritesNavItem.Content = $"Favorites  {accounts.Count(a => a.isFavorite)}";
-        UncategorizedNavItem.Content = $"Uncategorized  {accounts.Count(a => a.folderId == null)}";
+        UncategorizedNavItem.Content = $"Uncategorized  {accounts.Count(a => a.folderId == null || !folders.Any(f => f.id == a.folderId))}";
 
-        foreach (var folder in _client.ListFolders())
+        foreach (var folder in folders)
         {
             AddFolderNavigationItem(folder, accounts.Count(a => a.folderId == folder.id));
         }
@@ -207,6 +208,8 @@ public sealed partial class MainWindow : Window
 
         SelectTaggedItem(iconBox, folder?.icon ?? "folder.fill");
         SelectTaggedItem(colorBox, folder?.color ?? "#0078D4");
+        object? iconBefore = iconBox.SelectedItem;
+        object? colorBefore = colorBox.SelectedItem;
 
         var dialog = new ContentDialog
         {
@@ -235,22 +238,31 @@ public sealed partial class MainWindow : Window
         string icon = (iconBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "folder.fill";
         string color = (colorBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "#0078D4";
 
-        if (folder == null)
+        try
         {
-            var created = OtpAccountExtensions.NewFolder(nameBox.Text.Trim(), icon, color) with
+            if (folder == null)
             {
-                sortOrder = _client.ListFolders().Count
-            };
-            _client.AddFolder(created);
+                var created = OtpAccountExtensions.NewFolder(nameBox.Text.Trim(), icon, color) with
+                {
+                    sortOrder = _client.ListFolders().Count
+                };
+                _client.AddFolder(created);
+            }
+            else
+            {
+                // A sync may have changed the folder meanwhile: write only what the user changed.
+                var now = _client.ListFolders().FirstOrDefault(f => f.id == folder.id) ?? folder;
+                _client.UpdateFolder(now with
+                {
+                    name = nameBox.Text == folder.name ? now.name : nameBox.Text.Trim(),
+                    icon = iconBox.SelectedItem == iconBefore ? now.icon : icon,
+                    color = colorBox.SelectedItem == colorBefore ? now.color : color
+                });
+            }
         }
-        else
+        catch (Exception ex)
         {
-            _client.UpdateFolder(folder with
-            {
-                name = nameBox.Text.Trim(),
-                icon = icon,
-                color = color
-            });
+            await App.ShowErrorAsync("Could not save the folder", ex);
         }
     }
 
@@ -268,8 +280,17 @@ public sealed partial class MainWindow : Window
             XamlRoot = Content.XamlRoot
         };
 
-        if (await dialog.ShowQueuedAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary)
+            return;
+
+        try
+        {
             _client.DeleteFolder(folder.id);
+        }
+        catch (Exception ex)
+        {
+            await App.ShowErrorAsync("Could not delete the folder", ex);
+        }
     }
 
     private static void SelectTaggedItem(ComboBox comboBox, string tag)
@@ -282,7 +303,8 @@ public sealed partial class MainWindow : Window
                 return;
             }
         }
-        comboBox.SelectedIndex = 0;
+        // Another app chose a value that is not in this list.
+        comboBox.SelectedIndex = -1;
     }
 
     private static string FolderGlyph(string? icon) => icon switch

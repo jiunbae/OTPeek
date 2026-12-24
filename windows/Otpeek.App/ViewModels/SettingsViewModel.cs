@@ -127,6 +127,8 @@ public partial class SettingsViewModel : BaseViewModel
         SyncStatus = webDav.LastSyncTime is DateTime lastSync
             ? $"Last synced {lastSync.ToLocalTime():g}"
             : null;
+        if (webDav.Enabled && !string.IsNullOrEmpty(webDav.LastSyncError))
+            SyncStatus = $"Last sync failed: {webDav.LastSyncError} {SyncStatus}".TrimEnd();
 
         AccountCount = _client.IsUnlocked ? _client.ListAccounts().Count : 0;
         FolderCount = _client.IsUnlocked ? _client.ListFolders().Count : 0;
@@ -206,8 +208,7 @@ public partial class SettingsViewModel : BaseViewModel
             {
                 ApplyWebDavToClient();
                 SyncOutcome outcome = await Task.Run(_client.Sync);
-                _settingsService.Settings.WebDav.LastSyncTime = DateTime.UtcNow;
-                await _settingsService.SaveAsync();
+                await RecordSyncResultAsync(null);
                 SyncStatus = outcome.mergedChanges > 0
                     ? $"Synced. Merged {outcome.mergedChanges} change{(outcome.mergedChanges == 1 ? "" : "s")} from the server."
                     : "Synced.";
@@ -215,9 +216,15 @@ public partial class SettingsViewModel : BaseViewModel
             catch (OtpException ex)
             {
                 SyncStatus = $"Sync failed: {OtpErrorText.Describe(ex)}";
+                await RecordSyncResultAsync(OtpErrorText.Describe(ex));
             }
         });
     }
+
+    private Task RecordSyncResultAsync(string? error) =>
+        Microsoft.UI.Xaml.Application.Current is App app
+            ? app.RecordSyncResultAsync(error)
+            : Task.CompletedTask;
 
     [RelayCommand]
     public async Task ResetSettingsAsync()

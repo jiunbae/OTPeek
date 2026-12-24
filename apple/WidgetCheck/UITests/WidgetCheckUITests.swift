@@ -37,9 +37,12 @@ final class WidgetCheckUITests: XCTestCase {
         // onboarding to go away before opening the links.
         XCTAssert(waitUntilGone(password, timeout: 20), "vault creation did not finish")
 
-        // otpeek:// links add the account directly; confirm each one appears.
+        // otpeek:// links ask before adding; confirm each one appears.
         for url in accounts {
             XCUIDevice.shared.system.open(URL(string: url)!)
+            let add = app.alerts["Add This Account?"].buttons["Add"]
+            XCTAssert(add.waitForExistence(timeout: 10), "the link did not ask before adding")
+            add.tap()
             let issuer = URLComponents(string: url)!.queryItems!.first { $0.name == "issuer" }!.value!
             let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", issuer)).firstMatch
             XCTAssert(row.waitForExistence(timeout: 10), "account \(issuer) was not added")

@@ -23,6 +23,8 @@ public final class OtpStore: ObservableObject {
     @Published public var showingQRScanner = false
     @Published public var showingQRImageImport = false
     @Published public var showingAddFolder = false
+    /// Other sheets that are open. An alert of the main window cannot appear over them.
+    @Published var openSheets: Set<UUID> = []
     @Published public var searchText = ""
 
     // MARK: - Published (온보딩/상태)
@@ -55,7 +57,7 @@ public final class OtpStore: ObservableObject {
 
     private var client: OtpClient?
     private var webDAVConfiguration: WebDAVConfiguration?
-    private var isRestoringVault = false
+    @Published private(set) var isRestoringVault = false
     private var syncTimer: Task<Void, Never>?
     private var lockObserver: AnyCancellable?
     private var pendingChanges = false
@@ -255,6 +257,10 @@ public final class OtpStore: ObservableObject {
             lastError = "Wait for vault sync to finish, then try again."
             return false
         }
+        guard !blob.starts(with: Self.legacyBackupMagic) else {
+            lastError = "This backup is from an earlier version. Create a vault first, then import it in Settings."
+            return false
+        }
         do {
             let client = try OtpClient.restore(vaultPath: path, blob: blob, masterPassword: password)
             KeychainHelper.shared.saveVMK(client.vaultKey())
@@ -341,12 +347,26 @@ public final class OtpStore: ObservableObject {
                 try local.reload()
                 var folderIDs: [String: String] = [:]
                 // Independent vaults can contain overlapping IDs and deletion history.
+                // A device restored from a backup of the same vault holds the same records, though.
+                let stagedFolders = Dictionary(staged.listFolders().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
                 for var folder in local.listFolders() {
                     let originalID = folder.id
+                    if stagedFolders[originalID]?.name == folder.name {
+                        folderIDs[originalID] = originalID
+                        continue
+                    }
                     folder.id = ""
                     folderIDs[originalID] = try staged.addFolder(folder: folder).id
                 }
                 for var account in local.listAccounts() {
+                    if var same = staged.getAccount(id: account.id), Self.isSameLogin(same, account) {
+                        // A lower HOTP counter would repeat codes that were already used.
+                        if account.type == .hotp, account.counter > same.counter {
+                            same.counter = account.counter
+                            _ = try staged.updateAccount(account: same)
+                        }
+                        continue
+                    }
                     account.id = ""
                     account.folderId = account.folderId.flatMap { folderIDs[$0] }
                     _ = try staged.addAccount(account: account)
@@ -402,6 +422,13 @@ public final class OtpStore: ObservableObject {
             lastError = describe(error)
             return false
         }
+    }
+
+    private static func isSameLogin(_ a: OtpAccount, _ b: OtpAccount) -> Bool {
+        a.deletedAt == nil && b.deletedAt == nil && a.secret == b.secret
+            && a.issuer == b.issuer && a.accountName == b.accountName
+            && a.otpType == b.otpType && a.algorithm == b.algorithm
+            && a.digits == b.digits && a.period == b.period
     }
 
     private static func replaceVault(at destination: URL, with staged: URL, originalBlob: Data,
@@ -498,16 +525,24 @@ public final class OtpStore: ObservableObject {
 
     // MARK: - 계정 mutation
 
-    public func addAccount(_ account: OtpAccount) {
-        perform { _ = try $0.addAccount(account: account) }
+    /// Returns why nothing was added, or nil. A screen must stay open on failure: the
+    /// user may delete the original once it closes.
+    public func addAccount(_ account: OtpAccount) -> String? {
+        attempt { _ = try $0.addAccount(account: account) }
     }
 
-    public func addFromUri(_ uri: String) {
-        perform { _ = try $0.addFromUri(uri: uri) }
+    /// Same as `addAccount`, for otpauth:// and otpauth-migration:// URIs.
+    public func addFromUri(_ uri: String) -> String? {
+        attempt { _ = try $0.addFromUri(uri: uri) }
     }
 
     public func updateAccount(_ account: OtpAccount) {
-        perform { client in
+        if let message = saveAccount(account) { lastError = message }
+    }
+
+    /// Same as `updateAccount`, but returns the error so that an editor can stay open.
+    func saveAccount(_ account: OtpAccount) -> String? {
+        attempt { client in
             var updated = account
             // An edit sheet may have captured this account before a HOTP copy.
             if account.type == .hotp, let current = client.getAccount(id: account.id) {
@@ -535,12 +570,13 @@ public final class OtpStore: ObservableObject {
 
     // MARK: - 폴더 mutation
 
-    public func addFolder(_ folder: OtpFolder) {
-        perform { _ = try $0.addFolder(folder: folder) }
+    /// Returns why the folder was not saved, or nil.
+    public func addFolder(_ folder: OtpFolder) -> String? {
+        attempt { _ = try $0.addFolder(folder: folder) }
     }
 
-    public func updateFolder(_ folder: OtpFolder) {
-        perform { _ = try $0.updateFolder(folder: folder) }
+    public func updateFolder(_ folder: OtpFolder) -> String? {
+        attempt { _ = try $0.updateFolder(folder: folder) }
     }
 
     public func deleteFolder(_ folder: OtpFolder) {
@@ -565,25 +601,6 @@ public final class OtpStore: ObservableObject {
         }
     }
 
-    @discardableResult
-    public func importBackup(data: Data, password: String, merge: Bool = true) -> Bool {
-        guard canAccessVault(), let client else { return false }
-        do {
-            if data.starts(with: Self.legacyBackupMagic) {
-                _ = try client.importBackupV1(data: data, password: password, merge: merge)
-            } else {
-                _ = try client.importBackup(data: data, password: password, merge: merge)
-            }
-            refresh()
-            VaultAccess.notifyChange()
-            localVaultDidChange()
-            return true
-        } catch {
-            lastError = describe(error)
-            return false
-        }
-    }
-
     /// 백업/`.otpvault` 파일 가져오기 결과. UI 가 가져온 개수 피드백과 "비밀번호 오류 → 재시도"
     /// 를 구분해서 보여줄 수 있도록 성공(개수) / 비밀번호 오류 / 기타 실패를 나눠서 반환한다.
     public enum ImportOutcome {
@@ -592,10 +609,14 @@ public final class OtpStore: ObservableObject {
         case failure(String)
     }
 
-    /// `importBackup` 과 동일하지만 가져온 계정 수와 오류 종류를 함께 돌려준다.
     public func importBackupChecked(data: Data, password: String, merge: Bool) -> ImportOutcome {
         guard canAccessVault() else { return .failure(lastError ?? "Vault unavailable.") }
         guard let client else { return .failure("Vault is not open.") }
+        // Even an empty vault: deletions on the server are newer than the backup.
+        guard merge || !(iCloudSyncEnabled || webDAVSyncEnabled) else {
+            return .failure("Sync is on, so the next sync could undo a replacement. " +
+                            "Merge the backup instead, or turn sync off and leave it off.")
+        }
         do {
             // v2 containers begin with "OTPVAULT"; legacy v1 `.otpbackup`
             // files begin with "OTPB". The picker accepts both formats, so
@@ -830,7 +851,12 @@ public final class OtpStore: ObservableObject {
 
     public var favoriteAccounts: [OtpAccount] { filteredAccounts.filter { $0.isFavorite } }
     public var regularAccounts: [OtpAccount] { filteredAccounts.filter { !$0.isFavorite } }
-    public var unfolderedAccounts: [OtpAccount] { accounts.filter { $0.folderId == nil } }
+    /// Includes accounts whose folder was deleted on another device.
+    public var unfolderedAccounts: [OtpAccount] { accounts.filter { !isInFolder($0) } }
+
+    public func isInFolder(_ account: OtpAccount) -> Bool {
+        folders.contains { $0.id == account.folderId }
+    }
 
     public func accountCount(inFolder folderId: String) -> Int {
         accounts.filter { $0.folderId == folderId }.count
@@ -840,28 +866,34 @@ public final class OtpStore: ObservableObject {
 
     /// 변경 실행 → 새로고침 → 위젯 알림. 실패 시 lastError 설정.
     private func perform(_ action: (OtpClient) throws -> Void) {
-        guard canAccessVault(), let client else { return }
+        if let message = attempt(action) { lastError = message }
+    }
+
+    private func attempt(_ action: (OtpClient) throws -> Void) -> String? {
+        if let accessProblem { return accessProblem }
+        guard let client else { return "Vault is not open." }
         do {
             try action(client)
             refresh()
             VaultAccess.notifyChange()
             localVaultDidChange()
+            return nil
         } catch {
-            lastError = describe(error)
+            return describe(error)
         }
     }
 
     private func canAccessVault() -> Bool {
-        guard !appLock.isLocked else {
-            lastError = "Unlock OTPeek to access the vault."
-            return false
-        }
+        guard let accessProblem else { return true }
+        lastError = accessProblem
+        return false
+    }
+
+    private var accessProblem: String? {
+        if appLock.isLocked { return "Unlock OTPeek to access the vault." }
         // Rust checks its on-disk revision when committing a sync. A restore can replace the entire vault.
-        guard !isRestoringVault else {
-            lastError = "Wait for the vault restore to finish, then try again."
-            return false
-        }
-        return true
+        if isRestoringVault { return "Wait for the vault restore to finish, then try again." }
+        return nil
     }
 
     nonisolated private func describe(_ error: Error) -> String {

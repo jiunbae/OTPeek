@@ -521,15 +521,21 @@ final class IncomingVaultFile: ObservableObject {
         let host = url.host?.lowercased()
         if host == "totp" || host == "hotp" {
             let tail = url.absoluteString.dropFirst("otpeek://".count)
-            pendingAddURI = "otpauth://" + tail
+            offer("otpauth://" + tail)
             return
         }
         if host == "add",
            let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
            let uri = comps.queryItems?.first(where: { $0.name == "uri" })?.value,
-           !uri.isEmpty {
-            pendingAddURI = uri
+           uri.lowercased().hasPrefix("otpauth://") {
+            offer(uri)
         }
+    }
+
+    /// Any web page can open a link, so the user confirms it. A second link must not swap
+    /// the account under a question that is already on screen.
+    private func offer(_ uri: String) {
+        if pendingAddURI == nil { pendingAddURI = uri }
     }
 }
 
@@ -574,22 +580,55 @@ struct RootView: View {
             }
         }
         #endif
-        // otpeek:// 딥링크로 들어온 계정 추가를 적절한 시점(볼트 열림 + 잠금 해제)에 적용.
-        .onChange(of: incoming.pendingAddURI) { _, _ in applyPendingAdd() }
-        .onChange(of: appState.isReady) { _, _ in applyPendingAdd() }
-        .onChange(of: appState.isSyncing) { _, _ in applyPendingAdd() }
-        .onChange(of: appLock.isLocked) { _, _ in applyPendingAdd() }
-        .task { applyPendingAdd() }
+        // The lock screen replaces everything, open sheets included.
+        .onChange(of: appLock.isLocked) { _, locked in
+            if locked { appState.openSheets = [] }
+        }
+        // otpeek:// 딥링크의 계정은 볼트가 열리고 잠금이 풀린 뒤 확인을 받아 추가한다.
+        .alert("Add This Account?", isPresented: addLinkBinding, presenting: incoming.pendingAddURI) { uri in
+            Button("Cancel", role: .cancel) { incoming.pendingAddURI = nil }
+            Button("Add") {
+                incoming.pendingAddURI = nil
+                if let message = appState.addFromUri(uri) { appState.lastError = message }
+            }
+        } message: { uri in
+            Text(linkDescription(uri))
+        }
+        .alert("OTPeek", isPresented: errorBinding, presenting: appState.lastError) { _ in
+            Button("OK", role: .cancel) { appState.lastError = nil }
+        } message: { message in
+            Text(message)
+        }
     }
 
-    /// otpeek:// 딥링크로 대기 중인 otpauth URI 를, 볼트가 열리고 잠금이 풀린 뒤 추가한다.
-    private func applyPendingAdd() {
-        guard appState.isReady,
-              !appState.isSyncing,
-              !appLock.isLocked,
-              let uri = incoming.pendingAddURI else { return }
-        incoming.pendingAddURI = nil
-        appState.addFromUri(uri)
+    /// An alert cannot appear over a sheet, so wait until these are closed.
+    private var canPresentAlert: Bool {
+        appState.isReady && !appLock.isLocked && incoming.pendingData == nil
+            && !appState.showingAddAccount && !appState.showingQRScanner
+            && !appState.showingQRImageImport && !appState.showingAddFolder
+            && appState.openSheets.isEmpty
+    }
+
+    private var addLinkBinding: Binding<Bool> {
+        Binding(
+            get: { canPresentAlert && !appState.isRestoringVault && incoming.pendingAddURI != nil },
+            set: { _ in }
+        )
+    }
+
+    /// Onboarding shows `lastError` itself.
+    private var errorBinding: Binding<Bool> {
+        Binding(
+            get: { canPresentAlert && incoming.pendingAddURI == nil && appState.lastError != nil },
+            set: { _ in }
+        )
+    }
+
+    private func linkDescription(_ uri: String) -> String {
+        guard let account = try? parseOtpauthUri(uri: uri, nowMs: 0) else {
+            return "A link asks to add an account, but it does not contain a valid one."
+        }
+        return "A link asks to add \(account.displayName) to your vault. Add it only if you opened the link yourself."
     }
 
     private var importSheetBinding: Binding<Bool> {

@@ -135,27 +135,37 @@ struct WidgetSettingsView: View {
     private func toggleFavorite(_ account: OtpAccount) {
         if let index = widgetAccounts.firstIndex(where: { $0.id == account.id }) {
             widgetAccounts[index].isFavorite.toggle()
+            save(widgetAccounts[index]) { $0.isFavorite = widgetAccounts[index].isFavorite }
         }
     }
 
     private func updateSortOrder() {
-        for (index, var account) in widgetAccounts.enumerated() {
-            account.sortOrder = Int32(index)
-            appState.updateAccount(account)
+        for (index, account) in widgetAccounts.enumerated() {
+            save(account) { $0.sortOrder = Int32(index) }
         }
+    }
+
+    /// Changes the stored record, not this screen's copy: a sync may have updated or
+    /// deleted it meanwhile, and saving an old copy would undo that on every device.
+    private func save(_ account: OtpAccount, _ change: (inout OtpAccount) -> Void) {
+        guard let stored = appState.accounts.first(where: { $0.id == account.id }) else { return }
+        var changed = stored
+        change(&changed)
+        if changed != stored { appState.updateAccount(changed) }
     }
 
     private func resetWidgetOrder() {
         widgetAccounts = timeBasedAccounts
-        for (index, var account) in widgetAccounts.enumerated() {
-            account.sortOrder = Int32(index)
-            account.isFavorite = false
-            appState.updateAccount(account)
+        for index in widgetAccounts.indices {
+            widgetAccounts[index].isFavorite = false
+            save(widgetAccounts[index]) {
+                $0.sortOrder = Int32(index)
+                $0.isFavorite = false
+            }
         }
     }
 
     private func saveAndDismiss() {
-        updateSortOrder()
         WidgetCenter.shared.reloadAllTimelines()
         dismiss()
     }

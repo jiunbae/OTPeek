@@ -137,7 +137,8 @@ else {
     }
 }
 
-Write-Host "==> dotnet build $AppProj $($common -join ' ')" -ForegroundColor DarkGray
+$shown = $common -replace '(PackageCertificatePassword=).*', '$1***'
+Write-Host "==> dotnet build $AppProj $($shown -join ' ')" -ForegroundColor DarkGray
 dotnet build $AppProj @common
 if ($LASTEXITCODE -ne 0) {
     throw "MSIX build failed with exit code $LASTEXITCODE."
@@ -161,8 +162,17 @@ if ($Mode -eq 'Dev') {
     Write-Host "==> Staging development package: $devLayout" -ForegroundColor Cyan
     Get-Process Otpeek -ErrorAction SilentlyContinue | Stop-Process -Force
     Get-Process 'Otpeek.Widget' -ErrorAction SilentlyContinue | Stop-Process -Force
-    Get-AppxPackage -Name Otpeek -ErrorAction SilentlyContinue |
-        Remove-AppxPackage -ErrorAction SilentlyContinue
+    $installed = Get-AppxPackage -Name Otpeek -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($installed) {
+        # Removing a package also deletes its data, and the vault is part of that.
+        $packageData = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)\LocalCache\Local\Otpeek"
+        if (Test-Path -LiteralPath (Join-Path $packageData 'vault.otpvault')) {
+            $backup = Join-Path $env:LOCALAPPDATA "Otpeek.Backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
+            Copy-Item -LiteralPath $packageData -Destination $backup -Recurse -ErrorAction Stop
+            Write-Warning "The vault of the replaced package was copied to $backup. To restore it, open vault.otpvault from that folder in OTPeek and enter your master password."
+        }
+        Remove-AppxPackage -Package $installed.PackageFullName -ErrorAction SilentlyContinue
+    }
     if (Test-Path -LiteralPath $devLayout) {
         Remove-Item -LiteralPath $devLayout -Recurse -Force
     }

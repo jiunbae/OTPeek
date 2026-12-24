@@ -570,7 +570,7 @@ counter before displaying or copying the current code.
   vault dir (no keyring in CI).
 - **apple**: existing UI preserved; add an XCTest that round-trips add→code against the
   real core, and RFC vector checks through the FFI.
-- CI (later): GitHub Actions matrix `cargo test` (macOS + Ubuntu + Windows), xcodebuild.
+- CI: GitHub Actions runs `cargo test` (Ubuntu, Windows) and builds the Windows and Apple apps.
 
 ## 13. Parallel workstream ownership (big-bang plan)
 

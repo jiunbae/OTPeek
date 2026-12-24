@@ -135,6 +135,7 @@ struct AccountCardView: View {
         .sheet(isPresented: $showingEditSheet) {
             EditAccountView(account: account)
                 .environmentObject(appState)
+                .holdsMainAlerts(appState)
         }
         .alert("Couldn’t Copy Code", isPresented: $showingCopyError) {
             Button("OK", role: .cancel) {}

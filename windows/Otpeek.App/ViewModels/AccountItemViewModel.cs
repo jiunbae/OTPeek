@@ -240,8 +240,8 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
     private void CopyCode()
     {
         if (!_allowClickToCopy) return;
+        // The handler shows the copied mark once the code is on the clipboard.
         CopyRequested?.Invoke(this, CurrentCode);
-        ShowCopiedIndicator();
     }
 
     /// <summary>편집 화면 열기 요청.</summary>
@@ -250,10 +250,16 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
 
     /// <summary>즐겨찾기 토글(코어에 저장 → VaultChanged 로 목록 새로고침).</summary>
     [RelayCommand]
-    private void ToggleFavorite()
+    private async Task ToggleFavoriteAsync()
     {
-        try { _client.UpdateAccount(Account with { isFavorite = !Account.isFavorite }); }
-        catch { /* 저장 실패는 무시 */ }
+        try
+        {
+            _client.UpdateAccount(Account with { isFavorite = !Account.isFavorite });
+        }
+        catch (Exception ex)
+        {
+            await App.ShowErrorAsync("Could not save the change", ex);
+        }
     }
 
     /// <summary>계정 삭제(코어 tombstone → VaultChanged 로 목록 새로고침).</summary>

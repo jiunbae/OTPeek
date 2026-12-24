@@ -9,6 +9,9 @@ struct EditAccountView: View {
     @State private var accountName: String
     @State private var isFavorite: Bool
     @State private var color: String
+    @State private var saveError: String?
+    /// The account as it was when the sheet opened; `account` follows later syncs.
+    @State private var original: OtpAccount
 
     private let colors = [
         "#512BD4", "#E91E63", "#2196F3", "#4CAF50",
@@ -17,6 +20,7 @@ struct EditAccountView: View {
 
     init(account: OtpAccount) {
         self.account = account
+        _original = State(initialValue: account)
         _issuer = State(initialValue: account.issuerText)
         _accountName = State(initialValue: account.accountName)
         _isFavorite = State(initialValue: account.isFavorite)
@@ -64,6 +68,7 @@ struct EditAccountView: View {
                 }
             }
             .formStyle(.grouped)
+            .saveErrorAlert($saveError)
             .navigationTitle("Edit Account")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -93,15 +98,48 @@ struct EditAccountView: View {
     }
 
     private func saveChanges() {
-        var updated = account
-        let trimmedIssuer = issuer.trimmingCharacters(in: .whitespaces)
-        updated.issuer = trimmedIssuer.isEmpty ? nil : trimmedIssuer
-        updated.accountName = accountName.trimmingCharacters(in: .whitespaces)
-        updated.isFavorite = isFavorite
-        updated.color = color
+        // A sync may have changed the account while this sheet was open, so write only the
+        // fields the user changed.
+        var updated = appState.accounts.first { $0.id == account.id } ?? account
+        if issuer != original.issuerText {
+            let trimmedIssuer = issuer.trimmingCharacters(in: .whitespaces)
+            updated.issuer = trimmedIssuer.isEmpty ? nil : trimmedIssuer
+        }
+        if accountName != original.accountName {
+            updated.accountName = accountName.trimmingCharacters(in: .whitespaces)
+        }
+        if isFavorite != original.isFavorite { updated.isFavorite = isFavorite }
+        if color != original.displayColor { updated.color = color }
 
-        appState.updateAccount(updated)
-        dismiss()
+        saveError = appState.saveAccount(updated)
+        if saveError == nil { dismiss() }
+    }
+}
+
+extension View {
+    /// Keeps an editor open when saving failed, so the input is not lost.
+    func saveErrorAlert(_ message: Binding<String?>) -> some View {
+        alert("Not Saved", isPresented: Binding(get: { message.wrappedValue != nil },
+                                                set: { if !$0 { message.wrappedValue = nil } }),
+              presenting: message.wrappedValue) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { Text($0) }
+    }
+
+    /// For sheets the main window does not open itself: its alerts wait until they close.
+    func holdsMainAlerts(_ store: AppState) -> some View {
+        modifier(HoldsMainAlerts(store: store))
+    }
+}
+
+private struct HoldsMainAlerts: ViewModifier {
+    let store: AppState
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { store.openSheets.insert(id) }
+            .onDisappear { store.openSheets.remove(id) }
     }
 }
 
