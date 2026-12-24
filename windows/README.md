@@ -14,7 +14,13 @@ through generated C# bindings.
 | `Otpeek.App` | `net8.0-windows` (WinUI 3) | UI shell, ViewModels, tray. |
 | `Otpeek.Widget` | `net8.0-windows` | Widget COM host; reads the vault via `OtpClient.openWithKey` (DPAPI VMK) + `codesAt`. No WinUI, no Argon2. |
 
-## Data layout (`%LOCALAPPDATA%\Otpeek\`)
+## Data layout
+
+The installed MSIX app keeps its data in
+`%LOCALAPPDATA%\Packages\<package family name>\LocalCache\Local\Otpeek\`, because Windows
+redirects what a package writes to `%LOCALAPPDATA%\Otpeek\`. **Uninstalling the app deletes
+that folder and the vault in it**, so export a backup first. An unpackaged development run
+uses `%LOCALAPPDATA%\Otpeek\` itself.
 
 - `vault.otpvault` — the single end-to-end-encrypted vault (AES-256-GCM under the VMK).
 - `vmk.bin` — the 32-byte Vault Master Key, DPAPI-protected (`DataProtectionScope.CurrentUser`).
@@ -62,7 +68,7 @@ windows\Otpeek.App\bin\x64\Release\net8.0-windows10.0.22621.0\Otpeek.exe
 ```
 
 If startup fails, the app records the WinUI exception in
-`%LOCALAPPDATA%\Otpeek\startup.log`.
+`%LOCALAPPDATA%\Otpeek\startup.log` (for the installed app, in the package folder above).
 
 ## Register the app and widget for development
 

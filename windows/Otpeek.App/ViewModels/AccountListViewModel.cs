@@ -108,7 +108,11 @@ public partial class AccountListViewModel : BaseViewModel, IDisposable
             if (ShowFavoritesOnly)
                 accounts = accounts.Where(a => a.isFavorite);
             else if (ShowUncategorizedOnly)
-                accounts = accounts.Where(a => a.folderId == null);
+            {
+                // An older version could leave an account in a folder that no longer exists.
+                var folderIds = _client.ListFolders().Select(f => f.id).ToHashSet();
+                accounts = accounts.Where(a => a.folderId == null || !folderIds.Contains(a.folderId));
+            }
             else if (!string.IsNullOrEmpty(FilterFolderId))
                 accounts = accounts.Where(a => a.folderId == FilterFolderId);
 
@@ -218,8 +222,8 @@ public partial class AccountListViewModel : BaseViewModel, IDisposable
 
     private async void OnCopyRequested(object? sender, string code)
     {
-        var settings = _settingsService.Settings;
-        await _clipboardService.CopyAsync(code, settings.ClipboardClearSeconds);
+        await ExecuteAsync(() =>
+            _clipboardService.CopyAsync(code, _settingsService.Settings.ClipboardClearSeconds));
     }
 
     // 아이템의 편집 요청을 목록 페이지로 승격해 메인 창 편집 패널을 연다.

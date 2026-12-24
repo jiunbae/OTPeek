@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Otpeek.App.ViewModels;
 using Otpeek.App.Views;
 using Otpeek.Core.Extensions;
+using Otpeek.Core.Services;
 using Otpeek.Core.Windows.Extensions;
 using Otpeek.Core.Windows.Services;
 using Otpeek.Core.Services.Interfaces;
@@ -203,7 +204,7 @@ public partial class App : Application
                 // otpeek:// 앱 딥링크
                 case ExtendedActivationKind.Protocol
                     when activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs:
-                    return (null, ParseOtpeekDeepLink(protoArgs.Uri));
+                    return (null, OtpeekDeepLink.ToOtpAuthUri(protoArgs.Uri));
             }
         }
         catch (Exception ex)
@@ -214,37 +215,8 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// otpeek:// 딥링크를 otpauth:// URI 로 해석합니다. 해석 불가면 null.
-    ///   otpeek://totp/… · otpeek://hotp/…       → 스킴만 otpauth 로 교체
-    ///   otpeek://add?uri=&lt;url-encoded otpauth&gt; → 감싼 URI 추출
-    /// (표준 otpauth:// 는 별도 프로토콜로 그대로 처리됩니다.)
-    /// </summary>
-    private static string? ParseOtpeekDeepLink(Uri uri)
-    {
-        if (!string.Equals(uri.Scheme, "otpeek", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var host = uri.Host.ToLowerInvariant();
-        if (host is "totp" or "hotp")
-            return "otpauth://" + uri.OriginalString.Substring("otpeek://".Length);
-
-        if (host == "add")
-        {
-            foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var kv = pair.Split('=', 2);
-                if (kv.Length == 2 && kv[0].Equals("uri", StringComparison.OrdinalIgnoreCase))
-                {
-                    var inner = Uri.UnescapeDataString(kv[1]);
-                    return string.IsNullOrEmpty(inner) ? null : inner;
-                }
-            }
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// otpeek:// 딥링크로 들어온 otpauth URI 를, 볼트가 열려 있으면 계정으로 추가합니다.
+    /// otpeek:// 딥링크로 들어온 otpauth URI 를, 볼트가 열려 있으면 확인을 받은 뒤 추가합니다.
+    /// 어떤 웹페이지든 이 링크를 열 수 있으므로 묻지 않고 추가하지 않습니다.
     /// AddFromUri 가 VaultChanged 를 발생시키므로 계정 목록은 자동으로 새로고침됩니다.
     /// </summary>
     private async Task HandlePendingAddUriAsync()
@@ -253,22 +225,39 @@ public partial class App : Application
             return;
 
         var client = Services.GetRequiredService<IOtpClientService>();
-        if (!client.IsUnlocked)
+        var xamlRoot = MainWindow?.Content?.XamlRoot;
+        if (!client.IsUnlocked || xamlRoot == null)
             return; // 볼트를 열지 못했으면 다음 활성화까지 대기
 
         string uri = _pendingAddUri;
         _pendingAddUri = null; // 소비
 
+        ShowMainWindow();
         try
         {
-            client.AddFromUri(uri); // VaultChanged → 목록 자동 갱신
-            ShowMainWindow();
+            var account = OtpeekMethods.ParseOtpauthUri(uri, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            string name = string.IsNullOrEmpty(account.issuer)
+                ? account.accountName
+                : $"{account.issuer} ({account.accountName})";
+            var dialog = new ContentDialog
+            {
+                Title = "Add this account?",
+                Content = new TextBlock
+                {
+                    Text = $"A link wants to add \"{name}\" to OTPeek. Add it only if you opened the link yourself.",
+                    TextWrapping = TextWrapping.Wrap
+                },
+                PrimaryButtonText = "Add",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = xamlRoot
+            };
+            if (await dialog.ShowQueuedAsync() == ContentDialogResult.Primary)
+                client.AddFromUri(uri); // VaultChanged → 목록 자동 갱신
         }
-        catch (OtpException ex)
+        catch (Exception ex)
         {
-            var xamlRoot = MainWindow?.Content?.XamlRoot;
-            if (xamlRoot != null)
-                await ShowMessageAsync(xamlRoot, "Could not add account", OtpErrorText.Describe(ex));
+            await ShowMessageAsync(xamlRoot, "Could not add account", OtpErrorText.Describe(ex));
         }
     }
 
@@ -506,15 +495,47 @@ public partial class App : Application
         {
             await Task.Run(client.Sync);
             webDav.LastSyncTime = DateTime.UtcNow;
-            await settingsService.SaveAsync();
+            await RecordSyncResultAsync(settingsService, webDav, null);
         }
-        catch
+        catch (Exception ex)
         {
-            // A transient network failure must not interrupt codes or the tray surface.
+            // A network failure must not interrupt codes, but it must not stay hidden either:
+            // the user would think that other devices have the latest accounts.
+            await RecordSyncResultAsync(settingsService, webDav, OtpErrorText.Describe(ex));
         }
         finally
         {
             _autoSyncRunning = false;
+        }
+    }
+
+    /// <summary>Keeps the last failure for the Settings page and mentions it on the tray icon.</summary>
+    internal async Task RecordSyncResultAsync(
+        ISettingsService settingsService, WebDavSettings webDav, string? error)
+    {
+        webDav.LastSyncError = error;
+        if (_trayIcon != null)
+            _trayIcon.ToolTipText = error == null ? "OTPeek" : "OTPeek: sync failed, see Settings";
+        try
+        {
+            await settingsService.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            LogStartup("Could not save the sync result", ex);
+        }
+    }
+
+    internal const string ReplaceWhileSyncingText =
+        "WebDAV sync is on, so the next sync could undo a replacement. " +
+        "Merge the backup instead, or turn sync off first.";
+
+    internal static bool IsSyncOn
+    {
+        get
+        {
+            var webDav = Services.GetRequiredService<ISettingsService>().Settings.WebDav;
+            return webDav.Enabled && !string.IsNullOrWhiteSpace(webDav.Url);
         }
     }
 
@@ -686,6 +707,13 @@ public partial class App : Application
 
         uint importedCount = 0;
         bool imported = false;
+        // Another dialog cannot open on top of this one, so a second click confirms.
+        bool replaceConfirmed = false;
+        mergeCheck.Click += (s, e) =>
+        {
+            replaceConfirmed = false;
+            errorText.Visibility = Visibility.Collapsed;
+        };
 
         dialog.PrimaryButtonClick += (s, e) =>
         {
@@ -698,6 +726,18 @@ public partial class App : Application
             }
 
             bool merge = mergeCheck.IsChecked == true;
+            if (!merge && (IsSyncOn || !replaceConfirmed))
+            {
+                replaceConfirmed = true;
+                errorText.Text = IsSyncOn
+                    ? ReplaceWhileSyncingText
+                    : "This removes current accounts and folders that are not in the backup and cannot be undone. " +
+                      "Choose Import again to replace them.";
+                errorText.Visibility = Visibility.Visible;
+                e.Cancel = true;
+                return;
+            }
+
             try
             {
                 try
@@ -772,7 +812,7 @@ public partial class App : Application
                     new TextBlock
                     {
                         Text = $"There is no vault on this device yet. Restore \"{Path.GetFileName(_pendingImportPath)}\" as a new vault? " +
-                               "Enter the backup's master password.",
+                               "Enter the password of the backup. It becomes the master password on this device.",
                         TextWrapping = TextWrapping.Wrap
                     },
                     passwordBox,
@@ -804,7 +844,7 @@ public partial class App : Application
             }
             catch (OtpException.WrongPassword)
             {
-                errorText.Text = "The master password is incorrect. Please try again.";
+                errorText.Text = "The backup password is incorrect. Please try again.";
                 errorText.Visibility = Visibility.Visible;
                 e.Cancel = true;
             }

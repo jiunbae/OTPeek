@@ -604,8 +604,9 @@ public final class OtpStore: ObservableObject {
     public func importBackupChecked(data: Data, password: String, merge: Bool) -> ImportOutcome {
         guard canAccessVault() else { return .failure(lastError ?? "Vault unavailable.") }
         guard let client else { return .failure("Vault is not open.") }
-        guard merge || accounts.isEmpty || !(iCloudSyncEnabled || webDAVSyncEnabled) else {
-            return .failure("Sync is on, so the next sync would bring the replaced accounts back. " +
+        // Even an empty vault: deletions on the server are newer than the backup.
+        guard merge || !(iCloudSyncEnabled || webDAVSyncEnabled) else {
+            return .failure("Sync is on, so the next sync could undo a replacement. " +
                             "Merge the backup instead, or turn sync off first.")
         }
         do {

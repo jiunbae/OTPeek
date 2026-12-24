@@ -105,19 +105,39 @@ public sealed partial class OtpClientService
     private static void CopyLiveEntities(OtpClient local, OtpClient staged)
     {
         // Fresh IDs keep independent entries separate and avoid reviving remote tombstones.
+        // A device restored from a backup of the same vault holds the same records, though.
         var folderIds = new Dictionary<string, string>();
+        var stagedFolders = staged.ListFolders();
         foreach (var folder in local.ListFolders())
         {
+            if (stagedFolders.Any(f => f.id == folder.id && f.name == folder.name))
+            {
+                folderIds[folder.id] = folder.id;
+                continue;
+            }
             var added = staged.AddFolder(folder with { id = string.Empty });
             folderIds[folder.id] = added.id;
         }
 
         foreach (var account in local.ListAccounts())
         {
+            if (staged.GetAccount(account.id) is { } same && IsSameLogin(same, account))
+            {
+                // A lower HOTP counter would repeat codes that were already used.
+                if (account.otpType == OtpType.Hotp && account.counter > same.counter)
+                    staged.UpdateAccount(same with { counter = account.counter });
+                continue;
+            }
             string? folderId = account.folderId is null ? null : folderIds.GetValueOrDefault(account.folderId);
             staged.AddAccount(account with { id = string.Empty, folderId = folderId });
         }
     }
+
+    private static bool IsSameLogin(OtpAccount a, OtpAccount b) =>
+        a.deletedAt == null && b.deletedAt == null
+        && a.secret == b.secret && a.issuer == b.issuer && a.accountName == b.accountName
+        && a.otpType == b.otpType && a.algorithm == b.algorithm
+        && a.digits == b.digits && a.period == b.period;
 
     private void InstallJoinedVault(string stagedPath, string vaultPath, string recoveryPath, byte[] remoteKey)
     {

@@ -115,6 +115,11 @@ public class WebDavSettings
     /// 마지막 동기화 시간
     /// </summary>
     public DateTime? LastSyncTime { get; set; }
+
+    /// <summary>
+    /// 마지막 동기화가 실패한 이유. 성공하면 null
+    /// </summary>
+    public string? LastSyncError { get; set; }
 }
 
 /// <summary>

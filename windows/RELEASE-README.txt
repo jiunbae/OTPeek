@@ -21,7 +21,13 @@ can approve it, and OTPeek is still installed for the account that ran the
 installer. The certificate private key is never included.
 
 If an unsigned OTPeek development registration is present, the installer replaces
-that registration. Vault data remains in %LOCALAPPDATA%\Otpeek.
+that registration and first copies its vault to %LOCALAPPDATA%\Otpeek.Backup-*.
+
+Uninstall
+---------
+Uninstalling OTPeek deletes its data, including the vault with all your accounts.
+Before you uninstall, export a backup in OTPeek (Backup > Export) or make sure
+another synced device has every account.
 
 Widget
 ------

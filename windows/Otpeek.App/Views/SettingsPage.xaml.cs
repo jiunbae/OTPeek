@@ -21,6 +21,22 @@ public sealed partial class SettingsPage : Page
         // 이벤트 연결
         ResetButton.Click += async (s, e) =>
         {
+            var dialog = new ContentDialog
+            {
+                Title = "Reset all settings?",
+                Content = new TextBlock
+                {
+                    Text = "Every setting returns to its default. WebDAV sync turns off, and this device forgets the server address and password. Your accounts stay in the vault.",
+                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
+                },
+                PrimaryButtonText = "Reset",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+            if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary)
+                return;
+
             await ViewModel.ResetSettingsCommand.ExecuteAsync(null);
             UpdateUI();
         };
