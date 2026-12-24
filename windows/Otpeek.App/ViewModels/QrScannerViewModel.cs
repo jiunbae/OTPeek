@@ -147,9 +147,16 @@ public partial class QrScannerViewModel : BaseViewModel
         _scannedUri = null;
     }
 
+    /// <summary>
+    /// True once the scanned accounts are in the vault. The dialog stays open until then:
+    /// the user may delete the original after it closes.
+    /// </summary>
+    public bool IsSaved { get; private set; }
+
     [RelayCommand]
     private async Task SaveAccountAsync()
     {
+        IsSaved = false;
         if (string.IsNullOrEmpty(_scannedUri)) return;
 
         await ExecuteAsync(() =>
@@ -157,6 +164,7 @@ public partial class QrScannerViewModel : BaseViewModel
             var added = _client.AddFromUri(_scannedUri!);
             if (added.Count > 0)
             {
+                IsSaved = true;
                 AccountAdded?.Invoke(this, added[0]);
                 StatusMessage = added.Count == 1
                     ? "Account added successfully!"
@@ -164,6 +172,14 @@ public partial class QrScannerViewModel : BaseViewModel
             }
             return Task.CompletedTask;
         });
+
+        if (!IsSaved)
+        {
+            StatusMessage = ErrorMessage == null
+                ? "Nothing was added: the QR code has no accounts."
+                : $"Nothing was added: {ErrorMessage}";
+            return;
+        }
 
         await Task.Delay(1000);
         CloseRequested?.Invoke(this, EventArgs.Empty);

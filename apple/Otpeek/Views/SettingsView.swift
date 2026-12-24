@@ -63,11 +63,11 @@ struct SettingsView: View {
         content
             .task { await checkICloudAvailability() }
             .sheet(isPresented: $showingWidgetSettings) {
-                WidgetSettingsView().environmentObject(appState)
+                WidgetSettingsView().environmentObject(appState).holdsMainAlerts(appState)
             }
             #if os(macOS)
             .sheet(isPresented: $showingQRImport) {
-                QRImageImportView().environmentObject(appState)
+                QRImageImportView().environmentObject(appState).holdsMainAlerts(appState)
             }
             #endif
             .alert("Backup Password", isPresented: $showingExportPassword) {
@@ -444,6 +444,7 @@ struct SettingsView: View {
                     appState.configureWebDAV(configuration)
                 }
             }
+            .holdsMainAlerts(appState)
         }
     }
 
@@ -523,7 +524,7 @@ struct SettingsView: View {
         #if DEBUG
         Section {
             Button {
-                appState.addAccount(OtpAccount(
+                _ = appState.addAccount(OtpAccount(
                     issuer: "Test Service",
                     accountName: "test@example.com",
                     secretKey: "JBSWY3DPEHPK3PXP"
@@ -639,6 +640,7 @@ struct SettingsView: View {
                 backupFeedback = BackupFeedback(
                     message: appState.lastError ?? "The encrypted backup could not be created.",
                     isError: true)
+                appState.lastError = nil
                 return
             }
             switch destination {

@@ -149,8 +149,12 @@ struct AddAccountView: View {
             period: period
         )
 
-        appState.addAccount(account)
-        dismiss()
+        if let message = appState.addAccount(account) {
+            errorMessage = message
+            showingError = true
+        } else {
+            dismiss()
+        }
     }
 }
 

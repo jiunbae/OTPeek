@@ -91,10 +91,12 @@ This document defines the data formats used for storing OTP accounts to ensure c
 ## Storage
 
 ### Windows
-- Location: `%LOCALAPPDATA%\Otpeek\`
-- Accounts: `accounts.json` (encrypted)
-- Settings: `settings.json`
-- Secure data: Windows PasswordVault / DPAPI
+- Location: `%LOCALAPPDATA%\Packages\<package family name>\LocalCache\Local\Otpeek\` for the
+  installed app, `%LOCALAPPDATA%\Otpeek\` for an unpackaged development run
+- Accounts: `vault.otpvault` (encrypted)
+- Settings: `settings.dat` (DPAPI)
+- Vault key: `vmk.bin` (DPAPI)
+- Uninstalling the app deletes this folder, including the vault. Export a backup first.
 
 ### macOS / iOS
 - Location: App Group container

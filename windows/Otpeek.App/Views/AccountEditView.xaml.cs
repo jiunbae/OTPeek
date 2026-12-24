@@ -59,6 +59,11 @@ public sealed partial class AccountEditView : UserControl
                 ValidationErrorBar.Message = ViewModel.ValidationError ?? string.Empty;
                 break;
 
+            case nameof(ViewModel.ErrorMessage):
+                ValidationErrorBar.IsOpen = !string.IsNullOrEmpty(ViewModel.ErrorMessage);
+                ValidationErrorBar.Message = ViewModel.ErrorMessage ?? string.Empty;
+                break;
+
             case nameof(ViewModel.IsValid):
                 SaveButton.IsEnabled = ViewModel.IsValid;
                 break;
@@ -114,6 +119,8 @@ public sealed partial class AccountEditView : UserControl
         FolderComboBox.SelectedItem = ViewModel.FolderOptions.FirstOrDefault(
             option => option.Id == ViewModel.SelectedFolderId) ?? ViewModel.FolderOptions.FirstOrDefault();
 
+        // Other apps offer other colors. Leave the list empty for those, so that saving keeps them.
+        ColorComboBox.SelectedIndex = -1;
         foreach (var item in ColorComboBox.Items.OfType<ComboBoxItem>())
         {
             if (string.Equals(item.Tag?.ToString(), ViewModel.SelectedColor, StringComparison.OrdinalIgnoreCase))
@@ -122,7 +129,6 @@ public sealed partial class AccountEditView : UserControl
                 break;
             }
         }
-        if (ColorComboBox.SelectedIndex < 0) ColorComboBox.SelectedIndex = 0;
         UpdateTypeFields();
     }
 
@@ -152,7 +158,7 @@ public sealed partial class AccountEditView : UserControl
             : (ulong)Math.Max(0, counterValue);
         ViewModel.IsFavorite = FavoriteToggle.IsOn;
         ViewModel.SelectedFolderId = (FolderComboBox.SelectedItem as FolderOption)?.Id;
-        ViewModel.SelectedColor = (ColorComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "#0078D4";
+        ViewModel.SelectedColor = (ColorComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? ViewModel.SelectedColor;
 
         await ViewModel.SaveCommand.ExecuteAsync(null);
     }

@@ -139,6 +139,11 @@ public sealed partial class QrScannerDialog : ContentDialog
         try
         {
             await ViewModel.SaveAccountCommand.ExecuteAsync(null);
+            if (!ViewModel.IsSaved)
+            {
+                args.Cancel = true;
+                StatusInfoBar.Severity = InfoBarSeverity.Error;
+            }
         }
         finally
         {

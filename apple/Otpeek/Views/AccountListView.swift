@@ -14,7 +14,7 @@ struct AccountListView: View {
         // 폴더 필터링
         if let folderId = folderId {
             if folderId == "uncategorized" {
-                accounts = accounts.filter { $0.folderId == nil }
+                accounts = accounts.filter { !appState.isInFolder($0) }
             } else {
                 accounts = accounts.filter { $0.folderId == folderId }
             }
@@ -67,6 +67,14 @@ struct AccountListView: View {
                 accountList
             }
         }
+        .alert("Delete Account", isPresented: Binding(get: { accountToDelete != nil },
+                                                      set: { if !$0 { accountToDelete = nil } }),
+               presenting: accountToDelete) { account in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { appState.deleteAccount(account) }
+        } message: { account in
+            Text("Are you sure you want to delete \(account.displayName)? This action cannot be undone.")
+        }
         .modifier(ConditionalSearchable(active: searchable))
         .navigationTitle(titleOverride ?? navigationTitle)
         #if os(iOS)
@@ -75,6 +83,8 @@ struct AccountListView: View {
         .modifier(NavSubtitleIfAvailable(text: groupByFolder ? currentSection : nil))
         #endif
     }
+
+    @State private var accountToDelete: OtpAccount?
 
     /// Name of the folder section currently under the nav bar (groupByFolder only).
     @State private var currentSection: String?
@@ -206,7 +216,7 @@ struct AccountListView: View {
                 displayedAccounts.filter { $0.folderId == folder.id && !$0.isFavorite })
         }
         add("uncategorized", "Uncategorized", "tray",
-            displayedAccounts.filter { $0.folderId == nil && !$0.isFavorite })
+            displayedAccounts.filter { !appState.isInFolder($0) && !$0.isFavorite })
         return sections
     }
 
@@ -281,7 +291,7 @@ struct AccountListView: View {
         Divider()
 
         Button(role: .destructive) {
-            appState.deleteAccount(account)
+            accountToDelete = account
         } label: {
             Label("Delete", systemImage: "trash")
         }

@@ -28,6 +28,9 @@ public final class AppLock: ObservableObject {
     private var backgroundedAt: Date?
     private var isAuthenticating = false
     #if os(macOS)
+    private var autoLock: Task<Void, Never>?
+    /// False while the app is active or its menu bar popover is open.
+    private var isInBackground = true
     private var lifecycleObservers: Set<AnyCancellable> = []
     #endif
 
@@ -104,8 +107,7 @@ public final class AppLock: ObservableObject {
                 #endif
                 if success {
                     self.isAuthenticating = false
-                    self.authError = nil
-                    self.isLocked = false
+                    self.didAuthenticate()
                     return
                 }
                 let laCode = (err as? LAError)?.code
@@ -125,8 +127,7 @@ public final class AppLock: ObservableObject {
                                   "error=\((err2 as? LAError).map { "LAError \($0.code.rawValue) \($0.localizedDescription)" } ?? String(describing: err2))")
                             #endif
                             if ok {
-                                self.authError = nil
-                                self.isLocked = false
+                                self.didAuthenticate()
                             } else if let e = err2 as? LAError, e.code != .userCancel {
                                 self.authError = e.localizedDescription
                             }
@@ -139,6 +140,31 @@ public final class AppLock: ObservableObject {
             }
         }
     }
+
+    private func didAuthenticate() {
+        authError = nil
+        isLocked = false
+        // The time away before this unlock must not lock the app again.
+        backgroundedAt = nil
+        #if os(macOS)
+        // The user can switch away while the prompt is open. The prompt itself also takes the
+        // focus for a moment, so leave time for the app to become active again.
+        if isEnabled && isInBackground && !NSApp.isActive { scheduleAutoLock(after: max(autoLockMinutes * 60, 5)) }
+        #endif
+    }
+
+    #if os(macOS)
+    /// The window stays visible behind other apps, so do not wait for the next activation.
+    private func scheduleAutoLock(after seconds: Int) {
+        autoLock?.cancel()
+        autoLock = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, self.isEnabled,
+                  self.isInBackground, !NSApp.isActive else { return }
+            self.isLocked = true
+        }
+    }
+    #endif
 
     /// Lock immediately (e.g. from a menu action). Works even when the biometric
     /// toggle is off — unlocking then falls back to the device password.
@@ -154,11 +180,21 @@ public final class AppLock: ObservableObject {
     // MARK: - Auto-lock lifecycle
 
     public func didResignActive() {
+        #if os(macOS)
+        isInBackground = true
+        #endif
         guard isEnabled, !isLocked, backgroundedAt == nil else { return }
         backgroundedAt = Date()
+        #if os(macOS)
+        scheduleAutoLock(after: autoLockMinutes * 60)
+        #endif
     }
 
     public func didBecomeActive() {
+        #if os(macOS)
+        isInBackground = false
+        autoLock?.cancel()
+        #endif
         guard isEnabled, let since = backgroundedAt else { return }
         backgroundedAt = nil
         if Date().timeIntervalSince(since) >= Double(autoLockMinutes) * 60 {

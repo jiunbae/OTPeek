@@ -506,7 +506,6 @@ public sealed partial class WidgetProvider : IWidgetProvider
 
     private static bool TryCopyToClipboard(string text)
     {
-        IntPtr clipboardMemory = IntPtr.Zero;
         bool opened = false;
         try
         {
@@ -519,27 +518,25 @@ public sealed partial class WidgetProvider : IWidgetProvider
             if (!opened || !EmptyClipboard())
                 return false;
 
-            byte[] bytes = System.Text.Encoding.Unicode.GetBytes(text + '\0');
-            clipboardMemory = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes.Length);
-            if (clipboardMemory == IntPtr.Zero)
-                return false;
-
-            IntPtr destination = GlobalLock(clipboardMemory);
-            if (destination == IntPtr.Zero)
-                return false;
-            try
+            // Keep the code out of the clipboard history (Win+V), cloud sync and monitors.
+            byte[] no = BitConverter.GetBytes(0);
+            foreach (string format in new[]
+                     {
+                         "ExcludeClipboardContentFromMonitorProcessing",
+                         "CanIncludeInClipboardHistory",
+                         "CanUploadToCloudClipboard"
+                     })
             {
-                Marshal.Copy(bytes, 0, destination, bytes.Length);
-            }
-            finally
-            {
-                GlobalUnlock(clipboardMemory);
+                uint id = RegisterClipboardFormat(format);
+                if (id == 0 || !TrySetClipboardBytes(id, no))
+                {
+                    EmptyClipboard();
+                    return false;
+                }
             }
 
-            if (SetClipboardData(CF_UNICODETEXT, clipboardMemory) == IntPtr.Zero)
+            if (!TrySetClipboardBytes(CF_UNICODETEXT, System.Text.Encoding.Unicode.GetBytes(text + '\0')))
                 return false;
-
-            clipboardMemory = IntPtr.Zero; // Windows owns it after SetClipboardData.
             return true;
         }
         catch (Exception ex)
@@ -551,9 +548,25 @@ public sealed partial class WidgetProvider : IWidgetProvider
         {
             if (opened)
                 CloseClipboard();
-            if (clipboardMemory != IntPtr.Zero)
-                GlobalFree(clipboardMemory);
         }
+    }
+
+    private static bool TrySetClipboardBytes(uint format, byte[] bytes)
+    {
+        IntPtr memory = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes.Length);
+        if (memory == IntPtr.Zero)
+            return false;
+
+        IntPtr destination = GlobalLock(memory);
+        if (destination != IntPtr.Zero)
+        {
+            Marshal.Copy(bytes, 0, destination, bytes.Length);
+            GlobalUnlock(memory);
+            if (SetClipboardData(format, memory) != IntPtr.Zero)
+                return true; // Windows owns the memory now.
+        }
+        GlobalFree(memory);
+        return false;
     }
 
     private const string FallbackTemplate = """
@@ -585,6 +598,9 @@ public sealed partial class WidgetProvider : IWidgetProvider
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegisterClipboardFormatW", SetLastError = true)]
+    private static extern uint RegisterClipboardFormat(string format);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);

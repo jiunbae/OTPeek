@@ -74,6 +74,11 @@ public sealed partial class BackupPage : Page
             return;
 
         bool merge = MergeImportRadio.IsChecked == true;
+        if (!merge && App.IsSyncOn)
+        {
+            await ShowMessageAsync("Sync is on", App.ReplaceWhileSyncingText);
+            return;
+        }
         if (!merge && !await ConfirmReplaceAsync())
             return;
 
