@@ -81,7 +81,7 @@ enum Command {
         password_stdin: bool,
     },
     /// Import a backup (v2 by default, or legacy v1 with --legacy). Replaces the
-    /// whole vault unless --merge is given.
+    /// whole vault unless --merge is given, after asking if it has accounts.
     #[command(
         after_help = "The backup password comes from OTPEEK_BACKUP_PASSWORD, then OTPEEK_VAULT_PASSWORD, or a prompt."
     )]
@@ -91,6 +91,9 @@ enum Command {
         /// Add the backup's accounts to the vault instead of replacing it.
         #[arg(long)]
         merge: bool,
+        /// Replace the vault's accounts without asking.
+        #[arg(long, conflicts_with = "merge")]
+        yes: bool,
         /// The file is a legacy v1 backup.
         #[arg(long)]
         legacy: bool,
@@ -375,8 +378,9 @@ fn run(cli: Cli) -> Result<()> {
         Command::Import {
             file,
             merge,
+            yes,
             legacy,
-        } => cmd_import(&vault_flag, &file, merge, legacy),
+        } => cmd_import(&vault_flag, &file, merge, yes, legacy),
         Command::Sync { action } => cmd_sync(&vault_flag, action),
         Command::Restore(args) => cmd_restore(&vault_flag, args),
         Command::Passwd => cmd_passwd(&vault_flag),
@@ -425,8 +429,8 @@ fn read_config() -> Result<Config> {
     }
     let text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
-    let cfg: Config = toml::from_str(&text).context("parsing config.toml")?;
-    Ok(cfg)
+    // The full error quotes the line, which can be a URL with an access token.
+    toml::from_str(&text).map_err(|e| anyhow!("parsing {}: {}", path.display(), e.message()))
 }
 
 fn write_config(cfg: &Config) -> Result<()> {
@@ -636,7 +640,11 @@ fn configure_webdav(
         user,
         ignore_url_only_password: saved.is_ok() || !same_user,
     });
-    let err = saved.err()?;
+    let err = match saved.err()? {
+        // Its text lists the entries, and their names contain the whole URL.
+        keyring::Error::Ambiguous(_) => "it has more than one entry for this login".to_string(),
+        err => err.to_string(),
+    };
     Some(format!(
         "warning: the WebDAV password was not saved, because the OS keystore did not accept it: {err}\n\
          Set $OTP_WEBDAV_PASSWORD when you run `otpeek sync now`. Without it, sync uses an older password \
@@ -1233,7 +1241,9 @@ fn cmd_folder(flag: &Option<String>, action: FolderCmd) -> Result<()> {
             for a in payload.accounts.iter_mut() {
                 if a.folder_id.as_deref() == Some(id.as_str()) {
                     a.folder_id = None;
-                    a.updated_at = next_updated_at(a.updated_at, now);
+                    // Newer than a stale copy elsewhere, but older than any real edit or
+                    // deletion made since: the user did not touch this account.
+                    a.updated_at = a.updated_at.saturating_add(1);
                 }
             }
             session.save()?;
@@ -1244,6 +1254,9 @@ fn cmd_folder(flag: &Option<String>, action: FolderCmd) -> Result<()> {
 }
 
 fn cmd_export(flag: &Option<String>, file: &str, password_stdin: bool) -> Result<()> {
+    if is_url(file)? {
+        bail!("export writes a file, not a URL");
+    }
     let session = open_session(flag)?;
     let pw = if password_stdin {
         not_empty(read_stdin_line()?, "backup")?
@@ -1265,18 +1278,41 @@ fn cmd_export(flag: &Option<String>, file: &str, password_stdin: bool) -> Result
     match container.save_to_file(Path::new(file), now_ms()?) {
         // For a new file this means that something is already there.
         Err(VaultError::StaleFile) => {
-            bail!("{file} already exists; choose an unused output path")
+            bail!("the output file already exists; choose an unused output path")
         }
-        saved => saved.with_context(|| format!("creating backup at {file}"))?,
+        saved => saved.context("creating the backup file")?,
     }
     println!("Exported backup to {file}");
     Ok(())
 }
 
-fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> Result<()> {
+/// The errors do not repeat the name: it can be a mistyped URL with a password or
+/// token in it.
+fn read_backup_file(file: &str) -> Result<Vec<u8>> {
+    otpeek_vault::read_vault_file(Path::new(file)).context("reading the backup file")
+}
+
+fn cmd_import(
+    flag: &Option<String>,
+    file: &str,
+    merge: bool,
+    yes: bool,
+    legacy: bool,
+) -> Result<()> {
+    if is_url(file)? {
+        bail!("import reads a file; `otpeek restore` takes a URL");
+    }
     let mut session = open_session(flag)?;
-    let data = otpeek_vault::read_vault_file(Path::new(file))
-        .with_context(|| format!("reading {file}"))?;
+    let replaced = live_accounts_sorted(session.vault.payload()).len();
+    let replaces = !merge && replaced > 0;
+    if replaces && read_config()?.sync.is_some() {
+        // The accounts the backup lacks are still on the server and come back.
+        bail!(
+            "sync is set up, so the next sync would bring the replaced accounts back; nothing was changed\n\
+             Use --merge to add the backup's accounts, or `otpeek restore` with an unused --vault path."
+        );
+    }
+    let data = read_backup_file(file)?;
     let pw = match env_backup_password() {
         Some(p) => p,
         None => open_password("Backup password: ", "set $OTPEEK_BACKUP_PASSWORD")?,
@@ -1292,6 +1328,19 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
     } else {
         Vault::open_with_password(&data, &pw)?.payload().clone()
     };
+
+    if replaces && !yes {
+        let new = live_accounts_sorted(&payload).len();
+        print!(
+            "Replace the {replaced} account(s) in this vault with {new} from the backup? [y/N] "
+        );
+        std::io::stdout().flush()?;
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line)?;
+        if !matches!(line.trim().to_lowercase().as_str(), "y" | "yes") {
+            bail!("nothing was changed; use --yes to replace the vault, or --merge to add to it");
+        }
+    }
 
     let count = apply_import(session.vault.payload_mut(), payload, merge, now_ms()?);
     session.save()?;
@@ -1365,7 +1414,7 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
                     webdav_keyring_entry(&url, &user)?.set_password(&pw)
                 });
                 write_config(&cfg)?;
-                println!("Configured WebDAV sync -> {url}");
+                println!("Configured WebDAV sync -> {}", server_of(&url));
                 if let Some(warning) = warning {
                     eprintln!("{warning}");
                 }
@@ -1405,7 +1454,7 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             match cfg.sync {
                 Some(sc) => {
                     println!("Sync backend: {}", sc.backend);
-                    println!("URL:          {}", sc.url);
+                    println!("Server:       {}", server_of(&sc.url));
                     println!("User:         {}", sc.user);
                 }
                 None => println!("Sync not configured"),
@@ -1413,6 +1462,14 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// Scheme, host and port: a share link has its access token in the rest of the URL.
+fn server_of(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    format!("{scheme}://{host}")
 }
 
 fn with_advice(err: SyncError, advice: fn(&SyncError) -> Option<String>) -> anyhow::Error {
@@ -1537,7 +1594,7 @@ fn is_url(target: &str) -> Result<bool> {
     if scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http") {
         return Ok(true);
     }
-    bail!("restore takes a backup file or an https:// URL");
+    bail!("expected a backup file or an https:// URL");
 }
 
 fn cmd_restore(flag: &Option<String>, args: RestoreArgs) -> Result<()> {
@@ -1563,8 +1620,7 @@ fn cmd_restore(flag: &Option<String>, args: RestoreArgs) -> Result<()> {
         if args.user.is_some() {
             bail!("--user requires a WebDAV URL");
         }
-        otpeek_vault::read_vault_file(Path::new(target))
-            .with_context(|| format!("reading {target}"))?
+        read_backup_file(target)?
     };
 
     let pw = open_password(

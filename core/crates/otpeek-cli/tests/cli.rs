@@ -872,7 +872,7 @@ fn replacing_import_does_not_count_deleted_accounts() {
     otp(&v).args(["rm", "gone", "--yes"]).assert().success();
     let backup = dir.path().join("backup.otpvault");
     let backup = backup.to_str().unwrap();
-    for args in [["export", backup], ["import", backup]] {
+    for args in [&["export", backup][..], &["import", backup, "--yes"]] {
         otp(&v)
             .env("OTPEEK_BACKUP_PASSWORD", PW)
             .args(args)
@@ -881,7 +881,7 @@ fn replacing_import_does_not_count_deleted_accounts() {
     }
     otp(&v)
         .env("OTPEEK_BACKUP_PASSWORD", PW)
-        .args(["import", backup])
+        .args(["import", backup, "--yes"])
         .assert()
         .success()
         .stdout("Imported 1 entities\n");

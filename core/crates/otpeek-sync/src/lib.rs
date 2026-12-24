@@ -95,6 +95,7 @@ impl SyncEngine {
         let (accounts, acct_changes) = merge_accounts(&local.accounts, &remote.accounts);
         let (folders, folder_changes) = merge_folders(&local.folders, &remote.folders);
         let mut merged = VaultPayload { accounts, folders };
+        leave_missing_folders(&mut merged);
         merged.compact_tombstones();
         (merged, acct_changes + folder_changes)
     }
@@ -148,6 +149,26 @@ where
     (out, changes)
 }
 
+/// One device can move an account into a folder that another one deletes. The apps list
+/// accounts by folder, so such an account would seem to be gone.
+fn leave_missing_folders(payload: &mut VaultPayload) {
+    let folders: std::collections::HashSet<&str> = payload
+        .folders
+        .iter()
+        .filter(|f| f.deleted_at.is_none())
+        .map(|f| f.id.as_str())
+        .collect();
+    for account in &mut payload.accounts {
+        if account
+            .folder_id
+            .as_deref()
+            .is_some_and(|id| !folders.contains(id))
+        {
+            account.folder_id = None;
+        }
+    }
+}
+
 fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> (Vec<OtpAccount>, u32) {
     merge_entities(
         local,
@@ -163,8 +184,12 @@ fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> (Vec<OtpAccoun
                 r.deleted_at.is_some(),
             )
             .clone();
-            // HOTP counter never regresses regardless of LWW winner.
-            winner.counter = l.counter.max(r.counter);
+            // A HOTP counter never regresses regardless of the LWW winner, but a new
+            // secret starts its own count. Tombstones have no secret to compare.
+            let deleted = l.deleted_at.is_some() || r.deleted_at.is_some();
+            if deleted || l.secret == r.secret {
+                winner.counter = l.counter.max(r.counter);
+            }
             winner
         },
     )
@@ -310,17 +335,20 @@ pub mod webdav {
         /// https://host/remote.php/dav/files/me/otpeek-vault.otpvault
         pub fn new(url: String, username: String, password: String) -> Self {
             Self {
-                agent: ureq::AgentBuilder::new()
-                    .tls_config(tls_config())
-                    .https_only(true)
-                    .redirects(0)
-                    .timeout_connect(Duration::from_secs(10))
-                    .timeout(Duration::from_secs(30))
-                    .build(),
+                agent: Self::agent_builder().build(),
                 url,
                 username,
                 password,
             }
+        }
+
+        fn agent_builder() -> ureq::AgentBuilder {
+            ureq::AgentBuilder::new()
+                .tls_config(tls_config())
+                .https_only(true)
+                .redirects(0)
+                .timeout_connect(Duration::from_secs(10))
+                .timeout(Duration::from_secs(30))
         }
 
         /// Validate the endpoint before prompting for or sending credentials.
@@ -466,6 +494,117 @@ pub mod webdav {
             assert!(is_strong_etag(r#""revision-1""#));
             assert!(!is_strong_etag(r#"W/"revision-1""#));
             assert!(!is_strong_etag(""));
+        }
+
+        /// Skips TLS so an https URL reaches a plain loopback server.
+        struct PlainText;
+        impl ureq::TlsConnector for PlainText {
+            #[allow(clippy::result_large_err)]
+            fn connect(
+                &self,
+                _: &str,
+                io: Box<dyn ureq::ReadWrite>,
+            ) -> Result<Box<dyn ureq::ReadWrite>, ureq::Error> {
+                Ok(io)
+            }
+        }
+
+        /// Runs `call` against a server that gives one answer; returns the request too.
+        fn exchange<T>(
+            answer: &'static str,
+            call: impl FnOnce(&WebDavBackend) -> T,
+        ) -> (T, String) {
+            use std::io::{Read, Write};
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    request.push(byte[0]);
+                }
+                let head = String::from_utf8(request).unwrap();
+                let length = head
+                    .lines()
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("content-length:")?
+                            .trim()
+                            .parse()
+                            .ok()
+                    })
+                    .unwrap_or(0usize);
+                stream.read_exact(&mut vec![0; length]).unwrap();
+                stream.write_all(answer.as_bytes()).unwrap();
+                head
+            });
+            let mut backend = WebDavBackend::new(
+                "https://dav.example.test/vault.otpvault".into(),
+                "me".into(),
+                "secret".into(),
+            );
+            backend.agent = WebDavBackend::agent_builder()
+                .tls_connector(std::sync::Arc::new(PlainText))
+                .resolver(move |host: &str| {
+                    assert_eq!(
+                        host, "dav.example.test:443",
+                        "only the configured host is contacted"
+                    );
+                    Ok(vec![address])
+                })
+                .build();
+            let result = call(&backend);
+            (result, server.join().unwrap())
+        }
+
+        #[test]
+        fn store_never_overwrites_an_unseen_remote_vault() {
+            const CREATED: &str = "HTTP/1.1 201 Created\r\nETag: \"r2\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const CHANGED: &str = "HTTP/1.1 412 Precondition Failed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+            let (result, request) = exchange(CREATED, |b| b.store(vec![1, 2, 3], None));
+            assert_eq!(result.unwrap(), "\"r2\"");
+            assert!(request.starts_with("PUT /vault.otpvault "), "{request}");
+            assert!(request.contains("If-None-Match: *\r\n"), "{request}");
+            assert!(
+                request.contains("Authorization: Basic bWU6c2VjcmV0\r\n"),
+                "{request}"
+            );
+
+            let (result, request) = exchange(CHANGED, |b| b.store(vec![1], Some("\"r1\"".into())));
+            assert!(matches!(result, Err(SyncError::Conflict)), "{result:?}");
+            assert!(request.contains("If-Match: \"r1\"\r\n"), "{request}");
+        }
+
+        #[test]
+        fn only_a_missing_file_means_there_is_no_remote_vault() {
+            const MISSING: &str =
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const BROKEN: &str =
+                "HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const DENIED: &str =
+                "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const MOVED: &str = "HTTP/1.1 302 Found\r\nLocation: https://other.example.test/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+            assert!(matches!(exchange(MISSING, |b| b.fetch()).0, Ok(None)));
+            assert!(matches!(
+                exchange(BROKEN, |b| b.fetch()).0,
+                Err(SyncError::Backend(_))
+            ));
+            assert!(matches!(
+                exchange(DENIED, |b| b.fetch()).0,
+                Err(SyncError::Auth(_))
+            ));
+            // Not followed: a second lookup would fail the resolver's assertion.
+            assert!(matches!(
+                exchange(MOVED, |b| b.fetch()).0,
+                Err(SyncError::Backend(_))
+            ));
         }
     }
 }

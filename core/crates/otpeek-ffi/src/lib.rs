@@ -566,8 +566,12 @@ impl OtpClient {
             if core.created_at == 0 {
                 core.created_at = slot.created_at;
             }
-            core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
-            *slot = core.clone();
+            // Saving without a change must not win over an edit on another device.
+            core.updated_at = slot.updated_at;
+            if core != *slot {
+                core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
+                *slot = core.clone();
+            }
             Ok(core.into())
         })
     }
@@ -671,7 +675,9 @@ impl OtpClient {
             for a in payload.accounts.iter_mut() {
                 if a.folder_id.as_deref() == Some(id.as_str()) {
                     a.folder_id = None;
-                    a.updated_at = otpeek_vault::next_updated_at(a.updated_at, now);
+                    // Newer than a stale copy elsewhere, but older than any real edit or
+                    // deletion made since: the user did not touch this account.
+                    a.updated_at = a.updated_at.saturating_add(1);
                 }
             }
             Ok(())

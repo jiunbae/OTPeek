@@ -169,7 +169,8 @@ fn decode_base64(data: &str) -> Result<Vec<u8>, CoreError> {
 /// An account saved with a guessed setting would show codes the service rejects.
 fn unsupported(name: &str, what: &str, value: u64) -> CoreError {
     CoreError::InvalidParameter(format!(
-        "migration entry '{name}' has an unsupported {what} ({value})"
+        "migration entry '{name}' has an unsupported {what} ({value}); \
+         export again without it to add the other accounts"
     ))
 }
 
@@ -201,7 +202,10 @@ fn map_type(name: &str, value: u64) -> Result<OtpType, CoreError> {
 /// The field is a signed int64, so a value above `i64::MAX` was negative.
 fn map_counter(name: &str, value: u64) -> Result<u64, CoreError> {
     i64::try_from(value).map(|_| value).map_err(|_| {
-        CoreError::InvalidParameter(format!("migration entry '{name}' has a negative counter"))
+        CoreError::InvalidParameter(format!(
+            "migration entry '{name}' has a negative counter; \
+             export again without it to add the other accounts"
+        ))
     })
 }
 
@@ -249,10 +253,18 @@ pub fn parse_migration_batch(uri: &str, now_ms: i64) -> Result<MigrationBatch, C
             ));
         }
         let secret = base32::encode(&params.secret);
-        let otp_type = map_type(&params.name, params.otp_type)?;
-        let algorithm = map_algorithm(&params.name, params.algorithm)?;
-        let digits = map_digits(&params.name, params.digits)?;
-        let counter = map_counter(&params.name, params.counter)?;
+        let name = if params.name.is_empty() {
+            &params.issuer
+        } else {
+            &params.name
+        };
+        let otp_type = map_type(name, params.otp_type)?;
+        let algorithm = map_algorithm(name, params.algorithm)?;
+        let digits = map_digits(name, params.digits)?;
+        let counter = match otp_type {
+            OtpType::Hotp => map_counter(name, params.counter)?,
+            OtpType::Totp => 0,
+        };
         let issuer = if params.issuer.is_empty() {
             None
         } else {

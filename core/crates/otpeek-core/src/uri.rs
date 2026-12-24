@@ -82,10 +82,8 @@ fn split_label(label: &str) -> (Option<String>, String) {
 pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError> {
     let parsed = Url::parse(uri).map_err(|e| CoreError::InvalidUri(format!("parse error: {e}")))?;
     if parsed.scheme() != "otpauth" {
-        return Err(CoreError::InvalidUri(format!(
-            "expected otpauth scheme, got {}",
-            parsed.scheme()
-        )));
+        // The scheme may be a secret that was pasted without its URI.
+        return Err(CoreError::InvalidUri("expected otpauth scheme".to_string()));
     }
 
     let otp_type = match parsed.host_str().map(|h| h.to_ascii_lowercase()).as_deref() {
@@ -140,6 +138,10 @@ pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError
 
     let secret = secret.ok_or_else(|| CoreError::InvalidUri("missing secret".to_string()))?;
     let secret = base32::normalize_secret(&secret)?;
+    // Versions up to 2.1.2 wrote `period=0` for accounts that they showed with the default.
+    if period == 0 {
+        period = 30;
+    }
     check_code_settings(otp_type, digits, period)?;
 
     // issuer query parameter takes precedence over the label prefix.
