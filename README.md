@@ -154,7 +154,9 @@ The vault key lives in the OS keystore; headless environments can use
 `$OTPEEK_VAULT_PASSWORD` (and `$OTPEEK_BACKUP_PASSWORD` for export/import).
 Configure sync: `otpeek sync setup webdav <url> --user <name>`, then `otpeek sync now`.
 On Linux, `--copy` keeps the code on the X11 clipboard for up to a minute and asks
-clipboard managers not to record it. Wayland sessions need XWayland.
+clipboard managers not to record it. Wayland sessions need XWayland. On macOS and
+Windows the code is also marked to be left out of clipboard history (and, on
+Windows, cloud clipboard); third-party clipboard managers may ignore the mark.
 For HOTP, `otpeek code <account>` displays the current code.
 Use `otpeek code <account> --advance` to save the incremented counter before
 displaying or copying the code. This option is for HOTP and cannot be combined

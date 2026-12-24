@@ -1430,9 +1430,19 @@ fn cmd_passwd(flag: &Option<String>) -> Result<()> {
 #[cfg(not(target_os = "linux"))]
 fn copy_to_clipboard(text: &str) -> Result<()> {
     let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
-    clipboard
-        .set_text(text.to_string())
-        .context("writing clipboard")?;
+    let set = clipboard.set();
+    // Ask clipboard history tools and Windows cloud sync not to keep the code.
+    #[cfg(target_os = "macos")]
+    let set = {
+        use arboard::SetExtApple;
+        set.exclude_from_history()
+    };
+    #[cfg(windows)]
+    let set = {
+        use arboard::SetExtWindows;
+        set.exclude_from_history().exclude_from_cloud()
+    };
+    set.text(text.to_string()).context("writing clipboard")?;
     Ok(())
 }
 
