@@ -2,6 +2,7 @@ name: Release CLI
 
 # Builds the `otpeek` command-line client for Linux and macOS and attaches the
 # tarballs (+ SHA-256 sums and the installer) to the GitHub Release for the tag.
+# The release becomes public only after the tests pass and every file is attached.
 #
 # Trigger by pushing a version tag (e.g. `git tag v2.0.0 && git push origin v2.0.0`),
 # or run manually against an existing tag via the Actions "Run workflow" button.
@@ -14,16 +15,50 @@ on:
         description: 'Existing tag to build and attach assets to (e.g. v2.0.0)'
         required: true
 
-# action-gh-release needs write access to create/update the Release.
+# Only the publish job may write.
 permissions:
-  contents: write
+  contents: read
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 concurrency:
   group: release-cli-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: Tag matches the version
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ github.event.inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - name: Compare
+        id: check
+        run: |
+          set -eu
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' core/Cargo.toml | head -n 1)"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG does not match version $version in core/Cargo.toml"
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: check
+    uses: ./.github/workflows/ci-rust.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+
   build:
+    needs: check
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -43,7 +78,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -83,28 +119,69 @@ jobs:
           shasum -a 256 "$dir.tar.gz" > "$dir.tar.gz.sha256"
           ls -l "$dir.tar.gz" "$dir.tar.gz.sha256"
 
-      - name: Upload release assets
-        uses: softprops/action-gh-release@v2
+      - name: Keep the files for the publish job
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: |
+          name: ${{ matrix.target }}
+          path: |
             core/otpeek-*.tar.gz
             core/otpeek-*.tar.gz.sha256
-          fail_on_unmatched_files: true
+          if-no-files-found: error
 
-  # Attach the installer script itself so `releases/latest/download/install.sh` works.
-  installer:
-    name: Attach install.sh
+  publish:
+    name: Publish
+    needs: [check, test, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref_name }}
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
 
-      - name: Upload installer
-        uses: softprops/action-gh-release@v2
+      - name: Collect the built files
+        uses: actions/download-artifact@v4
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: install.sh
-          fail_on_unmatched_files: true
+          path: dist
+          merge-multiple: true
+
+      # The installer is attached too, so `releases/latest/download/install.sh` works.
+      - name: Check the files
+        run: |
+          set -eu
+          cp install.sh dist/
+          cd dist
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu \
+                        x86_64-apple-darwin aarch64-apple-darwin; do
+            shasum -a 256 -c "otpeek-$target.tar.gz.sha256"
+          done
+          ls -l
+          [ "$(ls | wc -l)" -eq 9 ]
+
+      - name: Attach the files, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          if [ "$draft" = false ]; then
+            # Already public: add missing files, but fail rather than replace one.
+            gh release upload "$TAG" dist/*
+            exit 0
+          fi
+          if [ "$draft" = none ]; then
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          case "$TAG" in
+            *-*) gh release edit "$TAG" --draft=false --prerelease; exit 0 ;;
+          esac
+          # Rebuilding an older tag must not make install.sh serve it as the latest.
+          current="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || echo v0)"
+          newest="$(printf '%s\n%s\n' "$current" "$TAG" | sort -V | tail -n 1)"
+          latest=false
+          [ "$newest" != "$TAG" ] || latest=true
+          gh release edit "$TAG" --draft=false --latest="$latest"

@@ -205,7 +205,11 @@ git tag v2.0.0
 git push origin v2.0.0
 ```
 
-The workflow creates/updates the `v2.0.0` Release and uploads the assets. Re-run it
+The workflow stops if the tag does not match the workspace version, runs the Rust
+tests, builds every target, and only then publishes the `v2.0.0` Release with all of
+its assets. Any `v*` tag starts it, so give a Windows release another tag prefix, such
+as `windows-v2.1.0`, and publish it with `--latest=false`: `install.sh` reads the
+latest release. Re-run the workflow
 against an existing tag from the Actions tab ("Run workflow" → enter the tag) if a
 build needs redoing. Once assets exist, the one-liner works:
 
@@ -213,8 +217,8 @@ build needs redoing. Once assets exist, the one-liner works:
 curl -fsSL https://raw.githubusercontent.com/jiunbae/OTPeek/main/install.sh | sh
 ```
 
-Linux runtime deps: `libdbus-1` (keystore) + `libxcb` (clipboard) — bundled on any
-desktop distro; headless boxes need `libdbus-1-3 libxcb1`.
+Linux runtime deps: `libdbus-1` (keystore), `libgcc_s` and glibc 2.34 or newer.
+Headless boxes may need `libdbus-1-3`.
 
 **Build from source** instead:
 

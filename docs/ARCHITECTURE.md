@@ -292,8 +292,17 @@ Per-entity (accounts and folders independently), matched by `id`:
    same deletion state, the lexicographically greater serialized record wins.
 3. Exception: `counter` (HOTP) = `max(local.counter, remote.counter)` regardless
    of which side won LWW. Two devices can still advance the same counter if
-   both generate a code before syncing.
+   both generate a code before syncing. When both sides are live and their secrets
+   differ, the winner keeps its own counter: a new secret starts a new count.
 4. Tombstones merge like normal entities (deletion propagates via `deleted_at`).
+5. After merging, a live account whose folder is deleted or missing gets
+   `folder_id = null`.
+
+An edit sets `updated_at` to the current time, or to one more than the record's old
+value if that is later (a device with a fast clock wrote it). Deleting a folder only adds one to
+the `updated_at` of its accounts, so it does not win over a real edit or deletion
+elsewhere. Two offline edits of the same future-dated record can tie; rule 2 then picks
+the same winner everywhere, which may not be the later edit.
 
 Sync also reconciles authenticated password wraps for the same VMK. A
 wrap with a `passwordRevision` wins over a wrap without one. For two versioned
@@ -452,7 +461,7 @@ otpeek rm <query> [--yes]
 otpeek edit <query> [--issuer X] [--account X] [--folder NAME|--no-folder] [--favorite|--no-favorite]
 otpeek folder list|add <name>|rm <name>
 otpeek export <unused-file> [--password-stdin]
-otpeek import <file> [--merge] [--legacy]     # --legacy = v1 .otpbackup
+otpeek import <file> [--merge|--yes] [--legacy]   # --legacy = v1 .otpbackup
 otpeek sync setup webdav <https-url> --user <u>
 otpeek sync now | otpeek sync status
 otpeek restore <file-or-https-url> [--user USER] # new-device bootstrap at an unused path
