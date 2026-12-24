@@ -1080,7 +1080,8 @@ mod tests {
                 Ok(())
             })
             .unwrap();
-        let account = client.get_account(id.clone()).unwrap();
+        let mut account = client.get_account(id.clone()).unwrap();
+        account.is_favorite = true;
         assert_eq!(
             client.update_account(account).unwrap().updated_at,
             future + 1
