@@ -119,12 +119,14 @@ a version or roll back, set `OTPEEK_VERSION` to a release tag on the `sh` side o
 the pipe:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jiunbae/OTPeek/main/install.sh | OTPEEK_VERSION=v2.1.1 sh
+curl -fsSL https://raw.githubusercontent.com/jiunbae/OTPeek/main/install.sh | OTPEEK_VERSION=v2.1.2 sh
 ```
 
-On Linux the binary needs `libdbus-1` (keystore) and
-`libxcb` (clipboard) at runtime — present on any desktop install; on a headless box
-`sudo apt-get install -y libdbus-1-3 libxcb1`.
+Versions before 2.1.2 can send a WebDAV password saved for another username, so do
+not roll back past it.
+
+On Linux the binary needs `libdbus-1` (keystore) at runtime — present on any desktop
+install; on a headless box `sudo apt-get install -y libdbus-1-3`.
 
 **Or build from source** (needs [Rust](https://rustup.rs) stable):
 
