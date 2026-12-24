@@ -1,0 +1,9 @@
+
+test cert: 648C3E08ADBE0780CAF1C41A3EF9CE5D871199C3 subject=CN=Otpeek notAfter=12/18/2026 11:04:20
+
+signed by 648C3E08ADBE0780CAF1C41A3EF9CE5D871199C3 status=UnknownError
+installer sha256 BBE4EB6454DA161A16F7A40F8A9F6AA8E98B2FFACECF4737334CDB09AD0A1AAB
+  C:\otpeek-insttest\rel\Install-OTPeek.ps1 6135
+  C:\otpeek-insttest\rel\OTPeek-Test.cer 772
+  C:\otpeek-insttest\rel\OTPeek_2.1.0.0_x64.msix 7694
+exitcode=0 exited=1

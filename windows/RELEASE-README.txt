@@ -16,7 +16,9 @@ Install
 The installer verifies that the MSIX signature matches the included public
 certificate before trusting it in Windows. The first installation shows a UAC
 approval prompt so the certificate can be added to LocalMachine/TrustedPeople.
-The certificate private key is never included.
+Only that step runs as administrator. On a standard account, an administrator
+can approve it, and OTPeek is still installed for the account that ran the
+installer. The certificate private key is never included.
 
 If an unsigned OTPeek development registration is present, the installer replaces
 that registration. Vault data remains in %LOCALAPPDATA%\Otpeek.

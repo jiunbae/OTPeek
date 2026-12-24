@@ -1,0 +1,2 @@
+before: AutoAdminLogon=0 DefaultUserName=tester DefaultDomainName=TESTVM HasPw=False AutoLogonCount=
+task otpeek-it-std logon=Interactive run=Limited

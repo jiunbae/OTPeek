@@ -1,0 +1,32 @@
+installer sha256 BBE4EB6454DA161A16F7A40F8A9F6AA8E98B2FFACECF4737334CDB09AD0A1AAB
+sessions:
+   사용자 이름           세션 이름          ID  상태    유휴 시간  로그온 시간
+   otpadm                console             1  활성        none   2026-12-16 오전 11:04
+UAC ConsentPromptBehaviorAdmin before: 5
+=== A1-final-admin-splittoken-untrusted-realrunas  (task otpeek-it-otpadm, 2026-12-16T11:13:35)
+task result: 0
+시작 시간: 20261216111338
+사용자 이름: TESTVM\otpadm
+구성 이름:
+호스트 응용 프로그램: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\otpeek-insttest\runner.ps1
+프로세스 ID: 2744
+runner: user=TESTVM\otpadm adminRoleInToken=False mock=none installer=C:\otpeek-insttest\rel\Install-OTPeek.ps1
+runner: Start-Process resolves to Cmdlet Microsoft.PowerShell.Management
+Windows will ask for administrator approval to trust the OTPeek release certificate...
+Only the certificate is added with that approval; OTPeek is then installed for this account.
+Installing OTPeek...
+OTPeek is installed. Open it from the Start menu.
+runner: installer returned normally
+runner: Get-AppxPackage (own) = Otpeek_2.1.0.0_x64__w79tjv2bqb53c
+종료 시간: 20261216111340
+--- check 2026-12-16T11:13:42
+Get-AppxPackage -User otpadm : Otpeek_2.1.0.0_x64__w79tjv2bqb53c [Developer]
+Get-AppxPackage -User otpstd : (none)
+Get-AppxPackage -User tester : (none)
+AllUsers: Otpeek_2.1.0.0_x64__w79tjv2bqb53c -> otpadm:Installed
+TrustedPeople CN=Otpeek: 648C3E08ADBE0780CAF1C41A3EF9CE5D871199C3
+elevated powershell children seen:
+  pid=2744 parent=1724 owner=TESTVM\otpadm session=1 elevated=False type=Limited cmd="powershell.exe" -NoProfile -ExecutionPolicy Bypass -File C:\otpeek-insttest\runner.ps1
+  pid=9912 parent=2744 owner=TESTVM\otpadm session=1 elevated=True type=Full cmd="C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedC... (4340 chars)
+UAC ConsentPromptBehaviorAdmin restored: 5
+exitcode=0 exited=1

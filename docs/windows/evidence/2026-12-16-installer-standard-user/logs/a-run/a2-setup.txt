@@ -1,0 +1,7 @@
+otpadm groups: Administrators
+otpstd groups: Users
+task otpeek-it-otpadm user=otpadm logon=Interactive run=Limited
+task otpeek-it-otpstd user=otpstd logon=Interactive run=Limited
+winlogon before: AutoAdminLogon=0 DefaultUserName=tester DefaultDomainName=TESTVM HasPw=False AutoLogonCount=
+autologon set to otpadm; rebooting
+exitcode=0 exited=1

@@ -1,0 +1,21 @@
+task removed otpeek-it-admlimited
+task removed otpeek-it-broker
+task removed otpeek-it-std
+package removed Otpeek_2.1.0.0_x64__w79tjv2bqb53c
+cert removed D5E88487D3F04F9C5425E12907B41DD52740EA62 from LocalMachine\TrustedPeople
+cert removed D5E88487D3F04F9C5425E12907B41DD52740EA62 from LocalMachine\My
+logged off otpstd session 1
+profile removed C:\Users\otpstd
+user removed otpstd
+--- verify
+packages: 0
+otpeek certs: 0
+tasks: 0
+user otpstd: False
+profile dir C:\Users\otpstd: False
+profiles: C:\Users\tester
+test dir: False
+winlogon AutoAdminLogon=0 DefaultUserName=tester DefaultDomainName=TESTVM HasPw=False
+UAC ConsentPromptBehaviorUser=3 PromptOnSecureDesktop=1
+WindowsApps otpeek dirs: 0
+leftover tester scripts: z-cleanup.ps1

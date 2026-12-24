@@ -1,0 +1,12 @@
+
+test cert: D5E88487D3F04F9C5425E12907B41DD52740EA62 subject=CN=Otpeek notAfter=12/18/2026 10:31:11
+
+signed by D5E88487D3F04F9C5425E12907B41DD52740EA62 status=UnknownError
+new script sha256 558D7E44E6A66FD800B36B6DCF62E38D6429699EF3B3AAAEB6EAA3C5C7B03658
+old script sha256 A6758554C18F0817D1381828769007D92C2602B4C16095AE15AAEF3A85E0A96E
+  C:\otpeek-insttest\rel\Install-OTPeek.ps1 5908
+  C:\otpeek-insttest\rel\OTPeek-Test.cer 772
+  C:\otpeek-insttest\rel\OTPeek_2.1.0.0_x64.msix 7708
+  C:\otpeek-insttest\rel-old\Install-OTPeek.ps1 3757
+  C:\otpeek-insttest\rel-old\OTPeek-Test.cer 772
+  C:\otpeek-insttest\rel-old\OTPeek_2.1.0.0_x64.msix 7708

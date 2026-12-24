@@ -168,8 +168,10 @@ an unpackaged `dotnet run`.
 GitHub sideload releases include the signed bundle, its public `.cer`, and
 `Install-OTPeek.ps1`. The installer verifies that the package signer matches that
 certificate before requesting UAC approval to trust it under
-`Cert:\LocalMachine\TrustedPeople`; the signing private key must never be included
-in release artifacts.
+`Cert:\LocalMachine\TrustedPeople`. Only that certificate import runs elevated; the package
+is then registered in the original session, so a standard user who gets an administrator's
+approval still installs OTPeek for their own account. The signing private key must never be
+included in release artifacts.
 
 The signing key for 2.1.0 is still undecided; see
 [the signing decision brief](windows/SIGNING_DECISION.md) and the 2026-12-11 upgrade evidence it links to.

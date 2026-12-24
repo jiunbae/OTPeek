@@ -6,8 +6,13 @@
 .DESCRIPTION
     Verifies that the MSIX bundle is signed by the certificate shipped beside this
     script, trusts only that public certificate in the local-machine TrustedPeople
-    store, and installs the package. Windows requests elevation only when the
-    certificate has not already been trusted.
+    store, and installs the package for the user who runs this script.
+
+    When the certificate is not yet trusted and this session is not elevated, only the
+    certificate import runs elevated: Windows asks for administrator approval (UAC), a
+    separate PowerShell process adds the certificate, and this script then registers
+    the package in the original session. A standard user who approves with another
+    administrator's credentials therefore still gets OTPeek installed for themselves.
 #>
 [CmdletBinding()]
 param(
@@ -49,34 +54,71 @@ if ($signature.Status -in @('HashMismatch', 'NotSigned')) {
     throw "The OTPeek package signature is invalid: $($signature.StatusMessage)"
 }
 
-$trusted = Get-ChildItem Cert:\LocalMachine\TrustedPeople |
-    Where-Object Thumbprint -eq $releaseCertificate.Thumbprint |
-    Select-Object -First 1
-if (-not $trusted) {
+function Test-ReleaseCertificateTrusted {
+    param([Parameter(Mandatory = $true)][string]$Thumbprint)
+
+    $match = Get-ChildItem Cert:\LocalMachine\TrustedPeople |
+        Where-Object Thumbprint -eq $Thumbprint |
+        Select-Object -First 1
+    return [bool]$match
+}
+
+if (-not (Test-ReleaseCertificateTrusted -Thumbprint $releaseCertificate.Thumbprint)) {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     $isAdministrator = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-    if (-not $isAdministrator) {
-        Write-Host 'Windows will request approval to trust the OTPeek release certificate...'
+    if ($isAdministrator) {
+        Write-Host 'Trusting the OTPeek release certificate for this Windows installation...'
+        Import-Certificate -FilePath $certificateFile `
+            -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+    } else {
+        Write-Host 'Windows will ask for administrator approval to trust the OTPeek release certificate...'
+        Write-Host 'Only the certificate is added with that approval; OTPeek is then installed for this account.'
+
+        # The elevated process may run as a different administrator account, so it does only
+        # the certificate import. The certificate travels as base64 inside the encoded command
+        # (no file path reaches the elevated process). The elevated side checks the thumbprint
+        # again before adding it; that is an integrity check against a corrupted hand-off, not a
+        # security boundary (the expected thumbprint travels in the same command).
+        $certificateBase64 = [Convert]::ToBase64String($releaseCertificate.RawData)
+        $expectedThumbprint = $releaseCertificate.Thumbprint
+        $elevatedScript = @"
+`$ErrorActionPreference = 'Stop'
+try {
+    `$certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String('$certificateBase64'))
+    if (`$certificate.Thumbprint -ne '$expectedThumbprint') { exit 3 }
+    `$store = [System.Security.Cryptography.X509Certificates.X509Store]::new('TrustedPeople', 'LocalMachine')
+    `$store.Open('ReadWrite')
+    try { `$store.Add(`$certificate) } finally { `$store.Close() }
+    exit 0
+} catch {
+    [Console]::Error.WriteLine(`$_.Exception.Message)
+    exit 2
+}
+"@
+        $encodedScript = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($elevatedScript))
         $arguments = @(
             '-NoProfile',
+            '-NonInteractive',
             '-ExecutionPolicy', 'Bypass',
-            '-File', ('"{0}"' -f $PSCommandPath),
-            '-PackagePath', ('"{0}"' -f $package),
-            '-CertificatePath', ('"{0}"' -f $certificateFile)
+            '-WindowStyle', 'Hidden',
+            '-EncodedCommand', $encodedScript
         )
-        $elevated = Start-Process -FilePath powershell.exe -Verb RunAs `
-            -ArgumentList $arguments -Wait -PassThru
-        if ($elevated.ExitCode -ne 0) {
-            throw "The elevated OTPeek installer exited with code $($elevated.ExitCode)."
+        try {
+            $elevated = Start-Process -FilePath powershell.exe -Verb RunAs `
+                -ArgumentList $arguments -Wait -PassThru
+        } catch {
+            throw "Administrator approval was not given or elevation failed, so the OTPeek certificate was not trusted. OTPeek was not installed. ($($_.Exception.Message))"
         }
-        return
+        if ($elevated.ExitCode -ne 0) {
+            throw "Trusting the OTPeek certificate failed (exit code $($elevated.ExitCode)). OTPeek was not installed."
+        }
     }
 
-    Write-Host 'Trusting the OTPeek release certificate for this Windows installation...'
-    Import-Certificate -FilePath $certificateFile `
-        -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+    if (-not (Test-ReleaseCertificateTrusted -Thumbprint $releaseCertificate.Thumbprint)) {
+        throw 'The OTPeek certificate is still not trusted. OTPeek was not installed.'
+    }
 }
 
 Write-Host 'Installing OTPeek...'

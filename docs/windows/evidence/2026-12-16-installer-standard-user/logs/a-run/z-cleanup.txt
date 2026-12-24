@@ -1,0 +1,23 @@
+pushed C:\otpeek-z-cleanup.ps1
+task removed otpeek-it-otpadm
+task removed otpeek-it-otpstd
+cert removed 648C3E08ADBE0780CAF1C41A3EF9CE5D871199C3 from LocalMachine\My
+logged off otpstd session 1
+profile removed C:\Users\otpadm
+user removed otpadm
+profile removed C:\Users\otpstd
+user removed otpstd
+--- verify
+packages: 0
+otpeek certs: 0
+tasks: 0
+users otpadm/otpstd: False/False
+profile dirs: False/False
+profiles: C:\Users\tester
+test dir: False
+winlogon AutoAdminLogon=0 DefaultUserName=tester DefaultDomainName=TESTVM HasPw=False
+UAC ConsentPromptBehaviorAdmin=5 ConsentPromptBehaviorUser=3 PromptOnSecureDesktop=1
+TrustedPeople key SDDL: O:SYG:SYD:AI(A;ID;KR;;;BU)(A;CIIOID;GR;;;BU)(A;ID;KA;;;BA)(A;CIIOID;GA;;;BA)(A;ID;KA;;;SY)(A;CIIOID;GA;;;SY)(A;CIIOID;GA;;;CO)(A;ID;KR;;;AC)(A;CIIOID;GR;;;AC)(A;ID;KR;;;S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681)(A;CIIOID;GR;;;S-1-15-3-1024-1065365936-1281604716-3511738428-1654721687-432734479-3232135806-4053264122-3456934681)
+WindowsApps otpeek dirs: 0
+C:\Users\tester *.ps1 (not created by this run):
+exitcode=0 exited=1
