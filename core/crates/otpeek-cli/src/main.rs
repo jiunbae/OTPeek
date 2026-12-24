@@ -380,8 +380,17 @@ fn write_config(cfg: &Config) -> Result<()> {
 /// file can be written but not replaced, such as a bind mount, writes it in place.
 fn replace_file(path: &Path, text: &str) -> Result<()> {
     if let Ok(target) = path.canonicalize() {
-        if swap_file(&target, text).is_ok() {
-            return Ok(());
+        use std::io::ErrorKind::{QuotaExceeded, StorageFull};
+        match swap_file(&target, text) {
+            Ok(()) => return Ok(()),
+            // Writing in place would empty the good file first.
+            Err(e)
+                if e.downcast_ref::<std::io::Error>()
+                    .is_some_and(|e| matches!(e.kind(), StorageFull | QuotaExceeded)) =>
+            {
+                return Err(e)
+            }
+            Err(_) => {}
         }
     }
     Ok(std::fs::write(path, text)?)
@@ -394,7 +403,7 @@ fn swap_file(target: &Path, text: &str) -> Result<()> {
     tmp.write_all(text.as_bytes())?;
     tmp.as_file().set_permissions(permissions)?;
     tmp.as_file().sync_all()?;
-    tmp.persist(target)?;
+    tmp.persist(target).map_err(|e| e.error)?;
     Ok(())
 }
 
