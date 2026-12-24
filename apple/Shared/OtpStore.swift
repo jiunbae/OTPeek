@@ -24,7 +24,7 @@ public final class OtpStore: ObservableObject {
     @Published public var showingQRImageImport = false
     @Published public var showingAddFolder = false
     /// Other sheets that are open. An alert of the main window cannot appear over them.
-    @Published var openSheets = 0
+    @Published var openSheets: Set<UUID> = []
     @Published public var searchText = ""
 
     // MARK: - Published (온보딩/상태)

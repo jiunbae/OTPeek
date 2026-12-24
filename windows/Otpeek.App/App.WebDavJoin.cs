@@ -156,11 +156,13 @@ public partial class App
             try
             {
                 await Task.Run(client.Sync);
-                await RecordSyncResultAsync(null);
+                if (await RecordSyncResultAsync(null))
+                    settingsError = null;
             }
             catch (Exception ex)
             {
-                await RecordSyncResultAsync(OtpErrorText.Describe(ex));
+                if (await RecordSyncResultAsync(OtpErrorText.Describe(ex)))
+                    settingsError = null;
                 await ShowMessageAsync(xamlRoot, "WebDAV sync failed", OtpErrorText.Describe(ex));
             }
             if (recoveryPath != null)

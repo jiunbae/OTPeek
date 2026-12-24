@@ -514,12 +514,13 @@ public partial class App : Application
     /// Keeps the result for the Settings page and mentions a failure on the tray icon.
     /// Reads the settings again: they may have been reloaded or reset during the sync.
     /// </summary>
-    internal async Task RecordSyncResultAsync(string? error)
+    /// <returns>Whether the settings were saved.</returns>
+    internal async Task<bool> RecordSyncResultAsync(string? error)
     {
         var settingsService = Services.GetRequiredService<ISettingsService>();
         var webDav = settingsService.Settings.WebDav;
         if (!webDav.Enabled)
-            return;
+            return false;
 
         webDav.LastSyncError = error;
         if (error == null)
@@ -528,10 +529,12 @@ public partial class App : Application
         try
         {
             await settingsService.SaveAsync();
+            return true;
         }
         catch (Exception ex)
         {
             LogStartup("Could not save the sync result", ex);
+            return false;
         }
     }
 

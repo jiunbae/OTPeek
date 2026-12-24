@@ -208,6 +208,8 @@ public sealed partial class MainWindow : Window
 
         SelectTaggedItem(iconBox, folder?.icon ?? "folder.fill");
         SelectTaggedItem(colorBox, folder?.color ?? "#0078D4");
+        object? iconBefore = iconBox.SelectedItem;
+        object? colorBefore = colorBox.SelectedItem;
 
         var dialog = new ContentDialog
         {
@@ -248,11 +250,13 @@ public sealed partial class MainWindow : Window
             }
             else
             {
-                _client.UpdateFolder(folder with
+                // A sync may have changed the folder meanwhile: write only what the user changed.
+                var now = _client.ListFolders().FirstOrDefault(f => f.id == folder.id) ?? folder;
+                _client.UpdateFolder(now with
                 {
-                    name = nameBox.Text.Trim(),
-                    icon = icon,
-                    color = color
+                    name = nameBox.Text == folder.name ? now.name : nameBox.Text.Trim(),
+                    icon = iconBox.SelectedItem == iconBefore ? now.icon : icon,
+                    color = colorBox.SelectedItem == colorBefore ? now.color : color
                 });
             }
         }
@@ -299,7 +303,8 @@ public sealed partial class MainWindow : Window
                 return;
             }
         }
-        comboBox.SelectedIndex = 0;
+        // Another app chose a value that is not in this list.
+        comboBox.SelectedIndex = -1;
     }
 
     private static string FolderGlyph(string? icon) => icon switch

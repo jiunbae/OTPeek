@@ -10,6 +10,8 @@ struct EditAccountView: View {
     @State private var isFavorite: Bool
     @State private var color: String
     @State private var saveError: String?
+    /// The account as it was when the sheet opened; `account` follows later syncs.
+    @State private var original: OtpAccount
 
     private let colors = [
         "#512BD4", "#E91E63", "#2196F3", "#4CAF50",
@@ -18,6 +20,7 @@ struct EditAccountView: View {
 
     init(account: OtpAccount) {
         self.account = account
+        _original = State(initialValue: account)
         _issuer = State(initialValue: account.issuerText)
         _accountName = State(initialValue: account.accountName)
         _isFavorite = State(initialValue: account.isFavorite)
@@ -98,15 +101,15 @@ struct EditAccountView: View {
         // A sync may have changed the account while this sheet was open, so write only the
         // fields the user changed.
         var updated = appState.accounts.first { $0.id == account.id } ?? account
-        if issuer != account.issuerText {
+        if issuer != original.issuerText {
             let trimmedIssuer = issuer.trimmingCharacters(in: .whitespaces)
             updated.issuer = trimmedIssuer.isEmpty ? nil : trimmedIssuer
         }
-        if accountName != account.accountName {
+        if accountName != original.accountName {
             updated.accountName = accountName.trimmingCharacters(in: .whitespaces)
         }
-        if isFavorite != account.isFavorite { updated.isFavorite = isFavorite }
-        if color != account.displayColor { updated.color = color }
+        if isFavorite != original.isFavorite { updated.isFavorite = isFavorite }
+        if color != original.displayColor { updated.color = color }
 
         saveError = appState.saveAccount(updated)
         if saveError == nil { dismiss() }
@@ -125,8 +128,18 @@ extension View {
 
     /// For sheets the main window does not open itself: its alerts wait until they close.
     func holdsMainAlerts(_ store: AppState) -> some View {
-        onAppear { store.openSheets += 1 }
-            .onDisappear { store.openSheets -= 1 }
+        modifier(HoldsMainAlerts(store: store))
+    }
+}
+
+private struct HoldsMainAlerts: ViewModifier {
+    let store: AppState
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { store.openSheets.insert(id) }
+            .onDisappear { store.openSheets.remove(id) }
     }
 }
 

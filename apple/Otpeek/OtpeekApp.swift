@@ -580,6 +580,10 @@ struct RootView: View {
             }
         }
         #endif
+        // The lock screen replaces everything, open sheets included.
+        .onChange(of: appLock.isLocked) { _, locked in
+            if locked { appState.openSheets = [] }
+        }
         // otpeek:// 딥링크의 계정은 볼트가 열리고 잠금이 풀린 뒤 확인을 받아 추가한다.
         .alert("Add This Account?", isPresented: addLinkBinding, presenting: incoming.pendingAddURI) { uri in
             Button("Cancel", role: .cancel) { incoming.pendingAddURI = nil }
@@ -602,7 +606,7 @@ struct RootView: View {
         appState.isReady && !appLock.isLocked && incoming.pendingData == nil
             && !appState.showingAddAccount && !appState.showingQRScanner
             && !appState.showingQRImageImport && !appState.showingAddFolder
-            && appState.openSheets == 0
+            && appState.openSheets.isEmpty
     }
 
     private var addLinkBinding: Binding<Bool> {

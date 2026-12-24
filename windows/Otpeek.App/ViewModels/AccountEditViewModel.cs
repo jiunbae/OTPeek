@@ -75,6 +75,7 @@ public partial class AccountEditViewModel : BaseViewModel
     public void InitializeForAdd()
     {
         IsEditMode = false;
+        ErrorMessage = null;
         _originalAccount = null;
 
         Issuer = string.Empty;
@@ -96,6 +97,7 @@ public partial class AccountEditViewModel : BaseViewModel
     public void InitializeForEdit(OtpAccount account)
     {
         IsEditMode = true;
+        ErrorMessage = null;
         _originalAccount = account;
 
         Issuer = account.issuer ?? string.Empty;
@@ -131,6 +133,7 @@ public partial class AccountEditViewModel : BaseViewModel
         }
 
         IsEditMode = false;
+        ErrorMessage = null;
         _originalAccount = null;
 
         Issuer = account.issuer ?? string.Empty;

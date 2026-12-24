@@ -407,6 +407,8 @@ struct EditFolderView: View {
     @State private var saveError: String?
 
     let folder: OtpFolder
+    /// The folder as it was when the sheet opened; `folder` follows later syncs.
+    @State private var original: OtpFolder
     @State private var name: String
     @State private var selectedIcon: String
     @State private var selectedColor: String
@@ -421,6 +423,7 @@ struct EditFolderView: View {
 
     init(folder: OtpFolder) {
         self.folder = folder
+        _original = State(initialValue: folder)
         _name = State(initialValue: folder.name)
         _selectedIcon = State(initialValue: folder.iconName)
         _selectedColor = State(initialValue: folder.displayColor)
@@ -495,9 +498,9 @@ struct EditFolderView: View {
 
                 Button("Save") {
                     var updated = appState.folders.first { $0.id == folder.id } ?? folder
-                    updated.name = name
-                    updated.icon = selectedIcon
-                    updated.color = selectedColor
+                    if name != original.name { updated.name = name }
+                    if selectedIcon != original.iconName { updated.icon = selectedIcon }
+                    if selectedColor != original.displayColor { updated.color = selectedColor }
                     saveError = appState.updateFolder(updated)
                     if saveError == nil { dismiss() }
                 }
@@ -583,7 +586,7 @@ private struct AllScreen: View {
                 }
             }
             .sheet(isPresented: $showingManageFolders) {
-                ManageFoldersView().environmentObject(appState)
+                ManageFoldersView().environmentObject(appState).holdsMainAlerts(appState)
             }
     }
 }
@@ -629,7 +632,7 @@ private struct ManageFoldersView: View {
                 }
             }
             .sheet(item: $editingFolder) { folder in
-                EditFolderView(folder: folder).environmentObject(appState)
+                EditFolderView(folder: folder).environmentObject(appState).holdsMainAlerts(appState)
             }
         }
     }
