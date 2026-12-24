@@ -22,7 +22,8 @@ concurrency:
 jobs:
   build:
     name: Apple (macOS, iOS)
-    runs-on: macos-15
+    # Intel runners cross-compile both apps. The arm64 runners were often out of capacity.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - name: Checkout
