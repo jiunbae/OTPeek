@@ -22,13 +22,20 @@ concurrency:
 jobs:
   build:
     name: Apple (macOS, iOS)
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      # The app uses iOS 26 APIs, and the default Xcode of this image is older.
+      - name: Select the newest Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
@@ -44,9 +51,7 @@ jobs:
         run: which xcodegen || brew install xcodegen
 
       - name: Build the Rust core
-        run: |
-          xcodebuild -version
-          apple/scripts/build-core.sh --require-all-targets
+        run: apple/scripts/build-core.sh --require-all-targets
 
       - name: Generate the Xcode project
         working-directory: apple
