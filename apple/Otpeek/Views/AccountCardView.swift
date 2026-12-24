@@ -112,6 +112,7 @@ struct AccountCardView: View {
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
+            .accessibilityLabel("Account options")
             .fixedSize()
             #if os(macOS)
             .opacity(hovering ? 1 : 0.25)

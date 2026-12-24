@@ -1,0 +1,106 @@
+name: CI (Rust)
+
+# Tests the Rust workspace on pull requests, on main, and before a CLI release
+# (release-cli.yml calls this workflow). Gitea CI only sees pushes to main, which
+# is too late to stop a change.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'core/**'
+      - 'install.sh'
+      - 'windows/Otpeek.Interop/Generated/**'
+      - 'windows/scripts/check-binding-checksums.py'
+      - '.github/workflows/ci-rust.yml'
+      - '.github/workflows/release-cli.yml'
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to test'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-rust-${{ github.event_name }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: Rust (Linux)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Install Linux system deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libdbus-1-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      # A new stable toolchain can add lints, so these do not hold up a release.
+      - name: Lint
+        if: ${{ !inputs.ref }}
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          shellcheck --severity=warning ../install.sh
+
+      - name: Test workspace
+        run: cargo test --locked --workspace --no-fail-fast
+
+      - name: Check committed C# bindings match the FFI library
+        run: |
+          cargo build --locked -p otpeek-ffi
+          python3 ../windows/scripts/check-binding-checksums.py \
+            target/debug/libotpeek_ffi.so ../windows/Otpeek.Interop/Generated/otpeek.cs
+
+  windows:
+    name: Rust (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      # The CLI is released for Linux and macOS only.
+      - name: Test the libraries the Windows app uses
+        run: cargo test --locked --no-fail-fast -p otpeek-core -p otpeek-vault -p otpeek-sync -p otpeek-ffi

@@ -566,8 +566,12 @@ impl OtpClient {
             if core.created_at == 0 {
                 core.created_at = slot.created_at;
             }
-            core.updated_at = now;
-            *slot = core.clone();
+            // Saving without a change must not win over an edit on another device.
+            core.updated_at = slot.updated_at;
+            if core != *slot {
+                core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
+                *slot = core.clone();
+            }
             Ok(core.into())
         })
     }
@@ -584,7 +588,7 @@ impl OtpClient {
             match existing {
                 Some(a) => {
                     a.deleted_at = Some(now);
-                    a.updated_at = now;
+                    a.updated_at = otpeek_vault::next_updated_at(a.updated_at, now);
                 }
                 None => return Err(OtpError::NotFound { id }),
             }
@@ -646,8 +650,11 @@ impl OtpClient {
             if core.created_at == 0 {
                 core.created_at = slot.created_at;
             }
-            core.updated_at = now;
-            *slot = core.clone();
+            core.updated_at = slot.updated_at;
+            if core != *slot {
+                core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
+                *slot = core.clone();
+            }
             Ok(core.into())
         })
     }
@@ -664,14 +671,16 @@ impl OtpClient {
             match existing {
                 Some(f) => {
                     f.deleted_at = Some(now);
-                    f.updated_at = now;
+                    f.updated_at = otpeek_vault::next_updated_at(f.updated_at, now);
                 }
                 None => return Err(OtpError::NotFound { id }),
             }
             for a in payload.accounts.iter_mut() {
                 if a.folder_id.as_deref() == Some(id.as_str()) {
                     a.folder_id = None;
-                    a.updated_at = now;
+                    // Newer than a stale copy elsewhere, but older than any real edit or
+                    // deletion made since: the user did not touch this account.
+                    a.updated_at = a.updated_at.saturating_add(1);
                 }
             }
             Ok(())
@@ -875,7 +884,8 @@ impl OtpClient {
                     .position(|existing| existing.id == folder.id)
                 {
                     Some(i) if local.folders[i].deleted_at.is_some() => {
-                        folder.updated_at = now.max(local.folders[i].updated_at.saturating_add(1));
+                        folder.updated_at =
+                            otpeek_vault::next_updated_at(local.folders[i].updated_at, now);
                         local.folders[i] = folder;
                     }
                     Some(_) => continue,
@@ -894,7 +904,9 @@ impl OtpClient {
                 {
                     Some(i) if local.accounts[i].deleted_at.is_some() => {
                         account.updated_at =
-                            now.max(local.accounts[i].updated_at.saturating_add(1));
+                            otpeek_vault::next_updated_at(local.accounts[i].updated_at, now);
+                        // Codes used after the backup was made must not come back.
+                        account.counter = account.counter.max(local.accounts[i].counter);
                         local.accounts[i] = account;
                     }
                     Some(_) => continue,
@@ -1061,10 +1073,36 @@ mod tests {
     }
 
     #[test]
+    fn changes_are_newer_than_a_record_from_a_fast_clock() {
+        let (directory, client) = client();
+        let id = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0).id;
+        let future = now_ms() + 86_400_000;
+        client
+            .mutate(now_ms(), |vault| {
+                vault.payload_mut().accounts[0].updated_at = future;
+                Ok(())
+            })
+            .unwrap();
+        let mut account = client.get_account(id.clone()).unwrap();
+        account.is_favorite = true;
+        assert_eq!(
+            client.update_account(account).unwrap().updated_at,
+            future + 1
+        );
+        client.delete_account(id).unwrap();
+        assert_eq!(
+            client.lock().vault.payload().accounts[0].updated_at,
+            future + 2
+        );
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn backup_merge_can_restore_an_account_from_a_compacted_tombstone() {
         let (directory, client) = client();
         let account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
         let backup = client.lock().vault.payload().clone();
+        client.next_hotp(account.id.clone()).unwrap();
         client.delete_account(account.id.clone()).unwrap();
         let deletion_time = client.lock().vault.payload().accounts[0].updated_at;
         assert!(client.get_account(account.id.clone()).is_none());
@@ -1072,6 +1110,7 @@ mod tests {
         assert_eq!(client.apply_import(backup, true, false).unwrap(), 1);
         let restored = client.get_account(account.id).unwrap();
         assert_eq!(restored.secret, account.secret);
+        assert_eq!(restored.counter, 1);
         assert!(restored.updated_at > deletion_time);
         std::fs::remove_dir_all(directory).unwrap();
     }
@@ -1150,6 +1189,186 @@ mod tests {
         );
         client.reload().unwrap();
         assert_eq!(client.list_accounts().len(), 1);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn totp_codes_match_the_rfc_for_every_algorithm_after_an_edit() {
+        let (directory, client) = client();
+        let cases = [
+        ("SHA1", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "94287082"),
+        (
+            "SHA256",
+            "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA",
+            "46119246",
+        ),
+        (
+            "SHA512",
+            "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA",
+            "90693936",
+        ),
+    ];
+        for (algorithm, secret, expected) in cases {
+            let uri = format!(
+                "otpauth://totp/{algorithm}?secret={secret}&algorithm={algorithm}&digits=8"
+            );
+            let mut account = client.add_from_uri(uri).unwrap().remove(0);
+            // Check the conversion out of the core separately from the round trip.
+            let expected_algorithm = match algorithm {
+                "SHA1" => HashAlgorithm::Sha1,
+                "SHA256" => HashAlgorithm::Sha256,
+                _ => HashAlgorithm::Sha512,
+            };
+            assert_eq!(account.algorithm, expected_algorithm);
+            account.account_name = format!("edited {algorithm}");
+            client.update_account(account.clone()).unwrap();
+            client.reload().unwrap();
+            assert_eq!(
+                client.code(account.id.clone(), 59_000).unwrap().code,
+                expected
+            );
+            let batch = client.codes_at(59_000);
+            let row = batch
+                .iter()
+                .find(|row| row.account.id == account.id)
+                .unwrap();
+            assert_eq!(row.code.code, expected);
+        }
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    struct MemoryBackend(Mutex<Vec<u8>>);
+
+    impl SyncBackend for MemoryBackend {
+        fn fetch(&self) -> Result<Option<RemoteBlob>, OtpError> {
+            Ok(Some(RemoteBlob {
+                data: self.0.lock().unwrap().clone(),
+                etag: Some("revision".into()),
+            }))
+        }
+        fn store(&self, data: Vec<u8>, if_match: Option<String>) -> Result<String, OtpError> {
+            assert_eq!(if_match.as_deref(), Some("revision"));
+            *self.0.lock().unwrap() = data;
+            Ok("updated".into())
+        }
+    }
+
+    #[test]
+    fn a_successful_sync_reaches_memory_the_file_and_the_remote() {
+        let (directory, client) = client();
+        let mut other = client.lock().vault.clone();
+        let theirs = otpeek_core::parse_otpauth_uri(HOTP_URI, now_ms()).unwrap();
+        other.payload_mut().accounts.push(theirs.clone());
+        let backend = Arc::new(MemoryBackend(Mutex::new(other.to_bytes(now_ms()).unwrap())));
+        let mine = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
+
+        client.set_sync_backend(backend.clone());
+        let outcome = client.sync(now_ms()).unwrap();
+        assert!(outcome.pushed && outcome.pulled);
+
+        let path = directory.join("vault.otpvault");
+        let reopened =
+            OtpClient::open_with_key(path.to_str().unwrap().into(), client.vault_key()).unwrap();
+        for vault in [&client, &reopened] {
+            assert!(vault.get_account(mine.id.clone()).is_some());
+            assert!(vault.get_account(theirs.id.clone()).is_some());
+            assert_eq!(vault.list_accounts().len(), 2);
+        }
+        let remote = client
+            .lock()
+            .vault
+            .open_peer(&backend.0.lock().unwrap())
+            .unwrap();
+        assert_eq!(remote.payload().accounts.len(), 2);
+        // The new file revision is remembered, so the next edit is not stale.
+        client.next_hotp(mine.id).unwrap();
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn deleting_a_folder_keeps_its_accounts() {
+        let (directory, client) = client();
+        let folder = client
+            .add_folder(OtpFolder {
+                id: String::new(),
+                name: "Work".into(),
+                icon: None,
+                color: None,
+                sort_order: 0,
+                created_at: 0,
+                updated_at: 0,
+                deleted_at: None,
+            })
+            .unwrap();
+        let mut account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
+        account.folder_id = Some(folder.id.clone());
+        client.update_account(account.clone()).unwrap();
+
+        client.delete_folder(folder.id).unwrap();
+        client.reload().unwrap();
+        assert!(client.list_folders().is_empty());
+        let kept = client.get_account(account.id).unwrap();
+        assert_eq!(kept.folder_id, None);
+        assert_eq!(kept.secret, account.secret);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn deleting_a_folder_does_not_undo_a_deletion_on_another_device() {
+        let (directory, client) = client();
+        let mut account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
+        let folder = client
+            .add_folder(OtpFolder {
+                id: String::new(),
+                name: "Work".into(),
+                icon: None,
+                color: None,
+                sort_order: 0,
+                created_at: 0,
+                updated_at: 0,
+                deleted_at: None,
+            })
+            .unwrap();
+        account.folder_id = Some(folder.id.clone());
+        let account = client.update_account(account).unwrap();
+        // The other device deletes the account a little later, before this one
+        // removes the folder.
+        let mut other = client.lock().vault.payload().clone();
+        other.accounts[0].deleted_at = Some(account.updated_at + 5);
+        other.accounts[0].updated_at = account.updated_at + 5;
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        client.delete_folder(folder.id).unwrap();
+
+        let local = client.lock().vault.payload().clone();
+        let (merged, _) = otpeek_sync::SyncEngine::merge(&local, &other);
+        assert!(merged.accounts[0].deleted_at.is_some());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn saving_an_unchanged_record_is_not_an_edit() {
+        let (directory, client) = client();
+        let account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        client.update_account(account.clone()).unwrap();
+        let saved = client.get_account(account.id.clone()).unwrap();
+        assert_eq!(saved.updated_at, account.updated_at);
+
+        let folder = client
+            .add_folder(OtpFolder {
+                id: String::new(),
+                name: "Work".into(),
+                icon: None,
+                color: None,
+                sort_order: 0,
+                created_at: 0,
+                updated_at: 0,
+                deleted_at: None,
+            })
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let saved = client.update_folder(folder.clone()).unwrap();
+        assert_eq!(saved.updated_at, folder.updated_at);
         std::fs::remove_dir_all(directory).unwrap();
     }
 }

@@ -58,6 +58,13 @@ impl VaultPayload {
     }
 }
 
+/// `updated_at` for a record that replaces one last changed at `previous`. Sync keeps
+/// the newest record, so the new one has to be newer even when a device with a fast
+/// clock wrote the old one.
+pub fn next_updated_at(previous: i64, now_ms: i64) -> i64 {
+    now_ms.max(previous.saturating_add(1))
+}
+
 fn compact_account(account: &OtpAccount) -> OtpAccount {
     OtpAccount {
         id: account.id.clone(),

@@ -19,6 +19,8 @@ BIN_DIR="${OTPEEK_BIN_DIR:-$HOME/.local/bin}"
 err()  { printf 'otpeek-install: error: %s\n' "$1" >&2; exit 1; }
 info() { printf 'otpeek-install: %s\n' "$1" >&2; }
 
+# The shell reads a function to its end first, so a download cut short runs nothing.
+main() {
 command -v curl >/dev/null 2>&1 || err "curl is required"
 command -v tar  >/dev/null 2>&1 || err "tar is required"
 
@@ -56,7 +58,10 @@ fi
 url="${base}/${asset}"
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT INT TERM
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 info "downloading ${asset} (${VERSION})"
 curl -fsSL "$url" -o "$tmp/$asset" \
@@ -79,19 +84,50 @@ src="$tmp/${BIN}-${target}/${BIN}"
 [ -n "${src:-}" ] && [ -f "$src" ] || err "binary '$BIN' not found in archive"
 
 mkdir -p "$BIN_DIR"
-if install -m 0755 "$src" "$BIN_DIR/$BIN" 2>/dev/null; then
-  :
-else
-  cp "$src" "$BIN_DIR/$BIN" && chmod 0755 "$BIN_DIR/$BIN"
-fi
+BIN_DIR="$(cd "$BIN_DIR" && pwd)" || err "cannot open $BIN_DIR"
+dest="$BIN_DIR/$BIN"
+[ ! -d "$dest" ] || err "$dest is a directory"
 
-info "installed to $BIN_DIR/$BIN"
-"$BIN_DIR/$BIN" --version 2>/dev/null || true
+# Stage next to the destination and rename, so a failed write or a binary that
+# cannot start leaves an existing install untouched.
+staged="$(mktemp "$BIN_DIR/.$BIN.XXXXXX")" || err "cannot write to $BIN_DIR"
+trap 'rm -rf "$tmp" "$staged"' EXIT
+cp "$src" "$staged" && chmod 0755 "$staged" || err "could not write to $BIN_DIR"
+version="$("$staged" --version 2>&1)" || {
+  [ "$os" != Linux ] || info "on Linux it needs libdbus-1, libgcc_s and glibc 2.34 or newer"
+  err "the downloaded binary does not run, nothing was installed: $version"
+}
+mv -f "$staged" "$dest" || err "could not replace $dest"
+
+info "installed to $dest"
+printf '%s\n' "$version"
 
 case ":$PATH:" in
-  *":$BIN_DIR:"*) : ;;
+  *":$BIN_DIR:"*|*":$BIN_DIR/:"*) : ;;
   *)
-    info "note: $BIN_DIR is not on your PATH. Add it, e.g.:"
-    info "  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.profile && exec \$SHELL"
+    line="export PATH=\"$BIN_DIR:\$PATH\""
+    case "${SHELL:-}" in
+      */zsh) hint="echo '$line' >> '${ZDOTDIR:-$HOME}/.zshrc'" ;;
+      */fish) hint="fish_add_path '$BIN_DIR'" ;;
+      */bash)
+        rc="$HOME/.bashrc"
+        if [ "$os" = Darwin ]; then
+          rc="$HOME/.profile"
+          [ ! -f "$HOME/.bash_profile" ] || rc="$HOME/.bash_profile"
+        fi
+        hint="echo '$line' >> '$rc'" ;;
+      *) hint="echo '$line' >> '$HOME/.profile'" ;;
+    esac
+    info "note: $BIN_DIR is not on your PATH. Add it, then open a new terminal:"
+    info "  $hint"
     ;;
 esac
+
+# An older copy earlier on PATH would keep running instead of this one.
+found="$(command -v "$BIN" 2>/dev/null || true)"
+if [ -n "$found" ] && ! cmp -s "$found" "$dest"; then
+  info "warning: '$BIN' still runs $found, another copy. Put $BIN_DIR before it on your PATH."
+fi
+}
+
+main

@@ -134,7 +134,10 @@ Notes:
   moves, cold backups, or air-gapped machines; use Path A/B for continuous sync.
 - `--merge` adds accounts you don't have and **restores ones you deleted by
   mistake**. Without `--merge`, the import replaces the existing vault contents
-  with the backup contents.
+  with the backup contents. It asks first if the vault has accounts; in a script,
+  pass `--yes`.
+- The CLI refuses an import without `--merge` while sync is set up. The next sync
+  would apply the accounts and deletions on the server, so the import would not last.
 - To move a single account instead of the whole vault: `otpeek qr <account>`
   (or the app's per-account QR) and scan it on the other device.
 
@@ -148,6 +151,8 @@ Notes:
   to move those accounts into a new vault.
 - `otpeek passwd` changes a known master password. Run `otpeek sync now` to
   publish the new password wrap. Other joined devices pick it up on sync.
+  Update every joined device to 2.1 or newer first: a 2.0 app does not know about
+  the change, and its next sync puts the old password back on the server.
 
 ## Choosing
 

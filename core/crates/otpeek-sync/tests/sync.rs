@@ -532,3 +532,126 @@ fn same_v1_backup_imported_on_two_devices_merges_after_sync() {
         assert_eq!(folders.len(), 2, "device {name} has each v1 folder once");
     }
 }
+
+/// Another device stores its vault just before our first store.
+struct RacingBackend {
+    inner: InMemoryBackend,
+    other: Mutex<Option<Vec<u8>>>,
+}
+
+impl SyncBackend for RacingBackend {
+    fn fetch(&self) -> Result<Option<RemoteBlob>, SyncError> {
+        self.inner.fetch()
+    }
+    fn store(&self, data: Vec<u8>, if_match: Option<String>) -> Result<String, SyncError> {
+        if let Some(blob) = self.other.lock().unwrap().take() {
+            self.inner.state.lock().unwrap().blob = Some((blob, "etag-other".into()));
+        }
+        self.inner.store(data, if_match)
+    }
+}
+
+#[test]
+fn a_store_that_races_another_device_keeps_its_accounts() {
+    for remote_exists in [true, false] {
+        let mut local = vault_with(vec![acct("mine", 10, None, 0)]);
+        let first = remote_blob_with(&mut local, vec![acct("shared", 10, None, 0)]);
+        let second = remote_blob_with(
+            &mut local,
+            vec![acct("shared", 10, None, 0), acct("theirs", 20, None, 0)],
+        );
+        let backend = RacingBackend {
+            inner: if remote_exists {
+                InMemoryBackend::with_blob(first)
+            } else {
+                InMemoryBackend::empty()
+            },
+            other: Mutex::new(Some(second)),
+        };
+        SyncEngine::sync(&mut local, &backend, NOW).unwrap();
+
+        let stored = backend.fetch().unwrap().unwrap();
+        let remote = local.open_peer(&stored.data).unwrap();
+        for vault in [&local, &remote] {
+            let ids: Vec<_> = vault
+                .payload()
+                .accounts
+                .iter()
+                .map(|a| a.id.as_str())
+                .collect();
+            assert_eq!(
+                ids,
+                ["mine", "shared", "theirs"],
+                "remote_exists={remote_exists}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_newer_live_record_beats_an_older_tombstone() {
+    let live = payload(
+        vec![acct("a", 20, None, 0)],
+        vec![folder("f", 20, None, "Work")],
+    );
+    let deleted = payload(
+        vec![acct("a", 10, Some(10), 0)],
+        vec![folder("f", 10, Some(10), "")],
+    );
+    for (local, remote) in [(&live, &deleted), (&deleted, &live)] {
+        let (merged, _) = SyncEngine::merge(local, remote);
+        assert_eq!(merged, live);
+    }
+}
+
+#[test]
+fn a_new_hotp_secret_keeps_its_own_counter() {
+    let old = acct("a", 10, None, 50);
+    let mut reissued = acct("a", 20, None, 1);
+    reissued.secret = "GEZDGNBVGY3TQOJQ".into();
+    let old = payload(vec![old], vec![]);
+    let new = payload(vec![reissued], vec![]);
+    for (local, remote) in [(&old, &new), (&new, &old)] {
+        let (merged, _) = SyncEngine::merge(local, remote);
+        assert_eq!(merged, new);
+    }
+}
+
+#[test]
+fn a_deleted_hotp_account_still_passes_on_its_counter() {
+    let used = payload(vec![acct("a", 10, None, 50)], vec![]);
+    let deleted = payload(vec![acct("a", 20, Some(20), 3)], vec![]);
+    for (local, remote) in [(&used, &deleted), (&deleted, &used)] {
+        let (merged, _) = SyncEngine::merge(local, remote);
+        assert!(merged.accounts[0].deleted_at.is_some());
+        assert_eq!(merged.accounts[0].counter, 50);
+    }
+}
+
+#[test]
+fn an_account_moved_into_a_deleted_folder_leaves_it() {
+    let mut moved = acct("a", 30, None, 0);
+    moved.folder_id = Some("f".into());
+    let moved = payload(vec![moved], vec![folder("f", 10, None, "Work")]);
+    let removed = payload(
+        vec![acct("a", 10, None, 0)],
+        vec![folder("f", 20, Some(20), "")],
+    );
+    for (local, remote) in [(&moved, &removed), (&removed, &moved)] {
+        let (merged, _) = SyncEngine::merge(local, remote);
+        assert_eq!(merged.accounts[0].updated_at, 30);
+        assert_eq!(merged.accounts[0].folder_id, None);
+    }
+}
+
+#[test]
+fn repairing_an_account_in_a_deleted_folder_counts_as_a_change() {
+    // 2.1.2 could leave this on every device and on the server.
+    let mut account = acct("a", 30, None, 0);
+    account.folder_id = Some("f".into());
+    let both = payload(vec![account], vec![folder("f", 20, Some(20), "")]);
+    let (merged, changes) = SyncEngine::merge(&both, &both);
+    assert_eq!(merged.accounts[0].folder_id, None);
+    assert_eq!(changes, 1, "the apps reload only after a change");
+    assert_eq!(SyncEngine::merge(&merged, &both).1, 0);
+}

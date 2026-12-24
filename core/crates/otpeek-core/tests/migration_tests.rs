@@ -1,7 +1,7 @@
 //! otpauth-migration:// decode against a synthetic protobuf payload built byte-by-byte.
 
 use data_encoding::{BASE32_NOPAD, BASE64};
-use otpeek_core::{parse_migration_uri, HashAlgorithm, OtpType};
+use otpeek_core::{parse_migration_batch, parse_migration_uri, CoreError, HashAlgorithm, OtpType};
 
 const NOW: i64 = 1_700_000_000_000;
 
@@ -136,4 +136,58 @@ fn bad_scheme_errors() {
 #[test]
 fn missing_data_errors() {
     assert!(parse_migration_uri("otpauth-migration://offline?foo=bar", NOW).is_err());
+}
+
+fn migration_uri(payload: &[u8]) -> String {
+    format!(
+        "otpauth-migration://offline?data={}",
+        BASE64.encode(payload)
+    )
+}
+
+#[test]
+fn reports_which_part_of_a_split_export_this_is() {
+    let p = build_otp_params(b"12345678901234567890", "a", "", 1, 1, 2, None);
+    let mut payload = Vec::new();
+    len_field(1, &p, &mut payload);
+    // No batch fields: a single code.
+    let batch = parse_migration_batch(&migration_uri(&payload), NOW).unwrap();
+    assert_eq!((batch.batch_index, batch.batch_size), (0, 1));
+
+    varint_field(3, 3, &mut payload);
+    varint_field(4, 1, &mut payload);
+    let batch = parse_migration_batch(&migration_uri(&payload), NOW).unwrap();
+    assert_eq!((batch.batch_index, batch.batch_size), (1, 3));
+    assert_eq!(batch.accounts.len(), 1);
+}
+
+#[test]
+fn unknown_settings_are_errors_and_unspecified_ones_use_the_defaults() {
+    let parse = |algorithm, digits, otp_type, counter| {
+        let p = build_otp_params(b"secret", "eve", "", algorithm, digits, otp_type, counter);
+        let mut payload = Vec::new();
+        len_field(1, &p, &mut payload);
+        parse_migration_uri(&migration_uri(&payload), NOW)
+    };
+    let a = parse(0, 0, 0, None).unwrap().remove(0);
+    assert_eq!(
+        (a.algorithm, a.digits, a.otp_type),
+        (HashAlgorithm::Sha1, 6, OtpType::Totp)
+    );
+    for result in [
+        parse(4, 1, 2, None),           // MD5
+        parse(1, 3, 2, None),           // no such digit count
+        parse(1, 1, 9, None),           // no such type
+        parse(1, 1, 1, Some(u64::MAX)), // int64 -1
+    ] {
+        assert!(
+            matches!(&result, Err(CoreError::InvalidParameter(m)) if m.contains("'eve'")),
+            "{result:?}"
+        );
+    }
+}
+
+#[test]
+fn an_export_without_accounts_is_an_error() {
+    assert!(parse_migration_uri("otpauth-migration://offline?data=", NOW).is_err());
 }

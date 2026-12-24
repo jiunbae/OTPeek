@@ -1,6 +1,7 @@
 //! otpauth:// URI parsing and serialization (Google Authenticator compatible).
 //! See docs/SPEC.md §URI Format.
 
+use crate::algorithm::check_code_settings;
 use crate::base32;
 use crate::types::{HashAlgorithm, OtpAccount, OtpType};
 use crate::CoreError;
@@ -55,9 +56,9 @@ fn parse_algorithm(value: &str) -> Result<HashAlgorithm, CoreError> {
         "SHA1" => Ok(HashAlgorithm::Sha1),
         "SHA256" => Ok(HashAlgorithm::Sha256),
         "SHA512" => Ok(HashAlgorithm::Sha512),
-        other => Err(CoreError::InvalidParameter(format!(
-            "unsupported algorithm: {other}"
-        ))),
+        _ => Err(CoreError::InvalidParameter(
+            "unsupported algorithm (expected SHA1, SHA256 or SHA512)".to_string(),
+        )),
     }
 }
 
@@ -81,20 +82,17 @@ fn split_label(label: &str) -> (Option<String>, String) {
 pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError> {
     let parsed = Url::parse(uri).map_err(|e| CoreError::InvalidUri(format!("parse error: {e}")))?;
     if parsed.scheme() != "otpauth" {
-        return Err(CoreError::InvalidUri(format!(
-            "expected otpauth scheme, got {}",
-            parsed.scheme()
-        )));
+        // The scheme may be a secret that was pasted without its URI.
+        return Err(CoreError::InvalidUri("expected otpauth scheme".to_string()));
     }
 
     let otp_type = match parsed.host_str().map(|h| h.to_ascii_lowercase()).as_deref() {
         Some("totp") => OtpType::Totp,
         Some("hotp") => OtpType::Hotp,
-        other => {
-            return Err(CoreError::InvalidUri(format!(
-                "unknown otp type: {}",
-                other.unwrap_or("<none>")
-            )))
+        _ => {
+            return Err(CoreError::InvalidUri(
+                "unknown otp type (expected totp or hotp)".to_string(),
+            ))
         }
     };
 
@@ -122,17 +120,17 @@ pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError
             "digits" => {
                 digits = value
                     .parse()
-                    .map_err(|_| CoreError::InvalidParameter(format!("invalid digits: {value}")))?
+                    .map_err(|_| CoreError::InvalidParameter("invalid digits".to_string()))?
             }
             "period" => {
                 period = value
                     .parse()
-                    .map_err(|_| CoreError::InvalidParameter(format!("invalid period: {value}")))?
+                    .map_err(|_| CoreError::InvalidParameter("invalid period".to_string()))?
             }
             "counter" => {
                 counter = value
                     .parse()
-                    .map_err(|_| CoreError::InvalidParameter(format!("invalid counter: {value}")))?
+                    .map_err(|_| CoreError::InvalidParameter("invalid counter".to_string()))?
             }
             _ => {}
         }
@@ -140,6 +138,11 @@ pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError
 
     let secret = secret.ok_or_else(|| CoreError::InvalidUri("missing secret".to_string()))?;
     let secret = base32::normalize_secret(&secret)?;
+    // Versions up to 2.1.2 wrote `period=0` for accounts that they showed with the default.
+    if period == 0 {
+        period = 30;
+    }
+    check_code_settings(otp_type, digits, period)?;
 
     // issuer query parameter takes precedence over the label prefix.
     let issuer = issuer_param.or(label_issuer);
@@ -195,7 +198,15 @@ pub fn to_otpauth_uri(account: &OtpAccount) -> String {
     params.push(format!("algorithm={}", algorithm_str(account.algorithm)));
     params.push(format!("digits={}", account.digits));
     match account.otp_type {
-        OtpType::Totp => params.push(format!("period={}", account.period)),
+        // A stored period of 0 works as 30 seconds; other apps do not know that.
+        OtpType::Totp => params.push(format!(
+            "period={}",
+            if account.period == 0 {
+                30
+            } else {
+                account.period
+            }
+        )),
         OtpType::Hotp => params.push(format!("counter={}", account.counter)),
     }
 

@@ -92,11 +92,15 @@ impl SyncEngine {
     /// Pure merge per docs/ARCHITECTURE.md §6.2 (LWW by updated_at, tombstone
     /// tiebreak, HOTP counter = max). Returns (merged, changed-entity count).
     pub fn merge(local: &VaultPayload, remote: &VaultPayload) -> (VaultPayload, u32) {
-        let (accounts, acct_changes) = merge_accounts(&local.accounts, &remote.accounts);
-        let (folders, folder_changes) = merge_folders(&local.folders, &remote.folders);
-        let mut merged = VaultPayload { accounts, folders };
+        let mut merged = VaultPayload {
+            accounts: merge_accounts(&local.accounts, &remote.accounts),
+            folders: merge_folders(&local.folders, &remote.folders),
+        };
+        leave_missing_folders(&mut merged);
+        let changes = count_changes(&local.accounts, &merged.accounts, |a| &a.id)
+            + count_changes(&local.folders, &merged.folders, |f| &f.id);
         merged.compact_tombstones();
-        (merged, acct_changes + folder_changes)
+        (merged, changes)
     }
 }
 
@@ -106,14 +110,9 @@ impl SyncEngine {
 
 /// Deterministic per-entity merge, matched by id. `winner` picks between two
 /// entities present on both sides. Order-independent (commutative in content).
-fn merge_entities<T, F>(
-    local: &[T],
-    remote: &[T],
-    id_of: impl Fn(&T) -> &str,
-    winner: F,
-) -> (Vec<T>, u32)
+fn merge_entities<T, F>(local: &[T], remote: &[T], id_of: impl Fn(&T) -> &str, winner: F) -> Vec<T>
 where
-    T: Clone + PartialEq,
+    T: Clone,
     F: Fn(&T, &T) -> T,
 {
     use std::collections::BTreeMap;
@@ -130,7 +129,6 @@ where
     ids.sort_unstable();
 
     let mut out = Vec::with_capacity(ids.len());
-    let mut changes = 0u32;
     for id in ids {
         let chosen = match (local_map.get(id), remote_map.get(id)) {
             (Some(l), Some(r)) => winner(l, r),
@@ -138,17 +136,41 @@ where
             (None, Some(r)) => (*r).clone(),
             (None, None) => unreachable!(),
         };
-        // Count entities that differ from the LOCAL side (new or modified).
-        match local_map.get(id) {
-            Some(l) if **l == chosen => {}
-            _ => changes += 1,
-        }
         out.push(chosen);
     }
-    (out, changes)
+    out
 }
 
-fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> (Vec<OtpAccount>, u32) {
+/// Entities that are new or modified compared with the local side.
+fn count_changes<T: PartialEq>(local: &[T], merged: &[T], id_of: impl Fn(&T) -> &str) -> u32 {
+    let local: std::collections::HashMap<&str, &T> = local.iter().map(|e| (id_of(e), e)).collect();
+    merged
+        .iter()
+        .filter(|e| local.get(id_of(e)) != Some(e))
+        .count() as u32
+}
+
+/// One device can move an account into a folder that another one deletes. The apps list
+/// accounts by folder, so such an account would seem to be gone.
+fn leave_missing_folders(payload: &mut VaultPayload) {
+    let folders: std::collections::HashSet<&str> = payload
+        .folders
+        .iter()
+        .filter(|f| f.deleted_at.is_none())
+        .map(|f| f.id.as_str())
+        .collect();
+    for account in &mut payload.accounts {
+        if account
+            .folder_id
+            .as_deref()
+            .is_some_and(|id| !folders.contains(id))
+        {
+            account.folder_id = None;
+        }
+    }
+}
+
+fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> Vec<OtpAccount> {
     merge_entities(
         local,
         remote,
@@ -163,14 +185,18 @@ fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> (Vec<OtpAccoun
                 r.deleted_at.is_some(),
             )
             .clone();
-            // HOTP counter never regresses regardless of LWW winner.
-            winner.counter = l.counter.max(r.counter);
+            // A HOTP counter never regresses regardless of the LWW winner, but a new
+            // secret starts its own count. Tombstones have no secret to compare.
+            let deleted = l.deleted_at.is_some() || r.deleted_at.is_some();
+            if deleted || l.secret == r.secret {
+                winner.counter = l.counter.max(r.counter);
+            }
             winner
         },
     )
 }
 
-fn merge_folders(local: &[OtpFolder], remote: &[OtpFolder]) -> (Vec<OtpFolder>, u32) {
+fn merge_folders(local: &[OtpFolder], remote: &[OtpFolder]) -> Vec<OtpFolder> {
     merge_entities(
         local,
         remote,
@@ -243,6 +269,27 @@ pub mod webdav {
         format!("Basic {}", B64.encode(format!("{username}:{password}")))
     }
 
+    /// `Transport`'s own message starts with the whole request URL, whose path or
+    /// query may carry an access token, so keep only the server's address.
+    fn network_error(transport: &ureq::Transport) -> SyncError {
+        let mut message = String::new();
+        if let Some(url) = transport.url() {
+            let host = url.host_str().unwrap_or_default();
+            message = match url.port() {
+                Some(port) => format!("{host}:{port}: "),
+                None => format!("{host}: "),
+            };
+        }
+        message.push_str(&transport.kind().to_string());
+        if let Some(detail) = transport.message() {
+            message = format!("{message}: {detail}");
+        }
+        if let Some(source) = std::error::Error::source(transport) {
+            message = format!("{message}: {source}");
+        }
+        SyncError::Network(message)
+    }
+
     fn is_strong_etag(tag: &str) -> bool {
         tag.strip_prefix('"')
             .and_then(|tag| tag.strip_suffix('"'))
@@ -289,17 +336,20 @@ pub mod webdav {
         /// https://host/remote.php/dav/files/me/otpeek-vault.otpvault
         pub fn new(url: String, username: String, password: String) -> Self {
             Self {
-                agent: ureq::AgentBuilder::new()
-                    .tls_config(tls_config())
-                    .https_only(true)
-                    .redirects(0)
-                    .timeout_connect(Duration::from_secs(10))
-                    .timeout(Duration::from_secs(30))
-                    .build(),
+                agent: Self::agent_builder().build(),
                 url,
                 username,
                 password,
             }
+        }
+
+        fn agent_builder() -> ureq::AgentBuilder {
+            ureq::AgentBuilder::new()
+                .tls_config(tls_config())
+                .https_only(true)
+                .redirects(0)
+                .timeout_connect(Duration::from_secs(10))
+                .timeout(Duration::from_secs(30))
         }
 
         /// Validate the endpoint before prompting for or sending credentials.
@@ -353,7 +403,7 @@ pub mod webdav {
                 Err(ureq::Error::Status(code, _)) => {
                     Err(SyncError::Backend(format!("http {code}")))
                 }
-                Err(ureq::Error::Transport(t)) => Err(SyncError::Network(t.to_string())),
+                Err(ureq::Error::Transport(t)) => Err(network_error(&t)),
             }
         }
 
@@ -387,7 +437,7 @@ pub mod webdav {
                 Err(ureq::Error::Status(code, _)) => {
                     Err(SyncError::Backend(format!("http {code}")))
                 }
-                Err(ureq::Error::Transport(t)) => Err(SyncError::Network(t.to_string())),
+                Err(ureq::Error::Transport(t)) => Err(network_error(&t)),
             }
         }
     }
@@ -426,10 +476,136 @@ pub mod webdav {
         }
 
         #[test]
+        fn network_errors_leave_out_the_url_path_and_query() {
+            // Nothing listens on port 1.
+            let url = "https://127.0.0.1:1/s/path-token/vault?token=query-token";
+            let backend = WebDavBackend::new(url.into(), "user".into(), "password".into());
+            for err in [
+                backend.fetch().unwrap_err(),
+                backend.store(vec![], None).unwrap_err(),
+            ] {
+                let text = err.to_string();
+                assert!(text.contains("127.0.0.1:1"), "{text}");
+                assert!(!text.contains("token"), "{text}");
+            }
+        }
+
+        #[test]
         fn conditional_update_requires_a_single_strong_etag() {
             assert!(is_strong_etag(r#""revision-1""#));
             assert!(!is_strong_etag(r#"W/"revision-1""#));
             assert!(!is_strong_etag(""));
+        }
+
+        /// Skips TLS so an https URL reaches a plain loopback server.
+        struct PlainText;
+        impl ureq::TlsConnector for PlainText {
+            #[allow(clippy::result_large_err)]
+            fn connect(
+                &self,
+                _: &str,
+                io: Box<dyn ureq::ReadWrite>,
+            ) -> Result<Box<dyn ureq::ReadWrite>, ureq::Error> {
+                Ok(io)
+            }
+        }
+
+        /// Runs `call` against a server that gives one answer; returns the request too.
+        fn exchange<T>(
+            answer: &'static str,
+            call: impl FnOnce(&WebDavBackend) -> T,
+        ) -> (T, String) {
+            use std::io::{Read, Write};
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    request.push(byte[0]);
+                }
+                let head = String::from_utf8(request).unwrap();
+                let length = head
+                    .lines()
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("content-length:")?
+                            .trim()
+                            .parse()
+                            .ok()
+                    })
+                    .unwrap_or(0usize);
+                stream.read_exact(&mut vec![0; length]).unwrap();
+                stream.write_all(answer.as_bytes()).unwrap();
+                head
+            });
+            let mut backend = WebDavBackend::new(
+                "https://dav.example.test/vault.otpvault".into(),
+                "me".into(),
+                "secret".into(),
+            );
+            backend.agent = WebDavBackend::agent_builder()
+                .tls_connector(std::sync::Arc::new(PlainText))
+                .resolver(move |host: &str| {
+                    assert_eq!(
+                        host, "dav.example.test:443",
+                        "only the configured host is contacted"
+                    );
+                    Ok(vec![address])
+                })
+                .build();
+            let result = call(&backend);
+            (result, server.join().unwrap())
+        }
+
+        #[test]
+        fn store_never_overwrites_an_unseen_remote_vault() {
+            const CREATED: &str = "HTTP/1.1 201 Created\r\nETag: \"r2\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const CHANGED: &str = "HTTP/1.1 412 Precondition Failed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+            let (result, request) = exchange(CREATED, |b| b.store(vec![1, 2, 3], None));
+            assert_eq!(result.unwrap(), "\"r2\"");
+            assert!(request.starts_with("PUT /vault.otpvault "), "{request}");
+            assert!(request.contains("If-None-Match: *\r\n"), "{request}");
+            assert!(
+                request.contains("Authorization: Basic bWU6c2VjcmV0\r\n"),
+                "{request}"
+            );
+
+            let (result, request) = exchange(CHANGED, |b| b.store(vec![1], Some("\"r1\"".into())));
+            assert!(matches!(result, Err(SyncError::Conflict)), "{result:?}");
+            assert!(request.contains("If-Match: \"r1\"\r\n"), "{request}");
+        }
+
+        #[test]
+        fn only_a_missing_file_means_there_is_no_remote_vault() {
+            const MISSING: &str =
+                "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const BROKEN: &str =
+                "HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const DENIED: &str =
+                "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            const MOVED: &str = "HTTP/1.1 302 Found\r\nLocation: https://other.example.test/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+            assert!(matches!(exchange(MISSING, |b| b.fetch()).0, Ok(None)));
+            assert!(matches!(
+                exchange(BROKEN, |b| b.fetch()).0,
+                Err(SyncError::Backend(_))
+            ));
+            assert!(matches!(
+                exchange(DENIED, |b| b.fetch()).0,
+                Err(SyncError::Auth(_))
+            ));
+            // Not followed: a second lookup would fail the resolver's assertion.
+            assert!(matches!(
+                exchange(MOVED, |b| b.fetch()).0,
+                Err(SyncError::Backend(_))
+            ));
         }
     }
 }

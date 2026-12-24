@@ -47,6 +47,11 @@ pub fn generate_code(account: &OtpAccount, unix_time_ms: i64) -> Result<OtpCode,
     algorithm::generate_code(account, unix_time_ms)
 }
 
+/// Errors if no code could be generated with these settings.
+pub fn check_code_settings(otp_type: OtpType, digits: u32, period: u32) -> Result<(), CoreError> {
+    algorithm::check_code_settings(otp_type, digits, period)
+}
+
 /// Parse a Google-Authenticator-compatible otpauth:// URI (SPEC.md §URI Format).
 /// Assigns a fresh UUID id and sets created_at/updated_at to `now_ms`.
 pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError> {
@@ -59,7 +64,12 @@ pub fn to_otpauth_uri(account: &OtpAccount) -> String {
 
 /// Parse otpauth-migration://offline?data=... (Google Authenticator export).
 pub fn parse_migration_uri(uri: &str, now_ms: i64) -> Result<Vec<OtpAccount>, CoreError> {
-    migration::parse_migration_uri(uri, now_ms)
+    parse_migration_batch(uri, now_ms).map(|batch| batch.accounts)
+}
+
+/// Like [`parse_migration_uri`], but also tells which QR code of the export this is.
+pub fn parse_migration_batch(uri: &str, now_ms: i64) -> Result<MigrationBatch, CoreError> {
+    migration::parse_migration_batch(uri, now_ms)
 }
 
 /// RFC 4648 base32 validity (case-insensitive, '=' padding optional).

@@ -157,6 +157,35 @@ fn generate_code_hotp_no_mutation() {
     // RFC 4226 counter 0 vector for the standard seed.
 }
 
+#[test]
+fn settings_that_cannot_give_a_code_are_rejected() {
+    let parse = |kind: &str, extra: &str| {
+        parse_otpauth_uri(
+            &format!("otpauth://{kind}/x?secret=JBSWY3DPEHPK3PXP&{extra}"),
+            NOW,
+        )
+    };
+    for extra in ["digits=0", "digits=10"] {
+        assert!(parse("totp", extra).is_err(), "{extra}");
+    }
+    for extra in ["digits=1", "digits=9", "period=1"] {
+        assert!(parse("totp", extra).is_ok(), "{extra}");
+    }
+    // HOTP has no period.
+    assert!(parse("hotp", "period=0").is_ok());
+}
+
+#[test]
+fn a_stored_zero_period_is_written_as_the_30_seconds_it_uses() {
+    let a = make(OtpType::Totp, HashAlgorithm::Sha1, 6, 0, 0, None, "y");
+    let b = parse_otpauth_uri(&to_otpauth_uri(&a), NOW).unwrap();
+    assert_eq!(b.period, 30);
+    assert_eq!(
+        generate_code(&a, 59_000).unwrap(),
+        generate_code(&b, 59_000).unwrap()
+    );
+}
+
 fn make(
     otp_type: OtpType,
     algorithm: HashAlgorithm,
@@ -185,4 +214,31 @@ fn make(
         updated_at: 0,
         deleted_at: None,
     }
+}
+
+#[test]
+fn generate_code_uses_milliseconds_and_the_account_period() {
+    let mut a = make(OtpType::Totp, HashAlgorithm::Sha1, 8, 30, 0, None, "rfc");
+    a.secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into();
+    assert_eq!(generate_code(&a, 59_000).unwrap().code, "94287082");
+    assert_eq!(generate_code(&a, 59_999).unwrap().code, "94287082");
+    a.period = 60;
+    let code = generate_code(&a, 59_000).unwrap();
+    assert_eq!(code.code, "84755224");
+    assert_eq!((code.valid_from, code.valid_until), (0, 60_000));
+}
+
+#[test]
+fn a_zero_period_means_the_default() {
+    let uri = "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=0";
+    assert_eq!(parse_otpauth_uri(uri, 0).unwrap().period, 30);
+}
+
+#[test]
+fn a_secret_in_place_of_the_scheme_is_not_repeated() {
+    let error = parse_otpauth_uri("JBSWY3DPEHPK3PXP:me", 0).unwrap_err();
+    assert!(!error
+        .to_string()
+        .to_uppercase()
+        .contains("JBSWY3DPEHPK3PXP"));
 }
