@@ -970,15 +970,26 @@ fn cmd_code(flag: &Option<String>, args: CodeArgs) -> Result<()> {
 }
 
 fn watch_code(account: &OtpAccount) -> Result<()> {
+    if account.otp_type != OtpType::Totp {
+        bail!("--watch requires a TOTP account; a HOTP code does not change with time");
+    }
     let mut stdout = std::io::stdout();
     loop {
         let now = now_ms();
         let code = otpeek_core::generate_code(account, now)?;
-        let remaining = ((code.valid_until - now) / 1000).max(0);
+        let (remaining, wait) = watch_step(now, code.valid_until);
         write!(stdout, "\r{}  ({remaining:>2}s left) ", code.code)?;
         stdout.flush()?;
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        std::thread::sleep(wait);
     }
+}
+
+/// Seconds left, rounded up, and how long to wait before the next refresh. Codes
+/// change on a whole second, so waking there never leaves an expired code on screen.
+fn watch_step(now_ms: i64, valid_until: i64) -> (i64, std::time::Duration) {
+    let remaining = ((valid_until - now_ms).max(0) + 999) / 1000;
+    let wait = 1000 - now_ms.rem_euclid(1000);
+    (remaining, std::time::Duration::from_millis(wait as u64))
 }
 
 fn cmd_uri(flag: &Option<String>, query: &str) -> Result<()> {
@@ -1543,6 +1554,14 @@ fn cmd_hold_clipboard() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn watch_refreshes_when_the_code_expires() {
+        let ms = std::time::Duration::from_millis;
+        assert_eq!(watch_step(30_000, 60_000), (30, ms(1000)));
+        assert_eq!(watch_step(58_700, 60_000), (2, ms(300)));
+        assert_eq!(watch_step(59_700, 60_000), (1, ms(300)));
+    }
 
     #[test]
     fn merge_import_outlives_a_deletion_from_a_fast_clock() {

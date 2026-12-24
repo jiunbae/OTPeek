@@ -163,6 +163,13 @@ fn hotp_peek_and_advance() {
         .code(2)
         .stdout("");
     otp(&vault)
+        .args(["code", "Example", "--watch"])
+        .timeout(Duration::from_secs(30))
+        .assert()
+        .code(1)
+        .stdout("")
+        .stderr(predicate::str::contains("--watch requires a TOTP account"));
+    otp(&vault)
         .args(["code", "Example", "--advance"])
         .assert()
         .success()
