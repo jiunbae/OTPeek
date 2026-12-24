@@ -82,8 +82,26 @@ otpeek sync now
   from `OTP_WEBDAV_PASSWORD`, the system keystore entry for the URL and
   username, or a prompt. Use `OTPEEK_VAULT_PASSWORD` to supply the separate
   master password in headless use. When the username comes from matching sync
-  settings, the CLI can also use credentials saved by older versions.
+  settings, the CLI can also use credentials saved by older versions, as
+  described below.
 - Run `otpeek sync now` to sync from the CLI.
+- `sync setup` keeps the WebDAV password in the system keystore. Where that is not
+  available, such as a Linux server without Secret Service, it saves only the URL
+  and username and warns you. Supply the password in `OTP_WEBDAV_PASSWORD` for each
+  `otpeek sync now`. Without the variable, sync uses an older password saved
+  for that username if the keystore still has one, or asks in a terminal. Unattended runs also need
+  `OTPEEK_VAULT_PASSWORD` when the keystore is unavailable. Take the values from a
+  secret manager rather than typing them on the command line, where the shell
+  history would keep them.
+- Versions up to 2.0.1 saved the WebDAV password for the URL without the username.
+  The CLI keeps using that entry until `sync setup` saves a password for your
+  username or changes the username or URL. After that it is ignored, even if you
+  change back, and you enter the password again. It is also ignored if there were no
+  sync settings before `sync setup`. The old entry is not deleted. To remove it,
+  look in your keystore for the `otpeek-webdav` entry whose account is exactly the
+  URL; the current ones look like `<length>:<url>:<username>`.
+- If you copy or edit `config.toml` by hand, run `otpeek sync setup` afterwards: the CLI
+  cannot tell whose old entry a hand-made configuration refers to.
 
 ## Path C — No server at all: encrypted backup file
 
