@@ -125,7 +125,7 @@ esac
 
 # An older copy earlier on PATH would keep running instead of this one.
 found="$(command -v "$BIN" 2>/dev/null || true)"
-if [ -n "$found" ] && ! [ "$found" -ef "$dest" ]; then
+if [ -n "$found" ] && [ "$(cd "$(dirname "$found")" && pwd)" != "$BIN_DIR" ]; then
   info "warning: '$BIN' still runs $found. Remove it, or put $BIN_DIR before it on your PATH."
 fi
 }

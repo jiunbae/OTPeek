@@ -71,7 +71,7 @@ jobs:
           shellcheck --severity=warning ../install.sh
 
       - name: Test workspace
-        run: cargo test --locked --workspace
+        run: cargo test --locked --workspace --no-fail-fast
 
       - name: Check committed C# bindings match the FFI library
         run: |
@@ -103,4 +103,4 @@ jobs:
 
       # The CLI is released for Linux and macOS only.
       - name: Test the libraries the Windows app uses
-        run: cargo test --locked -p otpeek-core -p otpeek-vault -p otpeek-sync -p otpeek-ffi
+        run: cargo test --locked --no-fail-fast -p otpeek-core -p otpeek-vault -p otpeek-sync -p otpeek-ffi

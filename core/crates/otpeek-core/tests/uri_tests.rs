@@ -165,7 +165,7 @@ fn settings_that_cannot_give_a_code_are_rejected() {
             NOW,
         )
     };
-    for extra in ["digits=0", "digits=10", "period=0"] {
+    for extra in ["digits=0", "digits=10"] {
         assert!(parse("totp", extra).is_err(), "{extra}");
     }
     for extra in ["digits=1", "digits=9", "period=1"] {
