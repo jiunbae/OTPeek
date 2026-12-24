@@ -215,3 +215,30 @@ fn make(
         deleted_at: None,
     }
 }
+
+#[test]
+fn generate_code_uses_milliseconds_and_the_account_period() {
+    let mut a = make(OtpType::Totp, HashAlgorithm::Sha1, 8, 30, 0, None, "rfc");
+    a.secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ".into();
+    assert_eq!(generate_code(&a, 59_000).unwrap().code, "94287082");
+    assert_eq!(generate_code(&a, 59_999).unwrap().code, "94287082");
+    a.period = 60;
+    let code = generate_code(&a, 59_000).unwrap();
+    assert_eq!(code.code, "84755224");
+    assert_eq!((code.valid_from, code.valid_until), (0, 60_000));
+}
+
+#[test]
+fn a_zero_period_means_the_default() {
+    let uri = "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&period=0";
+    assert_eq!(parse_otpauth_uri(uri, 0).unwrap().period, 30);
+}
+
+#[test]
+fn a_secret_in_place_of_the_scheme_is_not_repeated() {
+    let error = parse_otpauth_uri("JBSWY3DPEHPK3PXP:me", 0).unwrap_err();
+    assert!(!error
+        .to_string()
+        .to_uppercase()
+        .contains("JBSWY3DPEHPK3PXP"));
+}

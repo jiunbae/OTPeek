@@ -21,6 +21,9 @@ fn otp(vault: &Path) -> Command {
     cmd.env("OTPEEK_VAULT", vault)
         .env("OTPEEK_VAULT_PASSWORD", PW)
         .env_remove("OTPEEK_BACKUP_PASSWORD");
+    // Keep the developer's own sync settings out of the tests.
+    let home = vault.parent().expect("vault is in a directory");
+    cmd.env("HOME", home).env("XDG_CONFIG_HOME", home);
     cmd
 }
 
@@ -619,14 +622,11 @@ fn uri_roundtrip() {
 fn sync_status_when_unconfigured() {
     let dir = TempDir::new().unwrap();
     let v = vault_in(&dir);
-    init(&v);
-    // Point config to an isolated dir so a real user config isn't read.
     otp(&v)
-        .env("XDG_CONFIG_HOME", dir.path())
         .args(["sync", "status"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("not configured").or(predicate::str::contains("Sync")));
+        .stdout("Sync not configured\n");
 }
 
 #[test]
@@ -739,6 +739,8 @@ fn restore_does_not_repeat_a_url_with_a_password() {
     for url in [
         "HTTPS://u:url-password@example.invalid/vault",
         "davs://u:url-password@example.invalid/vault",
+        "https:/u:url-password@example.invalid/vault",
+        "example.invalid/vault?token=url-password",
     ] {
         otp(&v)
             .args(["restore", url])
@@ -922,4 +924,153 @@ fn help_describes_commands_and_flags() {
             .success()
             .stdout(predicate::str::contains(expected));
     }
+}
+
+#[test]
+fn removing_a_folder_keeps_its_accounts() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    add_hotp(&v);
+    otp(&v).args(["folder", "add", "Work"]).assert().success();
+    otp(&v)
+        .args(["edit", "Example", "--folder", "Work"])
+        .assert()
+        .success();
+    otp(&v).args(["folder", "rm", "Work"]).assert().success();
+    otp(&v)
+        .args(["code", "Example"])
+        .assert()
+        .success()
+        .stdout("755224\n");
+}
+
+#[test]
+fn import_and_export_do_not_repeat_a_url_with_a_password() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    for command in ["import", "export"] {
+        for url in [
+            "https://u:url-password@example.invalid/vault",
+            "example.invalid/vault?token=url-password",
+        ] {
+            otp(&v)
+                .env("OTPEEK_BACKUP_PASSWORD", PW)
+                .args([command, url])
+                .assert()
+                .failure()
+                .stdout(predicate::str::contains("url-password").not())
+                .stderr(predicate::str::contains("url-password").not());
+        }
+    }
+}
+
+/// Writes config.toml where both macOS and Linux look for it.
+fn write_config(home: &TempDir, text: &str) {
+    for parent in ["Library/Application Support", ""] {
+        let folder = home.path().join(parent).join("otpeek");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("config.toml"), text).unwrap();
+    }
+}
+
+#[test]
+fn sync_settings_are_shown_without_the_url_token() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    let sync = "[sync]\nbackend = \"webdav\"\nuser = \"me\"\nurl = \"https://example.invalid:8443/s/url-token/v?k=url-token";
+    write_config(&dir, &format!("{sync}\"\n"));
+    otp(&v)
+        .args(["sync", "status"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("https://example.invalid:8443"))
+        .stdout(predicate::str::contains("url-token").not());
+    // A missing closing quote must not print the line either.
+    write_config(&dir, &format!("{sync}\n"));
+    otp(&v)
+        .args(["sync", "status"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("config.toml"))
+        .stderr(predicate::str::contains("url-token").not());
+}
+
+/// A vault with one account, and a backup that holds a different one.
+fn vault_and_other_backup(dir: &TempDir) -> (PathBuf, String) {
+    let other = dir.path().join("other.otpvault");
+    init(&other);
+    otp(&other)
+        .args(["add", "otpauth://totp/from-backup?secret=JBSWY3DPEHPK3PXP"])
+        .assert()
+        .success();
+    let backup = dir.path().join("backup.otpvault");
+    let backup = backup.to_str().unwrap().to_string();
+    otp(&other)
+        .env("OTPEEK_BACKUP_PASSWORD", PW)
+        .args(["export", &backup])
+        .assert()
+        .success();
+    let v = vault_in(dir);
+    init(&v);
+    otp(&v)
+        .args(["add", "otpauth://totp/mine?secret=JBSWY3DPEHPK3PXP"])
+        .assert()
+        .success();
+    (v, backup)
+}
+
+#[test]
+fn a_replacing_import_needs_confirmation() {
+    let dir = TempDir::new().unwrap();
+    let (v, backup) = vault_and_other_backup(&dir);
+    let before = std::fs::read(&v).unwrap();
+    let import = |extra: &[&str]| {
+        let mut cmd = otp(&v);
+        cmd.env("OTPEEK_BACKUP_PASSWORD", PW)
+            .args(["import", &backup])
+            .args(extra);
+        cmd
+    };
+    for answer in ["", "n\n"] {
+        import(&[])
+            .write_stdin(answer)
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains("--yes"))
+            .stderr(predicate::str::contains("--merge"));
+        assert_eq!(std::fs::read(&v).unwrap(), before);
+    }
+    import(&["--yes"]).assert().success();
+    otp(&v)
+        .arg("list")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("from-backup"))
+        .stdout(predicate::str::contains("mine").not());
+}
+
+#[test]
+fn a_replacing_import_is_refused_while_sync_is_set_up() {
+    let dir = TempDir::new().unwrap();
+    let (v, backup) = vault_and_other_backup(&dir);
+    write_config(
+        &dir,
+        "[sync]\nbackend = \"webdav\"\nurl = \"https://example.invalid/v\"\nuser = \"me\"\n",
+    );
+    let before = std::fs::read(&v).unwrap();
+    otp(&v)
+        .env("OTPEEK_BACKUP_PASSWORD", PW)
+        .args(["import", &backup, "--yes"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("sync"))
+        .stderr(predicate::str::contains("--merge"));
+    assert_eq!(std::fs::read(&v).unwrap(), before);
+    otp(&v)
+        .env("OTPEEK_BACKUP_PASSWORD", PW)
+        .args(["import", &backup, "--merge"])
+        .assert()
+        .success();
 }

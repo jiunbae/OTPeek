@@ -158,20 +158,23 @@ fn header_length_beyond_file_is_corrupt() {
 
 #[test]
 fn aad_tamper_detected() {
-    // Flipping a byte inside the header region (still structurally valid) must
-    // break AES-GCM authentication of the payload (AAD covers the header).
     let (mut v, vmk) = new_vault_with_account();
     let mut bytes = v.to_bytes(NOW).expect("to_bytes");
-    // The salt base64 lives inside the header JSON; flip a byte well inside it.
-    let idx = 40; // within header bytes (header starts at offset 16)
-    bytes[idx] ^= 0x01;
-    // Must be detected: either the header no longer parses (Corrupt) or GCM
-    // authentication of the payload fails because the AAD changed (WrongKey).
-    match Vault::open_with_key(&bytes, &vmk) {
-        Err(VaultError::WrongKey) | Err(VaultError::Corrupt(_)) => {}
-        Ok(_) => panic!("AAD tamper went undetected"),
-        Err(other) => panic!("unexpected error on AAD tamper: {other:?}"),
-    }
+    // The header stays valid JSON, so only authentication can reject the change.
+    let field = b"\"modifiedAt\":1";
+    let at = bytes.windows(field.len()).position(|w| w == field).unwrap() + field.len() - 1;
+    bytes[at] = b'2';
+    let header_end = 16 + u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    serde_json::from_slice::<serde_json::Value>(&bytes[16..header_end]).unwrap();
+
+    assert!(matches!(
+        Vault::open_with_key(&bytes, &vmk),
+        Err(VaultError::WrongKey)
+    ));
+    assert!(matches!(
+        Vault::open_with_password(&bytes, "test-password-123"),
+        Err(VaultError::WrongPassword)
+    ));
 }
 
 #[test]
@@ -400,6 +403,41 @@ fn import_v1_bad_magic_is_corrupt() {
 }
 
 // -- committed fixture (format stability guard) ----------------------------
+
+#[test]
+fn committed_v2_fixture_keeps_every_setting() {
+    let data = include_bytes!("fixtures/vault-v2.otpvault");
+    let vault = Vault::open_with_password(data, "test-password-123").unwrap();
+    let accounts = &vault.payload().accounts;
+    assert_eq!(accounts.len(), 2);
+
+    let mut totp = sample_account("11111111-1111-4111-8111-111111111111");
+    totp.folder_id = Some("660e8400-e29b-41d4-a716-446655440001".into());
+    totp.is_favorite = true;
+    assert_eq!(accounts[0], totp);
+
+    let mut hotp = sample_account("22222222-2222-4222-8222-222222222222");
+    hotp.otp_type = OtpType::Hotp;
+    hotp.secret = "GEZDGNBVGY3TQOJQ".into();
+    hotp.issuer = Some("Example".into());
+    hotp.account_name = "hotp@example.com".into();
+    hotp.algorithm = HashAlgorithm::Sha256;
+    hotp.digits = 8;
+    hotp.counter = 5;
+    hotp.sort_order = 1;
+    assert_eq!(accounts[1], hotp);
+    assert_eq!(vault.payload().folders[0].name, "Work");
+
+    // The fixture has only the default period, so pin the wire names as well.
+    let mut custom = hotp;
+    custom.period = 60;
+    let wire = serde_json::to_value(&custom).unwrap();
+    assert_eq!(wire["type"], "hotp");
+    assert_eq!(wire["algorithm"], "SHA256");
+    assert_eq!(wire["digits"], 8);
+    assert_eq!(wire["period"], 60);
+    assert_eq!(wire["counter"], 5);
+}
 
 #[test]
 fn opens_committed_v2_fixture() {
