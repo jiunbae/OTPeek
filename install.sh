@@ -103,7 +103,7 @@ info "installed to $dest"
 printf '%s\n' "$version"
 
 case ":$PATH:" in
-  *":$BIN_DIR:"*) : ;;
+  *":$BIN_DIR:"*|*":$BIN_DIR/:"*) : ;;
   *)
     line="export PATH=\"$BIN_DIR:\$PATH\""
     case "${SHELL:-}" in
