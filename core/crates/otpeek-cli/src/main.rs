@@ -1237,9 +1237,11 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
 /// (updated_at is bumped so a later sync doesn't re-delete them via LWW).
 fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, now_ms: i64) -> u32 {
     if !merge {
-        let total = payload.accounts.len() + payload.folders.len();
+        let accounts = payload.accounts.iter().filter(|a| a.deleted_at.is_none());
+        let folders = payload.folders.iter().filter(|f| f.deleted_at.is_none());
+        let live = accounts.count() + folders.count();
         *local = payload;
-        return total as u32;
+        return live as u32;
     }
     let mut imported = 0u32;
     for f in payload.folders {

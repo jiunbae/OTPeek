@@ -852,3 +852,32 @@ fn add_refuses_settings_that_cannot_give_a_code() {
     }
     assert_eq!(std::fs::read(&v).unwrap(), before);
 }
+
+#[test]
+fn replacing_import_does_not_count_deleted_accounts() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    for uri in [
+        "otpauth://totp/gone?secret=JBSWY3DPEHPK3PXP",
+        "otpauth://totp/kept?secret=JBSWY3DPEHPK3PXP",
+    ] {
+        otp(&v).args(["add", uri]).assert().success();
+    }
+    otp(&v).args(["rm", "gone", "--yes"]).assert().success();
+    let backup = dir.path().join("backup.otpvault");
+    let backup = backup.to_str().unwrap();
+    for args in [["export", backup], ["import", backup]] {
+        otp(&v)
+            .env("OTPEEK_BACKUP_PASSWORD", PW)
+            .args(args)
+            .assert()
+            .success();
+    }
+    otp(&v)
+        .env("OTPEEK_BACKUP_PASSWORD", PW)
+        .args(["import", backup])
+        .assert()
+        .success()
+        .stdout("Imported 1 entities\n");
+}
