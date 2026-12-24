@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
 use otpeek_core::{HashAlgorithm, OtpAccount, OtpFolder, OtpType};
-use otpeek_vault::{Vault, VaultError, VaultPayload};
+use otpeek_vault::{next_updated_at, Vault, VaultError, VaultPayload};
 use serde::{Deserialize, Serialize};
 
 const KEYRING_SERVICE: &str = "otpeek";
@@ -1231,7 +1231,7 @@ fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, no
             Some(i) => {
                 if local.folders[i].deleted_at.is_some() {
                     let mut restored = f;
-                    restored.updated_at = now_ms;
+                    restored.updated_at = next_updated_at(local.folders[i].updated_at, now_ms);
                     local.folders[i] = restored;
                     imported += 1;
                 }
@@ -1252,7 +1252,7 @@ fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, no
                     let mut restored = a;
                     // Codes used after the backup was made must not come back.
                     restored.counter = restored.counter.max(local.accounts[i].counter);
-                    restored.updated_at = now_ms;
+                    restored.updated_at = next_updated_at(local.accounts[i].updated_at, now_ms);
                     local.accounts[i] = restored;
                     imported += 1;
                 }
@@ -1539,6 +1539,41 @@ fn cmd_hold_clipboard() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn merge_import_outlives_a_deletion_from_a_fast_clock() {
+        let now = 1_700_000_000_000;
+        let account =
+            otpeek_core::parse_otpauth_uri("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP", now)
+                .unwrap();
+        let folder = OtpFolder {
+            id: "f".into(),
+            name: "F".into(),
+            icon: None,
+            color: None,
+            sort_order: 0,
+            created_at: now,
+            updated_at: now,
+            deleted_at: None,
+        };
+        let backup = VaultPayload {
+            accounts: vec![account],
+            folders: vec![folder],
+        };
+        let deleted = now + 86_400_000;
+        let mut remote = backup.clone();
+        remote.accounts[0].deleted_at = Some(deleted);
+        remote.accounts[0].updated_at = deleted;
+        remote.folders[0].deleted_at = Some(deleted);
+        remote.folders[0].updated_at = deleted;
+
+        let mut local = remote.clone();
+        assert_eq!(apply_import(&mut local, backup, true, now), 2);
+        let (merged, _) = otpeek_sync::SyncEngine::merge(&local, &remote);
+        assert_eq!(merged.accounts[0].deleted_at, None);
+        assert_eq!(merged.accounts[0].secret, "JBSWY3DPEHPK3PXP");
+        assert_eq!(merged.folders[0].deleted_at, None);
+    }
 
     #[test]
     fn webdav_restore_user_prefers_explicit_then_env_then_matching_config() {
