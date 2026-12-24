@@ -686,3 +686,38 @@ fn add_reads_a_uri_from_stdin() {
         .stderr(predicate::str::contains(SECRET).not());
     otp(&v).args(["code", "Stdin"]).assert().success();
 }
+
+#[test]
+fn rejected_values_are_not_repeated_in_errors() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    let mut cases: Vec<Vec<String>> = [
+        "otpauth://totp/x?digits=6?secret=",
+        "otpauth://totp/x?period=30;secret=",
+        "otpauth://totp/x?counter=0;secret=",
+        "otpauth://totp/x?algorithm=SHA1;secret=",
+        "otpauth://",
+    ]
+    .iter()
+    .map(|prefix| vec!["add".into(), format!("{prefix}{SECRET}")])
+    .collect();
+    cases.push(
+        [
+            "add",
+            "--account",
+            "a",
+            "--secret",
+            SECRET,
+            "--algorithm",
+            SECRET,
+        ]
+        .map(String::from)
+        .to_vec(),
+    );
+    for args in cases {
+        let output = otp(&v).args(&args).assert().failure().code(1);
+        let stderr = String::from_utf8_lossy(&output.get_output().stderr).to_uppercase();
+        assert!(!stderr.contains(SECRET), "{args:?}: {stderr}");
+    }
+}

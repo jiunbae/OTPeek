@@ -471,7 +471,7 @@ fn parse_algorithm(s: Option<&str>) -> Result<HashAlgorithm> {
             "sha1" => Ok(HashAlgorithm::Sha1),
             "sha256" => Ok(HashAlgorithm::Sha256),
             "sha512" => Ok(HashAlgorithm::Sha512),
-            other => bail!("unknown algorithm '{other}' (expected sha1|sha256|sha512)"),
+            _ => bail!("unknown algorithm (expected sha1|sha256|sha512)"),
         },
     }
 }

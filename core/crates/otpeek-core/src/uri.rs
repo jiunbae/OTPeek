@@ -55,9 +55,9 @@ fn parse_algorithm(value: &str) -> Result<HashAlgorithm, CoreError> {
         "SHA1" => Ok(HashAlgorithm::Sha1),
         "SHA256" => Ok(HashAlgorithm::Sha256),
         "SHA512" => Ok(HashAlgorithm::Sha512),
-        other => Err(CoreError::InvalidParameter(format!(
-            "unsupported algorithm: {other}"
-        ))),
+        _ => Err(CoreError::InvalidParameter(
+            "unsupported algorithm (expected SHA1, SHA256 or SHA512)".to_string(),
+        )),
     }
 }
 
@@ -90,11 +90,10 @@ pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError
     let otp_type = match parsed.host_str().map(|h| h.to_ascii_lowercase()).as_deref() {
         Some("totp") => OtpType::Totp,
         Some("hotp") => OtpType::Hotp,
-        other => {
-            return Err(CoreError::InvalidUri(format!(
-                "unknown otp type: {}",
-                other.unwrap_or("<none>")
-            )))
+        _ => {
+            return Err(CoreError::InvalidUri(
+                "unknown otp type (expected totp or hotp)".to_string(),
+            ))
         }
     };
 
@@ -122,17 +121,17 @@ pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError
             "digits" => {
                 digits = value
                     .parse()
-                    .map_err(|_| CoreError::InvalidParameter(format!("invalid digits: {value}")))?
+                    .map_err(|_| CoreError::InvalidParameter("invalid digits".to_string()))?
             }
             "period" => {
                 period = value
                     .parse()
-                    .map_err(|_| CoreError::InvalidParameter(format!("invalid period: {value}")))?
+                    .map_err(|_| CoreError::InvalidParameter("invalid period".to_string()))?
             }
             "counter" => {
                 counter = value
                     .parse()
-                    .map_err(|_| CoreError::InvalidParameter(format!("invalid counter: {value}")))?
+                    .map_err(|_| CoreError::InvalidParameter("invalid counter".to_string()))?
             }
             _ => {}
         }
