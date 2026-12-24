@@ -114,8 +114,15 @@ curl -fsSL https://raw.githubusercontent.com/jiunbae/OTPeek/main/install.sh | sh
 
 The installer checks the release archive's SHA-256 checksum before extracting
 it and requires `sha256sum` or `shasum`. It installs `otpeek` into
-`~/.local/bin` (override with `OTPEEK_BIN_DIR`; pin a version
-with `OTPEEK_VERSION=v2.0.1`). On Linux the binary needs `libdbus-1` (keystore) and
+`~/.local/bin` (override with `OTPEEK_BIN_DIR`). Run it again to update. To pin
+a version or roll back, set `OTPEEK_VERSION` to a release tag on the `sh` side of
+the pipe:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jiunbae/OTPeek/main/install.sh | OTPEEK_VERSION=v2.1.1 sh
+```
+
+On Linux the binary needs `libdbus-1` (keystore) and
 `libxcb` (clipboard) at runtime — present on any desktop install; on a headless box
 `sudo apt-get install -y libdbus-1-3 libxcb1`.
 

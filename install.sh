@@ -79,19 +79,40 @@ src="$tmp/${BIN}-${target}/${BIN}"
 [ -n "${src:-}" ] && [ -f "$src" ] || err "binary '$BIN' not found in archive"
 
 mkdir -p "$BIN_DIR"
-if install -m 0755 "$src" "$BIN_DIR/$BIN" 2>/dev/null; then
-  :
-else
-  cp "$src" "$BIN_DIR/$BIN" && chmod 0755 "$BIN_DIR/$BIN"
-fi
+dest="$BIN_DIR/$BIN"
+[ ! -d "$dest" ] || err "$dest is a directory"
 
-info "installed to $BIN_DIR/$BIN"
-"$BIN_DIR/$BIN" --version 2>/dev/null || true
+# Stage next to the destination and rename, so a failed write or a binary that
+# cannot start leaves an existing install untouched.
+staged="$(mktemp "$BIN_DIR/.$BIN.XXXXXX")" || err "cannot write to $BIN_DIR"
+trap 'rm -rf "$tmp" "$staged"' EXIT INT TERM
+cp "$src" "$staged" && chmod 0755 "$staged" || err "could not write to $BIN_DIR"
+version="$("$staged" --version 2>&1)" || {
+  [ "$os" != Linux ] || info "on Linux it needs libdbus-1, libxcb and glibc 2.34 or newer"
+  err "the downloaded binary does not run, nothing was installed: $version"
+}
+mv -f "$staged" "$dest" || err "could not replace $dest"
+
+info "installed to $dest"
+printf '%s\n' "$version"
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) : ;;
   *)
-    info "note: $BIN_DIR is not on your PATH. Add it, e.g.:"
-    info "  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.profile && exec \$SHELL"
+    line="export PATH=\"$BIN_DIR:\$PATH\""
+    case "${SHELL:-}" in
+      */zsh) hint="echo '$line' >> ${ZDOTDIR:-$HOME}/.zshrc" ;;
+      */fish) hint="fish_add_path '$BIN_DIR'" ;;
+      */bash)
+        rc="$HOME/.bashrc"
+        if [ "$os" = Darwin ]; then
+          rc="$HOME/.profile"
+          [ ! -f "$HOME/.bash_profile" ] || rc="$HOME/.bash_profile"
+        fi
+        hint="echo '$line' >> $rc" ;;
+      *) hint="echo '$line' >> $HOME/.profile" ;;
+    esac
+    info "note: $BIN_DIR is not on your PATH. Add it, then open a new terminal:"
+    info "  $hint"
     ;;
 esac
