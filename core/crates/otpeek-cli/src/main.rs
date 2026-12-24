@@ -63,9 +63,11 @@ enum Command {
         #[arg(long = "password-stdin")]
         password_stdin: bool,
     },
-    /// Import a backup (v2 by default, or legacy v1 with --legacy).
+    /// Import a backup (v2 by default, or legacy v1 with --legacy). Replaces the
+    /// whole vault unless --merge is given.
     Import {
         file: String,
+        /// Add the backup's accounts to the vault instead of replacing it.
         #[arg(long)]
         merge: bool,
         #[arg(long)]
@@ -242,7 +244,7 @@ struct Config {
     sync: Option<SyncConfig>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct SyncConfig {
     backend: String,
     url: String,
@@ -370,8 +372,32 @@ fn write_config(cfg: &Config) -> Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let text = toml::to_string_pretty(cfg).context("serializing config")?;
-    std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+    replace_file(&path, &text).with_context(|| format!("writing {}", path.display()))
+}
+
+/// Replaces the file in one step, so an interrupted write cannot leave it empty and
+/// a run at the same time never reads half of it. Follows a symlinked config.
+fn replace_file(path: &Path, text: &str) -> Result<()> {
+    let target = match path.canonicalize() {
+        Ok(target) => target,
+        // A link whose target does not exist yet: let the system create the target.
+        Err(_) if path.is_symlink() => return Ok(std::fs::write(path, text)?),
+        Err(_) => path.to_path_buf(),
+    };
+    let dir = target.parent().context("no parent directory")?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    tmp.write_all(text.as_bytes())?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(&target)?;
     Ok(())
+}
+
+/// The config to write once `used` turned out to have an entry of its own, or None
+/// if `sync setup` has changed the settings since they were read.
+fn with_own_entry_marker(current: Config, used: &SyncConfig) -> Option<Config> {
+    let mut sync = current.sync.filter(|now| now == used)?;
+    sync.ignore_url_only_password = true;
+    Some(Config { sync: Some(sync) })
 }
 
 // ---------------------------------------------------------------------------
@@ -444,6 +470,15 @@ fn open_password(prompt: &str, hint: &str) -> Result<String> {
     ask_password(prompt, hint)
 }
 
+/// A new password protects a new vault or backup, so an empty one is always a mistake,
+/// such as a secret manager that printed nothing.
+fn not_empty(pw: String, name: &str) -> Result<String> {
+    if pw.is_empty() {
+        bail!("the {name} password is empty");
+    }
+    Ok(pw)
+}
+
 /// A brand-new master password (init): env fallback for headless use, else
 /// prompt twice and confirm.
 fn new_master_password() -> Result<String> {
@@ -451,7 +486,7 @@ fn new_master_password() -> Result<String> {
         return Ok(p);
     }
     const HINT: &str = "set $OTPEEK_VAULT_PASSWORD";
-    let pw = ask_password("New master password: ", HINT)?;
+    let pw = not_empty(ask_password("New master password: ", HINT)?, "master")?;
     let confirm = ask_password("Confirm master password: ", HINT)?;
     if pw != confirm {
         bail!("passwords do not match");
@@ -793,16 +828,20 @@ fn cmd_add(flag: &Option<String>, args: AddArgs) -> Result<()> {
 fn cmd_list(flag: &Option<String>, args: ListArgs) -> Result<()> {
     let session = open_session(flag)?;
     let payload = session.vault.payload();
-    let mut accounts = live_accounts_sorted(payload);
+    // Number the rows before filtering: `code`, `edit` and `rm` count in the full list.
+    let mut accounts: Vec<(usize, OtpAccount)> = (1..).zip(live_accounts_sorted(payload)).collect();
 
     if let Some(folder_name) = &args.folder {
         let fid = find_folder_id_by_name(payload, folder_name)
             .ok_or_else(|| anyhow!("no folder named '{folder_name}'"))?;
-        accounts.retain(|a| a.folder_id.as_deref() == Some(fid.as_str()));
+        accounts.retain(|(_, a)| a.folder_id.as_deref() == Some(fid.as_str()));
     }
 
     if args.json {
-        let metadata: Vec<_> = accounts.iter().map(AccountMetadata::from).collect();
+        let metadata: Vec<_> = accounts
+            .iter()
+            .map(|(_, a)| AccountMetadata::from(a))
+            .collect();
         println!("{}", serde_json::to_string_pretty(&metadata)?);
         return Ok(());
     }
@@ -815,7 +854,7 @@ fn cmd_list(flag: &Option<String>, args: ListArgs) -> Result<()> {
 
     let mut table = comfy_table::Table::new();
     table.set_header(vec!["#", "Issuer", "Account", "Folder", "Fav"]);
-    for (i, a) in accounts.iter().enumerate() {
+    for (number, a) in &accounts {
         let folder = a
             .folder_id
             .as_ref()
@@ -823,7 +862,7 @@ fn cmd_list(flag: &Option<String>, args: ListArgs) -> Result<()> {
             .cloned()
             .unwrap_or_default();
         table.add_row(vec![
-            (i + 1).to_string(),
+            number.to_string(),
             a.issuer.clone().unwrap_or_default(),
             a.account_name.clone(),
             folder,
@@ -1086,12 +1125,12 @@ fn cmd_folder(flag: &Option<String>, action: FolderCmd) -> Result<()> {
 fn cmd_export(flag: &Option<String>, file: &str, password_stdin: bool) -> Result<()> {
     let session = open_session(flag)?;
     let pw = if password_stdin {
-        read_stdin_line()?
+        not_empty(read_stdin_line()?, "backup")?
     } else if let Some(pw) = env_backup_password() {
         pw
     } else {
         const HINT: &str = "set $OTPEEK_BACKUP_PASSWORD or use --password-stdin";
-        let pw = ask_password("Backup password: ", HINT)?;
+        let pw = not_empty(ask_password("Backup password: ", HINT)?, "backup")?;
         let confirm = ask_password("Confirm backup password: ", HINT)?;
         if pw != confirm {
             bail!("passwords do not match");
@@ -1255,9 +1294,13 @@ fn build_backend(sc: &SyncConfig) -> Result<Box<dyn otpeek_sync::SyncBackend>> {
             if own_entry && !sc.ignore_url_only_password {
                 // Versions 2.1.0 and 2.1.1 could change the username without leaving
                 // a marker. Best effort: sync itself does not depend on it.
-                let mut sync = sc.clone();
-                sync.ignore_url_only_password = true;
-                let _ = write_config(&Config { sync: Some(sync) });
+                // The keystore may have waited for the user, so read the settings again.
+                if let Some(cfg) = read_config()
+                    .ok()
+                    .and_then(|cfg| with_own_entry_marker(cfg, sc))
+                {
+                    let _ = write_config(&cfg);
+                }
             }
             Ok(Box::new(otpeek_sync::webdav::WebDavBackend::new(
                 sc.url.clone(),
@@ -1343,7 +1386,7 @@ fn cmd_passwd(flag: &Option<String>) -> Result<()> {
         p
     } else {
         const HINT: &str = "set $OTPEEK_NEW_PASSWORD";
-        let pw = ask_password("New master password: ", HINT)?;
+        let pw = not_empty(ask_password("New master password: ", HINT)?, "master")?;
         let confirm = ask_password("Confirm new master password: ", HINT)?;
         if pw != confirm {
             bail!("passwords do not match");
@@ -1528,6 +1571,42 @@ mod tests {
             Err(keyring::Error::NoEntry)
         });
         assert_eq!(allowed(&fresh), ("alice".into(), Refuse));
+    }
+
+    #[test]
+    fn marking_an_own_entry_keeps_settings_changed_meanwhile() {
+        let sync = |user: &str| SyncConfig {
+            backend: "webdav".into(),
+            url: "https://example.test/vault.otpvault".into(),
+            user: user.into(),
+            ignore_url_only_password: false,
+        };
+        let config = |user| Config {
+            sync: Some(sync(user)),
+        };
+        let marked = with_own_entry_marker(config("alice"), &sync("alice")).unwrap();
+        assert!(marked.sync.unwrap().ignore_url_only_password);
+        assert!(with_own_entry_marker(config("bob"), &sync("alice")).is_none());
+        assert!(with_own_entry_marker(Config::default(), &sync("alice")).is_none());
+    }
+
+    #[test]
+    fn replacing_the_config_leaves_no_other_file() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("config.toml");
+        replace_file(&path, "old").unwrap();
+        replace_file(&path, "new").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+        #[cfg(unix)]
+        {
+            let link = dir.path().join("link.toml");
+            std::os::unix::fs::symlink(&path, &link).unwrap();
+            replace_file(&link, "through the link").unwrap();
+            assert!(link.is_symlink());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "through the link");
+        }
     }
 
     #[test]
