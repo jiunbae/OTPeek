@@ -47,6 +47,11 @@ pub fn generate_code(account: &OtpAccount, unix_time_ms: i64) -> Result<OtpCode,
     algorithm::generate_code(account, unix_time_ms)
 }
 
+/// Errors if no code could be generated with these settings.
+pub fn check_code_settings(otp_type: OtpType, digits: u32, period: u32) -> Result<(), CoreError> {
+    algorithm::check_code_settings(otp_type, digits, period)
+}
+
 /// Parse a Google-Authenticator-compatible otpauth:// URI (SPEC.md §URI Format).
 /// Assigns a fresh UUID id and sets created_at/updated_at to `now_ms`.
 pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError> {

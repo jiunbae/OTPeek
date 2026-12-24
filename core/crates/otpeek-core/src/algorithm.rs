@@ -28,6 +28,21 @@ fn compute_hmac(algorithm: HashAlgorithm, key: &[u8], msg: &[u8]) -> Result<Vec<
     }
 }
 
+/// Check that codes can be generated with these settings, before they are stored.
+pub fn check_code_settings(otp_type: OtpType, digits: u32, period: u32) -> Result<(), CoreError> {
+    if !(1..=9).contains(&digits) {
+        return Err(CoreError::InvalidParameter(format!(
+            "digits must be between 1 and 9, got {digits}"
+        )));
+    }
+    if otp_type == OtpType::Totp && period == 0 {
+        return Err(CoreError::InvalidParameter(
+            "period must be greater than 0".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 /// RFC 4226 dynamic truncation: offset from the last byte, 31-bit extraction,
 /// modulo 10^digits, zero-padded to `digits` characters.
 fn dynamic_truncate(hmac: &[u8], digits: u32) -> Result<String, CoreError> {

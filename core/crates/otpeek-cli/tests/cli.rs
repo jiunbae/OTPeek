@@ -828,3 +828,20 @@ fn edits_and_deletions_are_newer_than_records_from_a_fast_clock() {
     otp(&v).args(["folder", "rm", "Work"]).assert().success();
     assert_eq!(times(&open()), (future + 1, future + 2, future + 1));
 }
+
+#[test]
+fn add_refuses_settings_that_cannot_give_a_code() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    let before = std::fs::read(&v).unwrap();
+    for (option, value) in [("--digits", "0"), ("--digits", "10"), ("--period", "0")] {
+        otp(&v)
+            .args(["add", "--account", "x", "--secret", SECRET, option, value])
+            .assert()
+            .code(1)
+            .stdout("")
+            .stderr(predicate::str::contains(&option[2..]));
+    }
+    assert_eq!(std::fs::read(&v).unwrap(), before);
+}

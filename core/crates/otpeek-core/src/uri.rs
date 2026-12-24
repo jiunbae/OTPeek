@@ -1,6 +1,7 @@
 //! otpauth:// URI parsing and serialization (Google Authenticator compatible).
 //! See docs/SPEC.md §URI Format.
 
+use crate::algorithm::check_code_settings;
 use crate::base32;
 use crate::types::{HashAlgorithm, OtpAccount, OtpType};
 use crate::CoreError;
@@ -139,6 +140,7 @@ pub fn parse_otpauth_uri(uri: &str, now_ms: i64) -> Result<OtpAccount, CoreError
 
     let secret = secret.ok_or_else(|| CoreError::InvalidUri("missing secret".to_string()))?;
     let secret = base32::normalize_secret(&secret)?;
+    check_code_settings(otp_type, digits, period)?;
 
     // issuer query parameter takes precedence over the label prefix.
     let issuer = issuer_param.or(label_issuer);
@@ -194,7 +196,15 @@ pub fn to_otpauth_uri(account: &OtpAccount) -> String {
     params.push(format!("algorithm={}", algorithm_str(account.algorithm)));
     params.push(format!("digits={}", account.digits));
     match account.otp_type {
-        OtpType::Totp => params.push(format!("period={}", account.period)),
+        // A stored period of 0 works as 30 seconds; other apps do not know that.
+        OtpType::Totp => params.push(format!(
+            "period={}",
+            if account.period == 0 {
+                30
+            } else {
+                account.period
+            }
+        )),
         OtpType::Hotp => params.push(format!("counter={}", account.counter)),
     }
 

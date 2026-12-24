@@ -157,6 +157,35 @@ fn generate_code_hotp_no_mutation() {
     // RFC 4226 counter 0 vector for the standard seed.
 }
 
+#[test]
+fn settings_that_cannot_give_a_code_are_rejected() {
+    let parse = |kind: &str, extra: &str| {
+        parse_otpauth_uri(
+            &format!("otpauth://{kind}/x?secret=JBSWY3DPEHPK3PXP&{extra}"),
+            NOW,
+        )
+    };
+    for extra in ["digits=0", "digits=10", "period=0"] {
+        assert!(parse("totp", extra).is_err(), "{extra}");
+    }
+    for extra in ["digits=1", "digits=9", "period=1"] {
+        assert!(parse("totp", extra).is_ok(), "{extra}");
+    }
+    // HOTP has no period.
+    assert!(parse("hotp", "period=0").is_ok());
+}
+
+#[test]
+fn a_stored_zero_period_is_written_as_the_30_seconds_it_uses() {
+    let a = make(OtpType::Totp, HashAlgorithm::Sha1, 6, 0, 0, None, "y");
+    let b = parse_otpauth_uri(&to_otpauth_uri(&a), NOW).unwrap();
+    assert_eq!(b.period, 30);
+    assert_eq!(
+        generate_code(&a, 59_000).unwrap(),
+        generate_code(&b, 59_000).unwrap()
+    );
+}
+
 fn make(
     otp_type: OtpType,
     algorithm: HashAlgorithm,

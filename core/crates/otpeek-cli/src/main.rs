@@ -826,6 +826,14 @@ fn cmd_add(flag: &Option<String>, args: AddArgs) -> Result<()> {
     };
     let secret = otpeek_core::normalize_secret(&secret_raw)?;
     let algorithm = parse_algorithm(args.algorithm.as_deref())?;
+    let otp_type = if args.hotp {
+        OtpType::Hotp
+    } else {
+        OtpType::Totp
+    };
+    let digits = args.digits.unwrap_or(6);
+    let period = args.period.unwrap_or(30);
+    otpeek_core::check_code_settings(otp_type, digits, period)?;
     let sort_order = next_sort_order(
         session
             .vault
@@ -837,17 +845,13 @@ fn cmd_add(flag: &Option<String>, args: AddArgs) -> Result<()> {
 
     let account = OtpAccount {
         id: uuid_new(),
-        otp_type: if args.hotp {
-            OtpType::Hotp
-        } else {
-            OtpType::Totp
-        },
+        otp_type,
         secret,
         issuer: args.issuer,
         account_name,
         algorithm,
-        digits: args.digits.unwrap_or(6),
-        period: args.period.unwrap_or(30),
+        digits,
+        period,
         counter: 0,
         folder_id: None,
         is_favorite: false,
