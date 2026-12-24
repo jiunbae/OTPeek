@@ -31,6 +31,12 @@ struct OtpeekApp: App {
     }
     #endif
 
+    #if os(iOS)
+    init() {
+        PrivacyCover.shared.start()
+    }
+    #endif
+
     var body: some Scene {
         #if os(macOS)
         WindowGroup("OTPeek", id: DockIconController.mainWindowGroupID) {
