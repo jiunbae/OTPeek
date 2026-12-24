@@ -566,7 +566,7 @@ impl OtpClient {
             if core.created_at == 0 {
                 core.created_at = slot.created_at;
             }
-            core.updated_at = now;
+            core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
             *slot = core.clone();
             Ok(core.into())
         })
@@ -584,7 +584,7 @@ impl OtpClient {
             match existing {
                 Some(a) => {
                     a.deleted_at = Some(now);
-                    a.updated_at = now;
+                    a.updated_at = otpeek_vault::next_updated_at(a.updated_at, now);
                 }
                 None => return Err(OtpError::NotFound { id }),
             }
@@ -646,7 +646,7 @@ impl OtpClient {
             if core.created_at == 0 {
                 core.created_at = slot.created_at;
             }
-            core.updated_at = now;
+            core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
             *slot = core.clone();
             Ok(core.into())
         })
@@ -664,14 +664,14 @@ impl OtpClient {
             match existing {
                 Some(f) => {
                     f.deleted_at = Some(now);
-                    f.updated_at = now;
+                    f.updated_at = otpeek_vault::next_updated_at(f.updated_at, now);
                 }
                 None => return Err(OtpError::NotFound { id }),
             }
             for a in payload.accounts.iter_mut() {
                 if a.folder_id.as_deref() == Some(id.as_str()) {
                     a.folder_id = None;
-                    a.updated_at = now;
+                    a.updated_at = otpeek_vault::next_updated_at(a.updated_at, now);
                 }
             }
             Ok(())
@@ -875,7 +875,8 @@ impl OtpClient {
                     .position(|existing| existing.id == folder.id)
                 {
                     Some(i) if local.folders[i].deleted_at.is_some() => {
-                        folder.updated_at = now.max(local.folders[i].updated_at.saturating_add(1));
+                        folder.updated_at =
+                            otpeek_vault::next_updated_at(local.folders[i].updated_at, now);
                         local.folders[i] = folder;
                     }
                     Some(_) => continue,
@@ -894,7 +895,7 @@ impl OtpClient {
                 {
                     Some(i) if local.accounts[i].deleted_at.is_some() => {
                         account.updated_at =
-                            now.max(local.accounts[i].updated_at.saturating_add(1));
+                            otpeek_vault::next_updated_at(local.accounts[i].updated_at, now);
                         // Codes used after the backup was made must not come back.
                         account.counter = account.counter.max(local.accounts[i].counter);
                         local.accounts[i] = account;
@@ -1059,6 +1060,30 @@ mod tests {
         let stored = client.get_account(account.id).unwrap();
         assert_eq!(stored.updated_at, i64::MAX);
         assert_eq!(stored.counter, u64::MAX);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn changes_are_newer_than_a_record_from_a_fast_clock() {
+        let (directory, client) = client();
+        let id = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0).id;
+        let future = now_ms() + 86_400_000;
+        client
+            .mutate(now_ms(), |vault| {
+                vault.payload_mut().accounts[0].updated_at = future;
+                Ok(())
+            })
+            .unwrap();
+        let account = client.get_account(id.clone()).unwrap();
+        assert_eq!(
+            client.update_account(account).unwrap().updated_at,
+            future + 1
+        );
+        client.delete_account(id).unwrap();
+        assert_eq!(
+            client.lock().vault.payload().accounts[0].updated_at,
+            future + 2
+        );
         std::fs::remove_dir_all(directory).unwrap();
     }
 

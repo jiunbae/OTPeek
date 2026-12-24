@@ -1033,7 +1033,7 @@ fn cmd_rm(flag: &Option<String>, query: &str, yes: bool) -> Result<()> {
         .find(|a| a.id == id && a.deleted_at.is_none())
     {
         a.deleted_at = Some(now);
-        a.updated_at = now;
+        a.updated_at = next_updated_at(a.updated_at, now);
     }
     session.save()?;
     println!("Deleted {label}");
@@ -1090,7 +1090,7 @@ fn cmd_edit(flag: &Option<String>, args: EditArgs) -> Result<()> {
     if args.no_favorite {
         account.is_favorite = false;
     }
-    account.updated_at = now;
+    account.updated_at = next_updated_at(account.updated_at, now);
 
     session.save()?;
     println!("Updated account");
@@ -1146,12 +1146,12 @@ fn cmd_folder(flag: &Option<String>, action: FolderCmd) -> Result<()> {
                 .find(|f| f.id == id && f.deleted_at.is_none())
             {
                 f.deleted_at = Some(now);
-                f.updated_at = now;
+                f.updated_at = next_updated_at(f.updated_at, now);
             }
             for a in payload.accounts.iter_mut() {
                 if a.folder_id.as_deref() == Some(id.as_str()) {
                     a.folder_id = None;
-                    a.updated_at = now;
+                    a.updated_at = next_updated_at(a.updated_at, now);
                 }
             }
             session.save()?;

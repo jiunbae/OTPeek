@@ -788,3 +788,43 @@ fn merge_import_keeps_the_counter_of_a_deleted_hotp_account() {
         .success()
         .stdout("359152\n");
 }
+
+#[test]
+fn edits_and_deletions_are_newer_than_records_from_a_fast_clock() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    for uri in [
+        "otpauth://totp/gone?secret=JBSWY3DPEHPK3PXP",
+        "otpauth://totp/kept?secret=JBSWY3DPEHPK3PXP",
+    ] {
+        otp(&v).args(["add", uri]).assert().success();
+    }
+    otp(&v).args(["folder", "add", "Work"]).assert().success();
+
+    let open = || otpeek_vault::Vault::open_with_password(&std::fs::read(&v).unwrap(), PW).unwrap();
+    let future = 4_000_000_000_000; // year 2096
+    let mut vault = open();
+    for account in &mut vault.payload_mut().accounts {
+        account.updated_at = future;
+    }
+    vault.payload_mut().folders[0].updated_at = future;
+    vault.save_to_file(&v, future).unwrap();
+
+    otp(&v).args(["rm", "gone", "--yes"]).assert().success();
+    otp(&v)
+        .args(["edit", "kept", "--folder", "Work"])
+        .assert()
+        .success();
+    let times = |vault: &otpeek_vault::Vault| {
+        let payload = vault.payload();
+        (
+            payload.accounts[0].updated_at,
+            payload.accounts[1].updated_at,
+            payload.folders[0].updated_at,
+        )
+    };
+    assert_eq!(times(&open()), (future + 1, future + 1, future));
+    otp(&v).args(["folder", "rm", "Work"]).assert().success();
+    assert_eq!(times(&open()), (future + 1, future + 2, future + 1));
+}
