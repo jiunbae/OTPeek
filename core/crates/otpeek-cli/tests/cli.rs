@@ -334,6 +334,37 @@ fn folder_lifecycle() {
 }
 
 #[test]
+fn numbers_in_a_folder_listing_select_the_same_account() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    otp(&v).args(["folder", "add", "Work"]).assert().success();
+    for issuer in ["Home", "Office"] {
+        otp(&v)
+            .args(["add", "--issuer", issuer, "--account", "a"])
+            .args(["--secret", SECRET])
+            .assert()
+            .success();
+    }
+    otp(&v)
+        .args(["edit", "Office", "--folder", "Work"])
+        .assert()
+        .success();
+
+    let out = otp(&v).args(["list", "--folder", "Work"]).output().unwrap();
+    let table = String::from_utf8(out.stdout).unwrap();
+    let row = table.lines().find(|l| l.contains("Office")).unwrap();
+    let number: String = row.chars().filter(char::is_ascii_digit).collect();
+    otp(&v).args(["rm", &number, "--yes"]).assert().success();
+
+    otp(&v)
+        .arg("list")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Home").and(predicate::str::contains("Office").not()));
+}
+
+#[test]
 fn ambiguous_query_exits_2() {
     let dir = TempDir::new().unwrap();
     let v = vault_in(&dir);
@@ -481,6 +512,24 @@ fn export_then_import_roundtrip() {
         .assert()
         .success()
         .stdout(predicate::str::contains("Acme"));
+}
+
+#[test]
+fn export_refuses_an_empty_password() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    let backup = dir.path().join("backup.otpvault");
+    for input in ["", "\n"] {
+        otp(&v)
+            .args(["export", backup.to_str().unwrap(), "--password-stdin"])
+            .write_stdin(input)
+            .assert()
+            .failure()
+            .code(1)
+            .stderr(predicate::str::contains("backup password is empty"));
+    }
+    assert!(!backup.exists(), "no backup is written");
 }
 
 #[test]
