@@ -420,11 +420,15 @@ fn with_own_entry_marker(current: Config, used: &SyncConfig) -> Option<Config> {
 // Time / misc helpers
 // ---------------------------------------------------------------------------
 
-fn now_ms() -> i64 {
-    SystemTime::now()
+fn now_ms() -> Result<i64> {
+    epoch_ms(SystemTime::now())
+}
+
+fn epoch_ms(time: SystemTime) -> Result<i64> {
+    let elapsed = time
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+        .map_err(|_| anyhow!("the system clock is set to a time before 1970; correct it first"))?;
+    Ok(elapsed.as_millis() as i64)
 }
 
 fn uuid_new() -> String {
@@ -643,7 +647,7 @@ struct Session {
 
 impl Session {
     fn save(&mut self) -> Result<()> {
-        self.vault.save_to_file(&self.path, now_ms())?;
+        self.vault.save_to_file(&self.path, now_ms()?)?;
         Ok(())
     }
 }
@@ -778,7 +782,7 @@ fn cmd_init(flag: &Option<String>) -> Result<()> {
     }
     let pw = new_master_password()?;
     let mut vault = Vault::create(&pw)?;
-    vault.save_to_file(&path, now_ms())?;
+    vault.save_to_file(&path, now_ms()?)?;
     keyring_store_vmk(&path, &vault.vmk());
     println!("Created vault at {}", path.display());
     Ok(())
@@ -786,7 +790,7 @@ fn cmd_init(flag: &Option<String>) -> Result<()> {
 
 fn cmd_add(flag: &Option<String>, args: AddArgs) -> Result<()> {
     let mut session = open_session(flag)?;
-    let now = now_ms();
+    let now = now_ms()?;
 
     if let Some(uri) = args.uri {
         let uri = if uri == "-" { read_stdin_uri()? } else { uri };
@@ -930,7 +934,7 @@ fn cmd_code(flag: &Option<String>, args: CodeArgs) -> Result<()> {
         return watch_code(account);
     }
 
-    let now = now_ms();
+    let now = now_ms()?;
     let code = if args.advance {
         if account.otp_type != OtpType::Hotp {
             bail!("--advance requires a HOTP account");
@@ -975,7 +979,7 @@ fn watch_code(account: &OtpAccount) -> Result<()> {
     }
     let mut stdout = std::io::stdout();
     loop {
-        let now = now_ms();
+        let now = now_ms()?;
         let code = otpeek_core::generate_code(account, now)?;
         let (remaining, wait) = watch_step(now, code.valid_until);
         write!(stdout, "\r{}  ({remaining:>2}s left) ", code.code)?;
@@ -1039,7 +1043,7 @@ fn cmd_rm(flag: &Option<String>, query: &str, yes: bool) -> Result<()> {
         }
     }
 
-    let now = now_ms();
+    let now = now_ms()?;
     if let Some(a) = session
         .vault
         .payload_mut()
@@ -1079,7 +1083,7 @@ fn cmd_edit(flag: &Option<String>, args: EditArgs) -> Result<()> {
         _ => None,
     };
 
-    let now = now_ms();
+    let now = now_ms()?;
     let account = session
         .vault
         .payload_mut()
@@ -1131,7 +1135,7 @@ fn cmd_folder(flag: &Option<String>, action: FolderCmd) -> Result<()> {
             if find_folder_id_by_name(session.vault.payload(), &name).is_some() {
                 bail!("folder '{name}' already exists");
             }
-            let now = now_ms();
+            let now = now_ms()?;
             let sort_order =
                 next_sort_order(session.vault.payload().folders.iter().map(|f| f.sort_order));
             let folder = OtpFolder {
@@ -1153,7 +1157,7 @@ fn cmd_folder(flag: &Option<String>, action: FolderCmd) -> Result<()> {
             let mut session = open_session(flag)?;
             let id = find_folder_id_by_name(session.vault.payload(), &name)
                 .ok_or_else(|| anyhow!("no folder named '{name}'"))?;
-            let now = now_ms();
+            let now = now_ms()?;
             let payload = session.vault.payload_mut();
             if let Some(f) = payload
                 .folders
@@ -1196,7 +1200,7 @@ fn cmd_export(flag: &Option<String>, file: &str, password_stdin: bool) -> Result
     let mut container = Vault::create(&pw)?;
     *container.payload_mut() = payload;
     container
-        .save_to_file(Path::new(file), now_ms())
+        .save_to_file(Path::new(file), now_ms()?)
         .with_context(|| format!("creating backup at {file}; choose an unused output path"))?;
     println!("Exported backup to {file}");
     Ok(())
@@ -1212,7 +1216,7 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
     };
 
     let payload = if legacy {
-        let mut payload = otpeek_vault::import_backup_v1(&data, &pw, now_ms())?;
+        let mut payload = otpeek_vault::import_backup_v1(&data, &pw, now_ms()?)?;
         if merge {
             // v1 has no account ids; skip accounts this vault already has.
             otpeek_vault::drop_v1_duplicates(&mut payload, session.vault.payload());
@@ -1222,7 +1226,7 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
         Vault::open_with_password(&data, &pw)?.payload().clone()
     };
 
-    let count = apply_import(session.vault.payload_mut(), payload, merge, now_ms());
+    let count = apply_import(session.vault.payload_mut(), payload, merge, now_ms()?);
     session.save()?;
     println!("Imported {count} entities");
     Ok(())
@@ -1308,7 +1312,7 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             let mut session = open_session(flag)?;
             session.vault.check_file_revision(&session.path)?;
             let outcome =
-                otpeek_sync::SyncEngine::sync(&mut session.vault, backend.as_ref(), now_ms())?;
+                otpeek_sync::SyncEngine::sync(&mut session.vault, backend.as_ref(), now_ms()?)?;
             if let Err(err) = session.save() {
                 if matches!(
                     err.downcast_ref::<VaultError>(),
@@ -1433,7 +1437,7 @@ fn cmd_restore(flag: &Option<String>, args: RestoreArgs) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    vault.restore_to_new_file(&path, now_ms())?;
+    vault.restore_to_new_file(&path, now_ms()?)?;
     keyring_store_vmk(&path, &vault.vmk());
     println!("Restored vault to {}", path.display());
     Ok(())
@@ -1554,6 +1558,13 @@ fn cmd_hold_clipboard() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clock_before_1970_is_an_error() {
+        let ms = std::time::Duration::from_millis;
+        assert_eq!(epoch_ms(UNIX_EPOCH + ms(1500)).unwrap(), 1500);
+        assert!(epoch_ms(UNIX_EPOCH - ms(1)).is_err());
+    }
 
     #[test]
     fn watch_refreshes_when_the_code_expires() {
