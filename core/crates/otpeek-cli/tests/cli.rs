@@ -553,7 +553,10 @@ fn export_cannot_replace_the_active_vault() {
         .env("OTPEEK_BACKUP_PASSWORD", "backup-only-pw")
         .assert()
         .failure()
-        .stderr(predicate::str::contains("choose an unused output path"));
+        .stderr(predicate::str::contains(
+            "already exists; choose an unused output path",
+        ))
+        .stderr(predicate::str::contains("reload").not());
     assert_eq!(std::fs::read(&vault).unwrap(), original);
 }
 
@@ -880,4 +883,43 @@ fn replacing_import_does_not_count_deleted_accounts() {
         .assert()
         .success()
         .stdout("Imported 1 entities\n");
+}
+
+#[test]
+fn declined_removal_says_nothing_was_deleted() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    add_hotp(&v);
+    let before = std::fs::read(&v).unwrap();
+
+    otp(&v)
+        .args(["rm", "1"])
+        .write_stdin("n\n")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Aborted; nothing was deleted"));
+    assert_eq!(std::fs::read(&v).unwrap(), before);
+}
+
+#[test]
+fn help_describes_commands_and_flags() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    for (args, expected) in [
+        (&["passwd"][..], "OTPEEK_NEW_PASSWORD"),
+        (&["export"], "OTPEEK_BACKUP_PASSWORD"),
+        (&["code"], "Also copy the code"),
+        (&["rm"], "Delete without asking"),
+        (&["folder"], "Delete a folder; its accounts are kept"),
+        (&["sync"], "Show the sync settings"),
+        (&["sync", "setup", "webdav"], "HTTPS URL of the vault file"),
+    ] {
+        otp(&v)
+            .args(args)
+            .arg("--help")
+            .assert()
+            .success()
+            .stdout(predicate::str::contains(expected));
+    }
 }

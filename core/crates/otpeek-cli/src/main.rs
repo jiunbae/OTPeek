@@ -10,11 +10,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
 use otpeek_core::{HashAlgorithm, OtpAccount, OtpFolder, OtpType};
+use otpeek_sync::SyncError;
 use otpeek_vault::{next_updated_at, Vault, VaultError, VaultPayload};
 use serde::{Deserialize, Serialize};
 
 const KEYRING_SERVICE: &str = "otpeek";
 const KEYRING_WEBDAV: &str = "otpeek-webdav";
+const SYNC_SETUP: &str = "`otpeek sync setup webdav <URL> --user <USER>`";
+const QUERY_HELP: &str = "Row number from `otpeek list`, or part of the issuer or account name";
 
 // ---------------------------------------------------------------------------
 // CLI definition
@@ -33,6 +36,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Create a new vault (prompts for a master password twice).
+    #[command(after_help = "Set OTPEEK_VAULT_PASSWORD to skip the prompts.")]
     Init,
     /// Add an account from an otpauth:// URI or from explicit flags.
     Add(AddArgs),
@@ -41,12 +45,20 @@ enum Command {
     /// Print (or copy/watch) the current code for an account.
     Code(CodeArgs),
     /// Print the otpauth:// URI for an account.
-    Uri { query: String },
+    Uri {
+        #[arg(help = QUERY_HELP)]
+        query: String,
+    },
     /// Render the account's otpauth:// URI as a QR code in the terminal.
-    Qr { query: String },
+    Qr {
+        #[arg(help = QUERY_HELP)]
+        query: String,
+    },
     /// Delete (tombstone) an account.
     Rm {
+        #[arg(help = QUERY_HELP)]
         query: String,
+        /// Delete without asking.
         #[arg(long)]
         yes: bool,
     },
@@ -58,18 +70,28 @@ enum Command {
         action: FolderCmd,
     },
     /// Export a v2 encrypted backup to an unused file path.
+    #[command(
+        after_help = "The backup password comes from --password-stdin, OTPEEK_BACKUP_PASSWORD, or a prompt."
+    )]
     Export {
+        /// Path of the backup to create; an existing file is not replaced.
         file: String,
+        /// Read the backup password from standard input.
         #[arg(long = "password-stdin")]
         password_stdin: bool,
     },
     /// Import a backup (v2 by default, or legacy v1 with --legacy). Replaces the
     /// whole vault unless --merge is given.
+    #[command(
+        after_help = "The backup password comes from OTPEEK_BACKUP_PASSWORD, then OTPEEK_VAULT_PASSWORD, or a prompt."
+    )]
     Import {
+        /// Backup file to read.
         file: String,
         /// Add the backup's accounts to the vault instead of replacing it.
         #[arg(long)]
         merge: bool,
+        /// The file is a legacy v1 backup.
         #[arg(long)]
         legacy: bool,
     },
@@ -84,6 +106,9 @@ enum Command {
     )]
     Restore(RestoreArgs),
     /// Change the master password.
+    #[command(
+        after_help = "For unattended use, set OTPEEK_VAULT_PASSWORD to the current password and OTPEEK_NEW_PASSWORD to the new one."
+    )]
     Passwd,
     /// Internal: keep `code --copy` available after the command exits.
     #[cfg(target_os = "linux")]
@@ -96,25 +121,32 @@ struct AddArgs {
     /// otpauth:// or otpauth-migration:// URI, or `-` to read one from stdin, which
     /// keeps the secret out of the shell history and the process list.
     uri: Option<String>,
+    /// Service name, such as GitHub.
     #[arg(long)]
     issuer: Option<String>,
+    /// Account name, such as an email address (required without a URI).
     #[arg(long)]
     account: Option<String>,
     /// Base32 secret, or `-` to read from stdin.
     #[arg(long)]
     secret: Option<String>,
+    /// Make a counter-based (HOTP) account instead of a time-based (TOTP) one.
     #[arg(long)]
     hotp: bool,
+    /// Code length [default: 6].
     #[arg(long)]
     digits: Option<u32>,
+    /// Seconds each TOTP code lasts [default: 30].
     #[arg(long)]
     period: Option<u32>,
+    /// sha1, sha256 or sha512 [default: sha1].
     #[arg(long)]
     algorithm: Option<String>,
 }
 
 #[derive(Args)]
 struct ListArgs {
+    /// Show only the accounts in this folder.
     #[arg(long)]
     folder: Option<String>,
     /// Print account metadata as JSON without OTP secrets.
@@ -171,11 +203,15 @@ impl<'a> From<&'a OtpAccount> for AccountMetadata<'a> {
 
 #[derive(Args)]
 struct CodeArgs {
+    #[arg(help = QUERY_HELP)]
     query: String,
+    /// Also copy the code to the clipboard.
     #[arg(long)]
     copy: bool,
+    /// Keep showing the code and the seconds left until Ctrl-C (ignores --copy and --json).
     #[arg(long)]
     watch: bool,
+    /// Print the code and its timing as JSON.
     #[arg(long)]
     json: bool,
     /// Save the next HOTP counter before releasing the current code.
@@ -186,6 +222,7 @@ struct CodeArgs {
 
 #[derive(Args)]
 struct RestoreArgs {
+    /// Backup file path or HTTPS WebDAV URL.
     target: String,
     /// WebDAV username. Overrides OTP_WEBDAV_USER and the matching sync configuration.
     #[arg(long, value_parser = clap::builder::NonEmptyStringValueParser::new())]
@@ -194,42 +231,67 @@ struct RestoreArgs {
 
 #[derive(Args)]
 struct EditArgs {
+    #[arg(help = QUERY_HELP)]
     query: String,
+    /// New service name.
     #[arg(long)]
     issuer: Option<String>,
+    /// New account name.
     #[arg(long)]
     account: Option<String>,
+    /// Move to this existing folder.
     #[arg(long)]
     folder: Option<String>,
+    /// Take the account out of its folder.
     #[arg(long = "no-folder")]
     no_folder: bool,
+    /// Mark as a favorite.
     #[arg(long)]
     favorite: bool,
+    /// Remove the favorite mark.
     #[arg(long = "no-favorite")]
     no_favorite: bool,
 }
 
 #[derive(Subcommand)]
 enum FolderCmd {
+    /// List folders.
     List,
-    Add { name: String },
-    Rm { name: String },
+    /// Create a folder.
+    Add {
+        /// Name of the new folder.
+        name: String,
+    },
+    /// Delete a folder; its accounts are kept.
+    Rm {
+        /// Name of the folder.
+        name: String,
+    },
 }
 
 #[derive(Subcommand)]
 enum SyncCmd {
+    /// Choose where to sync.
     Setup {
         #[command(subcommand)]
         backend: SyncBackendCmd,
     },
+    /// Merge this vault with the remote one and upload the result.
+    #[command(
+        after_help = "Set OTP_WEBDAV_PASSWORD to use a WebDAV password other than the saved one."
+    )]
     Now,
+    /// Show the sync settings.
     Status,
 }
 
 #[derive(Subcommand)]
 enum SyncBackendCmd {
+    /// Sync with a file on a WebDAV server (asks for the password in a terminal).
     Webdav {
+        /// HTTPS URL of the vault file.
         url: String,
+        /// WebDAV username.
         #[arg(long)]
         user: String,
     },
@@ -629,7 +691,7 @@ fn webdav_password(url: &str, user: &str, policy: UrlOnlyEntry) -> Result<(Strin
         eprintln!(
             "note: an older version saved a WebDAV password for this URL without a username. \
              It may belong to another user, so it is not used. Enter the password for {user} again; \
-             `otpeek sync setup` saves it."
+             {SYNC_SETUP} saves it."
         );
     }
     let p = ask_password("WebDAV password: ", "set $OTP_WEBDAV_PASSWORD")?;
@@ -960,7 +1022,8 @@ fn cmd_code(flag: &Option<String>, args: CodeArgs) -> Result<()> {
     };
     drop(session);
     if args.copy && !args.advance {
-        copy_to_clipboard(&code.code)?;
+        copy_to_clipboard(&code.code)
+            .context("could not copy; run without --copy to print the code")?;
     }
     if args.json {
         println!("{}", serde_json::to_string(&code)?);
@@ -1038,7 +1101,7 @@ fn cmd_rm(flag: &Option<String>, query: &str, yes: bool) -> Result<()> {
         let mut line = String::new();
         std::io::stdin().read_line(&mut line)?;
         if !matches!(line.trim().to_lowercase().as_str(), "y" | "yes") {
-            println!("Aborted");
+            println!("Aborted; nothing was deleted");
             return Ok(());
         }
     }
@@ -1199,9 +1262,13 @@ fn cmd_export(flag: &Option<String>, file: &str, password_stdin: bool) -> Result
     let payload = session.vault.payload().clone();
     let mut container = Vault::create(&pw)?;
     *container.payload_mut() = payload;
-    container
-        .save_to_file(Path::new(file), now_ms()?)
-        .with_context(|| format!("creating backup at {file}; choose an unused output path"))?;
+    match container.save_to_file(Path::new(file), now_ms()?) {
+        // For a new file this means that something is already there.
+        Err(VaultError::StaleFile) => {
+            bail!("{file} already exists; choose an unused output path")
+        }
+        saved => saved.with_context(|| format!("creating backup at {file}"))?,
+    }
     println!("Exported backup to {file}");
     Ok(())
 }
@@ -1309,12 +1376,13 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             let cfg = read_config()?;
             let sc = cfg
                 .sync
-                .ok_or_else(|| anyhow!("sync not configured (run `otpeek sync setup ...`)"))?;
+                .ok_or_else(|| anyhow!("sync not configured (run {SYNC_SETUP})"))?;
             let backend = build_backend(&sc)?;
             let mut session = open_session(flag)?;
             session.vault.check_file_revision(&session.path)?;
             let outcome =
-                otpeek_sync::SyncEngine::sync(&mut session.vault, backend.as_ref(), now_ms()?)?;
+                otpeek_sync::SyncEngine::sync(&mut session.vault, backend.as_ref(), now_ms()?)
+                    .map_err(|err| with_advice(err, sync_advice))?;
             if let Err(err) = session.save() {
                 if matches!(
                     err.downcast_ref::<VaultError>(),
@@ -1344,6 +1412,73 @@ fn cmd_sync(flag: &Option<String>, action: SyncCmd) -> Result<()> {
             }
             Ok(())
         }
+    }
+}
+
+fn with_advice(err: SyncError, advice: fn(&SyncError) -> Option<String>) -> anyhow::Error {
+    match advice(&err) {
+        Some(advice) => anyhow!("{err}\n{advice}"),
+        None => err.into(),
+    }
+}
+
+/// The status in the WebDAV backend's "http <code>" error.
+fn http_status(err: &SyncError) -> Option<u16> {
+    match err {
+        SyncError::Backend(msg) => msg.strip_prefix("http ")?.parse().ok(),
+        _ => None,
+    }
+}
+
+/// What to do about a failed `sync now`.
+fn sync_advice(err: &SyncError) -> Option<String> {
+    if let SyncError::Vault(VaultError::WrongKey) = err {
+        return Some(format!(
+            "The remote file does not open with this vault's key: it was probably made by a separate \
+             `otpeek init`, or is damaged. To use the remote vault, run `otpeek restore <URL> --user <USER>` \
+             with an unused --vault path. To keep this one, give it an unused URL with {SYNC_SETUP}."
+        ));
+    }
+    if let SyncError::Auth(_) = err {
+        return Some(format!(
+            "The server refused the login. Check the username with `otpeek sync status` and that it may \
+             read and write this file. Save the password again with {SYNC_SETUP}; \
+             $OTP_WEBDAV_PASSWORD, if set, is used instead of the saved one."
+        ));
+    }
+    if matches!(err, SyncError::Conflict) {
+        return Some("Run `otpeek sync now` again.".to_string());
+    }
+    match http_status(err)? {
+        409 => Some(
+            "The server reported a conflict. Check that the folder in the URL exists on the server, \
+             then run `otpeek sync now` again."
+                .to_string(),
+        ),
+        300..=399 => Some(format!(
+            "The server redirected the request, and redirects are not followed. \
+             Set the final address of the file with {SYNC_SETUP}."
+        )),
+        _ => None,
+    }
+}
+
+/// What to do about a failed `restore` from a URL, which only downloads.
+fn restore_advice(err: &SyncError) -> Option<String> {
+    if let SyncError::Auth(_) = err {
+        return Some(
+            "The server refused the login. Check --user or $OTP_WEBDAV_USER, and set \
+             $OTP_WEBDAV_PASSWORD to the password for that user."
+                .to_string(),
+        );
+    }
+    match http_status(err)? {
+        300..=399 => Some(
+            "The server redirected the request, and redirects are not followed. \
+             Use the final address of the file."
+                .to_string(),
+        ),
+        _ => None,
     }
 }
 
@@ -1420,7 +1555,8 @@ fn cmd_restore(flag: &Option<String>, args: RestoreArgs) -> Result<()> {
         )?;
         let (pw, _) = webdav_password(target, &user, policy)?;
         let backend = otpeek_sync::webdav::WebDavBackend::new(target.to_string(), user, pw);
-        let remote = otpeek_sync::SyncBackend::fetch(&backend)?
+        let remote = otpeek_sync::SyncBackend::fetch(&backend)
+            .map_err(|err| with_advice(err, restore_advice))?
             .ok_or_else(|| anyhow!("no remote vault found"))?;
         remote.data
     } else {
@@ -1721,6 +1857,30 @@ mod tests {
         assert!(marked.sync.unwrap().ignore_url_only_password);
         assert!(with_own_entry_marker(config("bob"), &sync("alice")).is_none());
         assert!(with_own_entry_marker(Config::default(), &sync("alice")).is_none());
+    }
+
+    #[test]
+    fn sync_errors_say_what_to_do_next() {
+        let http = |code: u16| SyncError::Backend(format!("http {code}"));
+        let auth = || SyncError::Auth("unauthorized".into());
+        let advice = |err| sync_advice(&err).unwrap_or_default();
+
+        assert!(advice(SyncError::Vault(VaultError::WrongKey)).contains("otpeek restore"));
+        assert!(advice(auth()).contains("sync setup webdav <URL> --user <USER>"));
+        assert!(advice(http(409)).contains("folder"));
+        assert!(advice(http(301)).contains("redirect"));
+        assert!(advice(SyncError::Conflict).contains("sync now"));
+        assert_eq!(sync_advice(&http(500)), None);
+
+        assert!(restore_advice(&auth()).unwrap().contains("--user"));
+        assert!(restore_advice(&http(302)).unwrap().contains("redirect"));
+        assert_eq!(restore_advice(&http(409)), None);
+
+        let message = format!("{:#}", with_advice(http(409), sync_advice));
+        assert!(
+            message.starts_with("backend error: http 409\n"),
+            "{message}"
+        );
     }
 
     #[test]
