@@ -602,6 +602,7 @@ struct RootView: View {
         appState.isReady && !appLock.isLocked && incoming.pendingData == nil
             && !appState.showingAddAccount && !appState.showingQRScanner
             && !appState.showingQRImageImport && !appState.showingAddFolder
+            && appState.openSheets == 0
     }
 
     private var addLinkBinding: Binding<Bool> {

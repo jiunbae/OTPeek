@@ -35,7 +35,9 @@ public class ClipboardService : IClipboardService
                 throw new InvalidOperationException("The clipboard is in use by another app. Try again.");
             await Task.Delay(30);
         }
-        Clipboard.Flush(); // 앱이 종료되어도 클립보드 유지
+        // The code is on the clipboard already. A failed flush only means that it goes away
+        // when the app exits, so it must not stop the code from being cleared later.
+        await TryRepeatedlyAsync(Clipboard.Flush);
 
         if (autoClearSeconds > 0)
         {
@@ -62,17 +64,23 @@ public class ClipboardService : IClipboardService
     [DllImport("user32.dll")]
     private static extern uint GetClipboardSequenceNumber();
 
-    public Task ClearAsync()
-    {
-        try
-        {
-            Clipboard.Clear();
-        }
-        catch
-        {
-        }
+    public Task ClearAsync() => TryRepeatedlyAsync(Clipboard.Clear);
 
-        return Task.CompletedTask;
+    /// <summary>Another app can hold the clipboard open for a moment.</summary>
+    private static async Task TryRepeatedlyAsync(Action action)
+    {
+        for (int attempt = 1; attempt <= 5; attempt++)
+        {
+            try
+            {
+                action();
+                return;
+            }
+            catch (Exception)
+            {
+                await Task.Delay(30 * attempt);
+            }
+        }
     }
 
     public async Task<string?> GetTextAsync()

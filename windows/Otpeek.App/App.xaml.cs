@@ -468,6 +468,7 @@ public partial class App : Application
         _autoSyncTimer ??= MainWindow.DispatcherQueue.CreateTimer();
         _autoSyncTimer.Stop();
         _autoSyncTimer.Tick -= OnAutoSyncTick;
+        UpdateTraySyncStatus();
 
         var webDav = settingsService.Settings.WebDav;
         if (!webDav.Enabled || !webDav.AutoSync || string.IsNullOrWhiteSpace(webDav.Url))
@@ -495,14 +496,13 @@ public partial class App : Application
         try
         {
             await Task.Run(client.Sync);
-            webDav.LastSyncTime = DateTime.UtcNow;
-            await RecordSyncResultAsync(settingsService, webDav, null);
+            await RecordSyncResultAsync(null);
         }
         catch (Exception ex)
         {
             // A network failure must not interrupt codes, but it must not stay hidden either:
             // the user would think that other devices have the latest accounts.
-            await RecordSyncResultAsync(settingsService, webDav, OtpErrorText.Describe(ex));
+            await RecordSyncResultAsync(OtpErrorText.Describe(ex));
         }
         finally
         {
@@ -510,13 +510,21 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Keeps the last failure for the Settings page and mentions it on the tray icon.</summary>
-    internal async Task RecordSyncResultAsync(
-        ISettingsService settingsService, WebDavSettings webDav, string? error)
+    /// <summary>
+    /// Keeps the result for the Settings page and mentions a failure on the tray icon.
+    /// Reads the settings again: they may have been reloaded or reset during the sync.
+    /// </summary>
+    internal async Task RecordSyncResultAsync(string? error)
     {
+        var settingsService = Services.GetRequiredService<ISettingsService>();
+        var webDav = settingsService.Settings.WebDav;
+        if (!webDav.Enabled)
+            return;
+
         webDav.LastSyncError = error;
-        if (_trayIcon != null)
-            _trayIcon.ToolTipText = error == null ? "OTPeek" : "OTPeek: sync failed, see Settings";
+        if (error == null)
+            webDav.LastSyncTime = DateTime.UtcNow;
+        UpdateTraySyncStatus();
         try
         {
             await settingsService.SaveAsync();
@@ -527,9 +535,33 @@ public partial class App : Application
         }
     }
 
+    private void UpdateTraySyncStatus()
+    {
+        if (_trayIcon == null)
+            return;
+        var webDav = Services.GetRequiredService<ISettingsService>().Settings.WebDav;
+        _trayIcon.ToolTipText = webDav.Enabled && !string.IsNullOrEmpty(webDav.LastSyncError)
+            ? "OTPeek: sync failed, see Settings"
+            : "OTPeek";
+    }
+
+    /// <summary>Tells the user that an action failed. Safe to await from an event handler.</summary>
+    internal static async Task ShowErrorAsync(string title, Exception error)
+    {
+        try
+        {
+            if (MainWindow?.Content?.XamlRoot is { } xamlRoot)
+                await ShowMessageAsync(xamlRoot, title, OtpErrorText.Describe(error));
+        }
+        catch (Exception ex)
+        {
+            LogStartup($"Could not show \"{title}\"", ex);
+        }
+    }
+
     internal const string ReplaceWhileSyncingText =
         "WebDAV sync is on, so the next sync could undo a replacement. " +
-        "Merge the backup instead, or turn sync off first.";
+        "Merge the backup instead, or turn sync off and leave it off.";
 
     internal static bool IsSyncOn
     {
@@ -916,6 +948,7 @@ public partial class App : Application
 
         // 더블클릭: 메인 창 표시
         _trayIcon.DoubleClickCommand = new RelayCommand(ShowMainWindow);
+        UpdateTraySyncStatus();
 
         // 트레이 아이콘 강제 생성
         _trayIcon.ForceCreate();

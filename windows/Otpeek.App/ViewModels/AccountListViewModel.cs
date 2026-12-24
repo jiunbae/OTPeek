@@ -222,8 +222,15 @@ public partial class AccountListViewModel : BaseViewModel, IDisposable
 
     private async void OnCopyRequested(object? sender, string code)
     {
-        await ExecuteAsync(() =>
-            _clipboardService.CopyAsync(code, _settingsService.Settings.ClipboardClearSeconds));
+        try
+        {
+            await _clipboardService.CopyAsync(code, _settingsService.Settings.ClipboardClearSeconds);
+            (sender as AccountItemViewModel)?.ShowCopiedIndicator();
+        }
+        catch (Exception ex)
+        {
+            await App.ShowErrorAsync("Could not copy the code", ex);
+        }
     }
 
     // 아이템의 편집 요청을 목록 페이지로 승격해 메인 창 편집 패널을 연다.

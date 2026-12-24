@@ -23,6 +23,8 @@ public final class OtpStore: ObservableObject {
     @Published public var showingQRScanner = false
     @Published public var showingQRImageImport = false
     @Published public var showingAddFolder = false
+    /// Other sheets that are open. An alert of the main window cannot appear over them.
+    @Published var openSheets = 0
     @Published public var searchText = ""
 
     // MARK: - Published (온보딩/상태)
@@ -535,7 +537,12 @@ public final class OtpStore: ObservableObject {
     }
 
     public func updateAccount(_ account: OtpAccount) {
-        perform { client in
+        if let message = saveAccount(account) { lastError = message }
+    }
+
+    /// Same as `updateAccount`, but returns the error so that an editor can stay open.
+    func saveAccount(_ account: OtpAccount) -> String? {
+        attempt { client in
             var updated = account
             // An edit sheet may have captured this account before a HOTP copy.
             if account.type == .hotp, let current = client.getAccount(id: account.id) {
@@ -563,12 +570,13 @@ public final class OtpStore: ObservableObject {
 
     // MARK: - 폴더 mutation
 
-    public func addFolder(_ folder: OtpFolder) {
-        perform { _ = try $0.addFolder(folder: folder) }
+    /// Returns why the folder was not saved, or nil.
+    public func addFolder(_ folder: OtpFolder) -> String? {
+        attempt { _ = try $0.addFolder(folder: folder) }
     }
 
-    public func updateFolder(_ folder: OtpFolder) {
-        perform { _ = try $0.updateFolder(folder: folder) }
+    public func updateFolder(_ folder: OtpFolder) -> String? {
+        attempt { _ = try $0.updateFolder(folder: folder) }
     }
 
     public func deleteFolder(_ folder: OtpFolder) {
@@ -607,7 +615,7 @@ public final class OtpStore: ObservableObject {
         // Even an empty vault: deletions on the server are newer than the backup.
         guard merge || !(iCloudSyncEnabled || webDAVSyncEnabled) else {
             return .failure("Sync is on, so the next sync could undo a replacement. " +
-                            "Merge the backup instead, or turn sync off first.")
+                            "Merge the backup instead, or turn sync off and leave it off.")
         }
         do {
             // v2 containers begin with "OTPVAULT"; legacy v1 `.otpbackup`

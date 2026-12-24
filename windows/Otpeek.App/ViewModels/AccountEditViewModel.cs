@@ -192,19 +192,25 @@ public partial class AccountEditViewModel : BaseViewModel
 
             if (IsEditMode && _originalAccount != null)
             {
-                var updated = _originalAccount with
+                // A sync or a used HOTP code may have changed the account while the editor was
+                // open, so write only the fields the user changed.
+                var before = _originalAccount;
+                var now = _client.GetAccount(before.id) ?? before;
+                string? issuer = string.IsNullOrWhiteSpace(Issuer) ? null : Issuer;
+                string colorBefore = string.IsNullOrWhiteSpace(before.color) ? "#0078D4" : before.color!;
+                var updated = now with
                 {
-                    issuer = string.IsNullOrWhiteSpace(Issuer) ? null : Issuer,
-                    accountName = AccountName,
-                    secret = SecretKey,
-                    otpType = SelectedType,
-                    algorithm = SelectedAlgorithm,
-                    digits = (uint)Digits,
-                    period = (uint)Period,
-                    counter = Counter,
-                    folderId = SelectedFolderId,
-                    isFavorite = IsFavorite,
-                    color = SelectedColor
+                    issuer = Changed(issuer, before.issuer, now.issuer),
+                    accountName = Changed(AccountName, before.accountName, now.accountName),
+                    secret = Changed(SecretKey, before.secret, now.secret),
+                    otpType = Changed(SelectedType, before.otpType, now.otpType),
+                    algorithm = Changed(SelectedAlgorithm, before.algorithm, now.algorithm),
+                    digits = Changed((uint)Digits, before.digits, now.digits),
+                    period = Changed((uint)Period, before.period, now.period),
+                    counter = Changed(Counter, before.counter, now.counter),
+                    folderId = Changed(SelectedFolderId, before.folderId, now.folderId),
+                    isFavorite = Changed(IsFavorite, before.isFavorite, now.isFavorite),
+                    color = Changed(SelectedColor, colorBefore, now.color)
                 };
                 saved = _client.UpdateAccount(updated);
             }
@@ -231,6 +237,9 @@ public partial class AccountEditViewModel : BaseViewModel
             return Task.CompletedTask;
         });
     }
+
+    private static T Changed<T>(T edited, T before, T now) =>
+        EqualityComparer<T>.Default.Equals(edited, before) ? now : edited;
 
     [RelayCommand]
     private void Cancel()

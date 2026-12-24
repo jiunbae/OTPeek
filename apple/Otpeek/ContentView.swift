@@ -248,6 +248,7 @@ struct SidebarView: View {
         .sheet(item: $editingFolder) { folder in
             EditFolderView(folder: folder)
                 .environmentObject(appState)
+                .holdsMainAlerts(appState)
         }
         .confirmDelete($folderToDelete)
     }
@@ -287,6 +288,7 @@ private extension View {
 struct AddFolderView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) private var dismiss
+    @State private var saveError: String?
 
     @State private var name = ""
     @State private var selectedIcon = "folder.fill"
@@ -383,8 +385,8 @@ struct AddFolderView: View {
                         color: selectedColor,
                         sortOrder: appState.folders.count
                     )
-                    appState.addFolder(folder)
-                    dismiss()
+                    saveError = appState.addFolder(folder)
+                    if saveError == nil { dismiss() }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(name.isEmpty)
@@ -393,6 +395,7 @@ struct AddFolderView: View {
         }
         .padding(24)
         .frame(width: 380)
+        .saveErrorAlert($saveError)
     }
 }
 
@@ -401,6 +404,7 @@ struct AddFolderView: View {
 struct EditFolderView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) private var dismiss
+    @State private var saveError: String?
 
     let folder: OtpFolder
     @State private var name: String
@@ -490,12 +494,12 @@ struct EditFolderView: View {
                 .keyboardShortcut(.escape)
 
                 Button("Save") {
-                    var updated = folder
+                    var updated = appState.folders.first { $0.id == folder.id } ?? folder
                     updated.name = name
                     updated.icon = selectedIcon
                     updated.color = selectedColor
-                    appState.updateFolder(updated)
-                    dismiss()
+                    saveError = appState.updateFolder(updated)
+                    if saveError == nil { dismiss() }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(name.isEmpty)
@@ -504,6 +508,7 @@ struct EditFolderView: View {
         }
         .padding(24)
         .frame(width: 380)
+        .saveErrorAlert($saveError)
     }
 }
 

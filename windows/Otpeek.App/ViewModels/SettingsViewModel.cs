@@ -208,7 +208,6 @@ public partial class SettingsViewModel : BaseViewModel
             {
                 ApplyWebDavToClient();
                 SyncOutcome outcome = await Task.Run(_client.Sync);
-                _settingsService.Settings.WebDav.LastSyncTime = DateTime.UtcNow;
                 await RecordSyncResultAsync(null);
                 SyncStatus = outcome.mergedChanges > 0
                     ? $"Synced. Merged {outcome.mergedChanges} change{(outcome.mergedChanges == 1 ? "" : "s")} from the server."
@@ -224,7 +223,7 @@ public partial class SettingsViewModel : BaseViewModel
 
     private Task RecordSyncResultAsync(string? error) =>
         Microsoft.UI.Xaml.Application.Current is App app
-            ? app.RecordSyncResultAsync(_settingsService, _settingsService.Settings.WebDav, error)
+            ? app.RecordSyncResultAsync(error)
             : Task.CompletedTask;
 
     [RelayCommand]

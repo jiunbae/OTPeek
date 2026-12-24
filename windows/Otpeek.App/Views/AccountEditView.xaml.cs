@@ -59,6 +59,11 @@ public sealed partial class AccountEditView : UserControl
                 ValidationErrorBar.Message = ViewModel.ValidationError ?? string.Empty;
                 break;
 
+            case nameof(ViewModel.ErrorMessage):
+                ValidationErrorBar.IsOpen = !string.IsNullOrEmpty(ViewModel.ErrorMessage);
+                ValidationErrorBar.Message = ViewModel.ErrorMessage ?? string.Empty;
+                break;
+
             case nameof(ViewModel.IsValid):
                 SaveButton.IsEnabled = ViewModel.IsValid;
                 break;

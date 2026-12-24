@@ -109,11 +109,12 @@ public sealed partial class MainWindow : Window
         }
 
         var accounts = _client.ListAccounts();
+        var folders = _client.ListFolders();
         AllAccountsNavItem.Content = $"All Accounts  {accounts.Count}";
         FavoritesNavItem.Content = $"Favorites  {accounts.Count(a => a.isFavorite)}";
-        UncategorizedNavItem.Content = $"Uncategorized  {accounts.Count(a => a.folderId == null)}";
+        UncategorizedNavItem.Content = $"Uncategorized  {accounts.Count(a => a.folderId == null || !folders.Any(f => f.id == a.folderId))}";
 
-        foreach (var folder in _client.ListFolders())
+        foreach (var folder in folders)
         {
             AddFolderNavigationItem(folder, accounts.Count(a => a.folderId == folder.id));
         }
@@ -235,22 +236,29 @@ public sealed partial class MainWindow : Window
         string icon = (iconBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "folder.fill";
         string color = (colorBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "#0078D4";
 
-        if (folder == null)
+        try
         {
-            var created = OtpAccountExtensions.NewFolder(nameBox.Text.Trim(), icon, color) with
+            if (folder == null)
             {
-                sortOrder = _client.ListFolders().Count
-            };
-            _client.AddFolder(created);
+                var created = OtpAccountExtensions.NewFolder(nameBox.Text.Trim(), icon, color) with
+                {
+                    sortOrder = _client.ListFolders().Count
+                };
+                _client.AddFolder(created);
+            }
+            else
+            {
+                _client.UpdateFolder(folder with
+                {
+                    name = nameBox.Text.Trim(),
+                    icon = icon,
+                    color = color
+                });
+            }
         }
-        else
+        catch (Exception ex)
         {
-            _client.UpdateFolder(folder with
-            {
-                name = nameBox.Text.Trim(),
-                icon = icon,
-                color = color
-            });
+            await App.ShowErrorAsync("Could not save the folder", ex);
         }
     }
 
@@ -268,8 +276,17 @@ public sealed partial class MainWindow : Window
             XamlRoot = Content.XamlRoot
         };
 
-        if (await dialog.ShowQueuedAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary)
+            return;
+
+        try
+        {
             _client.DeleteFolder(folder.id);
+        }
+        catch (Exception ex)
+        {
+            await App.ShowErrorAsync("Could not delete the folder", ex);
+        }
     }
 
     private static void SelectTaggedItem(ComboBox comboBox, string tag)

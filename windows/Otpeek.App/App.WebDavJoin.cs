@@ -131,6 +131,7 @@ public partial class App
                 settings.Username = user;
                 settings.ProtectedPassword = protectedPassword;
                 settings.LastSyncTime = null;
+                settings.LastSyncError = null;
                 await SaveConnectionAsync();
             }
             catch (Exception ex)
@@ -155,11 +156,11 @@ public partial class App
             try
             {
                 await Task.Run(client.Sync);
-                settings.LastSyncTime = DateTime.UtcNow;
-                await SaveConnectionAsync();
+                await RecordSyncResultAsync(null);
             }
             catch (Exception ex)
             {
+                await RecordSyncResultAsync(OtpErrorText.Describe(ex));
                 await ShowMessageAsync(xamlRoot, "WebDAV sync failed", OtpErrorText.Describe(ex));
             }
             if (recoveryPath != null)
