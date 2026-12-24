@@ -523,7 +523,7 @@ struct SettingsView: View {
         #if DEBUG
         Section {
             Button {
-                appState.addAccount(OtpAccount(
+                _ = appState.addAccount(OtpAccount(
                     issuer: "Test Service",
                     accountName: "test@example.com",
                     secretKey: "JBSWY3DPEHPK3PXP"
@@ -639,6 +639,7 @@ struct SettingsView: View {
                 backupFeedback = BackupFeedback(
                     message: appState.lastError ?? "The encrypted backup could not be created.",
                     isError: true)
+                appState.lastError = nil
                 return
             }
             switch destination {

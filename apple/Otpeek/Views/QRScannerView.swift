@@ -83,10 +83,8 @@ struct QRScannerView: View {
     }
 
     private func processScannedCode(_ code: String) {
-        appState.lastError = nil
-        appState.addFromUri(code)
-        if appState.lastError != nil {
-            errorMessage = "Invalid OTP QR code. Please scan a valid authenticator QR code."
+        if let message = appState.addFromUri(code) {
+            errorMessage = message
             showingError = true
         } else {
             dismiss()
@@ -108,6 +106,9 @@ struct QRScannerRepresentable: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: QRScannerViewController, context: Context) {
         uiViewController.setTorch(on: isTorchOn)
+        // The controller stops after each code, so resume once an error is dismissed.
+        if context.coordinator.wasScanned && scannedCode == nil { uiViewController.startScanning() }
+        context.coordinator.wasScanned = scannedCode != nil
     }
 
     func makeCoordinator() -> Coordinator {
@@ -116,6 +117,7 @@ struct QRScannerRepresentable: UIViewControllerRepresentable {
 
     class Coordinator: NSObject, QRScannerDelegate {
         let parent: QRScannerRepresentable
+        var wasScanned = false
 
         init(_ parent: QRScannerRepresentable) {
             self.parent = parent

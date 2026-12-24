@@ -15,6 +15,7 @@ struct ImportVaultView: View {
     @State private var merge = true
     @State private var errorMessage: String?
     @State private var importedCount: Int?
+    @State private var confirmingReplace = false
 
     var body: some View {
         VStack(spacing: 20) {
@@ -47,12 +48,12 @@ struct ImportVaultView: View {
                 SecureField("File Password", text: $password)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 300)
-                    .onSubmit(runImport)
+                    .onSubmit(startImport)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Merge with existing accounts", isOn: $merge)
                     Text(merge
-                         ? "Keeps your current accounts and adds/updates from the file. May resurrect accounts you previously deleted."
+                         ? "Keeps your current accounts unchanged and adds the ones you don't have, including accounts you deleted."
                          : "Replaces your entire vault with the file's contents. Existing accounts not in the file are removed.")
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -69,7 +70,7 @@ struct ImportVaultView: View {
                 HStack(spacing: 16) {
                     Button("Cancel") { finish() }
                         .keyboardShortcut(.escape)
-                    Button("Import") { runImport() }
+                    Button("Import") { startImport() }
                         .buttonStyle(.borderedProminent)
                         .disabled(password.isEmpty)
                         .keyboardShortcut(.return)
@@ -80,6 +81,17 @@ struct ImportVaultView: View {
         #if os(macOS)
         .frame(width: 400)
         #endif
+        .alert("Replace Your Vault?", isPresented: $confirmingReplace) {
+            Button("Cancel", role: .cancel) {}
+            Button("Replace", role: .destructive) { runImport() }
+        } message: {
+            Text("Your \(appState.accounts.count) account(s) that are not in the backup are removed. This cannot be undone.")
+        }
+    }
+
+    private func startImport() {
+        guard !password.isEmpty else { return }
+        if merge || appState.accounts.isEmpty { runImport() } else { confirmingReplace = true }
     }
 
     private func runImport() {

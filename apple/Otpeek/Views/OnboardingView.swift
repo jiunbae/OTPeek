@@ -15,6 +15,8 @@ struct OnboardingView: View {
     @State private var restoreData: Data?
     @State private var showingRestoreImporter = false
     @State private var confirmingEmptyVault = false
+    @State private var confirmingRestore = false
+    @State private var restoringFromWebDAV = false
 
     private enum Mode {
         case unlock      // 볼트 있음, VMK 없음
@@ -82,12 +84,12 @@ struct OnboardingView: View {
 
             if mode != .unlock {
                 Button("Restore from Backup / iCloud") {
-                    showingRestore = true
+                    startRestore(webDAV: false)
                 }
                 .buttonStyle(.plain)
                 .foregroundColor(.accentColor)
                 .disabled(store.isSyncing)
-                Button("Restore from WebDAV") { showingWebDAV = true }
+                Button("Restore from WebDAV") { startRestore(webDAV: true) }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
                     .disabled(store.isSyncing)
@@ -107,6 +109,12 @@ struct OnboardingView: View {
         } message: {
             Text("Accounts from the earlier version will be kept on this device and left out of the new vault.")
         }
+        .confirmationDialog("Restore without the earlier accounts?", isPresented: $confirmingRestore, titleVisibility: .visible) {
+            Button("Restore Without Them", role: .destructive) { presentRestore() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Accounts from the earlier version are left out, and OTPeek does not offer to import them again. To keep them, choose Create & Migrate first, then merge the backup or join WebDAV in Settings.")
+        }
         .sheet(isPresented: $showingRestore) { restoreSheet }
         .sheet(isPresented: $showingWebDAV) {
             WebDAVConnectionView(joining: true) { configuration, password in
@@ -124,7 +132,16 @@ struct OnboardingView: View {
         guard mode != .unlock, let data = incoming.pendingData else { return }
         restoreData = data
         incoming.pendingData = nil
-        showingRestore = true
+        startRestore(webDAV: false)
+    }
+
+    private func startRestore(webDAV: Bool) {
+        restoringFromWebDAV = webDAV
+        if mode == .migrate { confirmingRestore = true } else { presentRestore() }
+    }
+
+    private func presentRestore() {
+        if restoringFromWebDAV { showingWebDAV = true } else { showingRestore = true }
     }
 
     // MARK: - Copy
@@ -184,12 +201,12 @@ struct OnboardingView: View {
             Text("Restore Vault")
                 .font(.title2).fontWeight(.semibold)
 
-            Text("Restore from iCloud (if you enabled Sync on another device) or from a backup file. Enter the master password you used there.")
+            Text("Restore from iCloud (if you enabled Sync on another device) with the master password you used there, or from a backup file with the password you chose when you exported it. That password becomes the master password on this device.")
                 .font(.callout)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
 
-            SecureField("Master Password", text: $restorePassword)
+            SecureField("Master or Backup Password", text: $restorePassword)
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 300)
 
@@ -227,7 +244,7 @@ struct OnboardingView: View {
         }
         .padding(32)
         #if os(macOS)
-        .frame(width: 380, height: 280)
+        .frame(width: 380, height: 340)
         #endif
         .fileImporter(
             isPresented: $showingRestoreImporter,

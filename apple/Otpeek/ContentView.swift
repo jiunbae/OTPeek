@@ -11,19 +11,19 @@ struct ContentView: View {
         iosTabs
             .sheet(isPresented: $appState.showingAddAccount) {
                 AddAccountView().environmentObject(appState)
-                    .disabled(appState.isSyncing)
+                    .disabled(appState.isRestoringVault)
             }
             .sheet(isPresented: $appState.showingQRScanner) {
                 QRScannerView().environmentObject(appState)
-                    .disabled(appState.isSyncing)
+                    .disabled(appState.isRestoringVault)
             }
             .sheet(isPresented: $appState.showingQRImageImport) {
                 QRImageImportView().environmentObject(appState)
-                    .disabled(appState.isSyncing)
+                    .disabled(appState.isRestoringVault)
             }
             .sheet(isPresented: $appState.showingAddFolder) {
                 AddFolderView().environmentObject(appState)
-                    .disabled(appState.isSyncing)
+                    .disabled(appState.isRestoringVault)
             }
         #else
         NavigationSplitView {
@@ -34,21 +34,21 @@ struct ContentView: View {
             AccountListView(groupByFolder: true)
         }
         .frame(minWidth: 700, minHeight: 450)
-        .disabled(appState.isSyncing)
+        .disabled(appState.isRestoringVault)
         .sheet(isPresented: $appState.showingAddAccount) {
             AddAccountView()
                 .environmentObject(appState)
-                .disabled(appState.isSyncing)
+                .disabled(appState.isRestoringVault)
         }
         .sheet(isPresented: $appState.showingQRImageImport) {
             QRImageImportView()
                 .environmentObject(appState)
-                .disabled(appState.isSyncing)
+                .disabled(appState.isRestoringVault)
         }
         .sheet(isPresented: $appState.showingAddFolder) {
             AddFolderView()
                 .environmentObject(appState)
-                .disabled(appState.isSyncing)
+                .disabled(appState.isRestoringVault)
         }
         #endif
     }
@@ -80,7 +80,7 @@ struct ContentView: View {
                 // subtitle beneath it; scrolling collapses it into the glass bar.
                 .navigationBarTitleDisplayMode(.large)
         }
-        .disabled(appState.isSyncing)
+        .disabled(appState.isRestoringVault)
     }
     @ViewBuilder private var settingsTab: some View {
         NavigationStack {
@@ -93,7 +93,7 @@ struct ContentView: View {
         NavigationStack {
             AccountListView(searchable: true, titleOverride: "Search")
         }
-        .disabled(appState.isSyncing)
+        .disabled(appState.isRestoringVault)
     }
     #endif
 }
@@ -104,6 +104,7 @@ struct ContentView: View {
 struct SidebarView: View {
     @EnvironmentObject var appState: AppState
     @State private var editingFolder: OtpFolder?
+    @State private var folderToDelete: OtpFolder?
 
     var body: some View {
         List(selection: $appState.selectedFolderId) {
@@ -213,7 +214,7 @@ struct SidebarView: View {
                         Divider()
 
                         Button(role: .destructive) {
-                            appState.deleteFolder(folder)
+                            folderToDelete = folder
                         } label: {
                             Label("Delete Folder", systemImage: "trash")
                         }
@@ -248,14 +249,38 @@ struct SidebarView: View {
             EditFolderView(folder: folder)
                 .environmentObject(appState)
         }
+        .confirmDelete($folderToDelete)
     }
 
     private func pasteOtpUri() {
         guard let string = NSPasteboard.general.string(forType: .string) else { return }
-        appState.addFromUri(string)
+        if let message = appState.addFromUri(string) { appState.lastError = message }
     }
 }
 #endif
+
+// MARK: - Delete confirmation
+
+private struct ConfirmFolderDelete: ViewModifier {
+    @EnvironmentObject var appState: AppState
+    @Binding var folder: OtpFolder?
+
+    func body(content: Content) -> some View {
+        content.alert("Delete Folder", isPresented: Binding(get: { folder != nil }, set: { if !$0 { folder = nil } }),
+                      presenting: folder) { folder in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { appState.deleteFolder(folder) }
+        } message: { folder in
+            Text("Delete “\(folder.name)”? Its accounts are kept and move to Uncategorized.")
+        }
+    }
+}
+
+private extension View {
+    func confirmDelete(_ folder: Binding<OtpFolder?>) -> some View {
+        modifier(ConfirmFolderDelete(folder: folder))
+    }
+}
 
 // MARK: - Add Folder View
 
@@ -563,6 +588,7 @@ private struct ManageFoldersView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) private var dismiss
     @State private var editingFolder: OtpFolder?
+    @State private var folderToDelete: OtpFolder?
 
     var body: some View {
         NavigationStack {
@@ -583,11 +609,12 @@ private struct ManageFoldersView: View {
                     }
                 }
                 .onDelete { offsets in
-                    offsets.map { appState.folders[$0] }.forEach { appState.deleteFolder($0) }
+                    folderToDelete = offsets.first.map { appState.folders[$0] }
                 }
             }
             .navigationTitle("Folders")
             .navigationBarTitleDisplayMode(.inline)
+            .confirmDelete($folderToDelete)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

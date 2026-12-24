@@ -28,6 +28,7 @@ public final class AppLock: ObservableObject {
     private var backgroundedAt: Date?
     private var isAuthenticating = false
     #if os(macOS)
+    private var autoLock: Task<Void, Never>?
     private var lifecycleObservers: Set<AnyCancellable> = []
     #endif
 
@@ -156,9 +157,21 @@ public final class AppLock: ObservableObject {
     public func didResignActive() {
         guard isEnabled, !isLocked, backgroundedAt == nil else { return }
         backgroundedAt = Date()
+        #if os(macOS)
+        // The window stays visible behind other apps, so do not wait for the next activation.
+        let delay = Duration.seconds(autoLockMinutes * 60)
+        autoLock = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self, self.isEnabled, self.backgroundedAt != nil else { return }
+            self.isLocked = true
+        }
+        #endif
     }
 
     public func didBecomeActive() {
+        #if os(macOS)
+        autoLock?.cancel()
+        #endif
         guard isEnabled, let since = backgroundedAt else { return }
         backgroundedAt = nil
         if Date().timeIntervalSince(since) >= Double(autoLockMinutes) * 60 {
