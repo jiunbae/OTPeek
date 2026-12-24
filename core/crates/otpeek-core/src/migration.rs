@@ -5,21 +5,23 @@
 //! ```text
 //! message MigrationPayload {
 //!   repeated OtpParameters otp_parameters = 1;
-//!   // (version = 2, batch_size = 3, batch_index = 4, batch_id = 5 — ignored)
+//!   int32 batch_size  = 3;   // how many QR codes the export was split into
+//!   int32 batch_index = 4;   // which of them this is, counted from 0
+//!   // (version = 2, batch_id = 5 — ignored)
 //! }
 //! message OtpParameters {
 //!   bytes  secret    = 1;   // RAW bytes -> re-encoded to base32
 //!   string name      = 2;
 //!   string issuer    = 3;
-//!   Algorithm algorithm = 4; // 1=SHA1, 2=SHA256, 3=SHA512
-//!   DigitCount digits   = 5; // 1=six, 2=eight
-//!   OtpType type        = 6; // 1=hotp, 2=totp
+//!   Algorithm algorithm = 4; // 0=unspecified, 1=SHA1, 2=SHA256, 3=SHA512, 4=MD5
+//!   DigitCount digits   = 5; // 0=unspecified, 1=six, 2=eight
+//!   OtpType type        = 6; // 0=unspecified, 1=hotp, 2=totp
 //!   int64  counter    = 7;
 //! }
 //! ```
 
 use crate::base32;
-use crate::types::{HashAlgorithm, OtpAccount, OtpType};
+use crate::types::{HashAlgorithm, MigrationBatch, OtpAccount, OtpType};
 use crate::uri::percent_decode;
 use crate::CoreError;
 use data_encoding::{BASE64, BASE64URL, BASE64URL_NOPAD, BASE64_NOPAD};
@@ -126,18 +128,28 @@ fn parse_otp_parameters(buf: &[u8]) -> Result<OtpParameters, CoreError> {
     Ok(params)
 }
 
-fn parse_migration_payload(buf: &[u8]) -> Result<Vec<OtpParameters>, CoreError> {
-    let mut out = Vec::new();
+#[derive(Default)]
+struct MigrationPayload {
+    otp_parameters: Vec<OtpParameters>,
+    batch_size: u64,
+    batch_index: u64,
+}
+
+fn parse_migration_payload(buf: &[u8]) -> Result<MigrationPayload, CoreError> {
+    let mut out = MigrationPayload::default();
     let mut pos = 0;
     while pos < buf.len() {
         let tag = read_varint(buf, &mut pos)?;
         let field = tag >> 3;
         let wire_type = tag & 0x07;
-        if field == 1 && wire_type == 2 {
-            let msg = read_len_delimited(buf, &mut pos)?;
-            out.push(parse_otp_parameters(msg)?);
-        } else {
-            skip_field(buf, &mut pos, wire_type)?;
+        match (field, wire_type) {
+            (1, 2) => {
+                let msg = read_len_delimited(buf, &mut pos)?;
+                out.otp_parameters.push(parse_otp_parameters(msg)?);
+            }
+            (3, 0) => out.batch_size = read_varint(buf, &mut pos)?,
+            (4, 0) => out.batch_index = read_varint(buf, &mut pos)?,
+            _ => skip_field(buf, &mut pos, wire_type)?,
         }
     }
     Ok(out)
@@ -154,26 +166,43 @@ fn decode_base64(data: &str) -> Result<Vec<u8>, CoreError> {
     Err(CoreError::InvalidUri("invalid base64 data".to_string()))
 }
 
-fn map_algorithm(value: u64) -> HashAlgorithm {
+/// An account saved with a guessed setting would show codes the service rejects.
+fn unsupported(name: &str, what: &str, value: u64) -> CoreError {
+    CoreError::InvalidParameter(format!(
+        "migration entry '{name}' has an unsupported {what} ({value})"
+    ))
+}
+
+fn map_algorithm(name: &str, value: u64) -> Result<HashAlgorithm, CoreError> {
     match value {
-        2 => HashAlgorithm::Sha256,
-        3 => HashAlgorithm::Sha512,
-        _ => HashAlgorithm::Sha1,
+        0 | 1 => Ok(HashAlgorithm::Sha1),
+        2 => Ok(HashAlgorithm::Sha256),
+        3 => Ok(HashAlgorithm::Sha512),
+        other => Err(unsupported(name, "algorithm", other)),
     }
 }
 
-fn map_digits(value: u64) -> u32 {
+fn map_digits(name: &str, value: u64) -> Result<u32, CoreError> {
     match value {
-        2 => 8,
-        _ => 6,
+        0 | 1 => Ok(6),
+        2 => Ok(8),
+        other => Err(unsupported(name, "digit count", other)),
     }
 }
 
-fn map_type(value: u64) -> OtpType {
+fn map_type(name: &str, value: u64) -> Result<OtpType, CoreError> {
     match value {
-        1 => OtpType::Hotp,
-        _ => OtpType::Totp,
+        1 => Ok(OtpType::Hotp),
+        0 | 2 => Ok(OtpType::Totp),
+        other => Err(unsupported(name, "type", other)),
     }
+}
+
+/// The field is a signed int64, so a value above `i64::MAX` was negative.
+fn map_counter(name: &str, value: u64) -> Result<u64, CoreError> {
+    i64::try_from(value).map(|_| value).map_err(|_| {
+        CoreError::InvalidParameter(format!("migration entry '{name}' has a negative counter"))
+    })
 }
 
 /// Extract a raw (still percent-encoded) query parameter value from the raw query
@@ -189,7 +218,7 @@ fn raw_query_param(query: &str, name: &str) -> Option<String> {
     None
 }
 
-pub fn parse_migration_uri(uri: &str, now_ms: i64) -> Result<Vec<OtpAccount>, CoreError> {
+pub fn parse_migration_batch(uri: &str, now_ms: i64) -> Result<MigrationBatch, CoreError> {
     let parsed = Url::parse(uri).map_err(|e| CoreError::InvalidUri(format!("parse error: {e}")))?;
     if parsed.scheme() != "otpauth-migration" {
         return Err(CoreError::InvalidUri(format!(
@@ -205,16 +234,25 @@ pub fn parse_migration_uri(uri: &str, now_ms: i64) -> Result<Vec<OtpAccount>, Co
         .ok_or_else(|| CoreError::InvalidUri("missing data".to_string()))?;
     let data = percent_decode(&raw_data);
     let bytes = decode_base64(&data)?;
-    let params_list = parse_migration_payload(&bytes)?;
+    let payload = parse_migration_payload(&bytes)?;
+    if payload.otp_parameters.is_empty() {
+        return Err(CoreError::InvalidUri(
+            "migration data has no accounts".to_string(),
+        ));
+    }
 
-    let mut accounts = Vec::with_capacity(params_list.len());
-    for params in params_list {
+    let mut accounts = Vec::with_capacity(payload.otp_parameters.len());
+    for params in payload.otp_parameters {
         if params.secret.is_empty() {
             return Err(CoreError::InvalidSecret(
                 "migration entry has empty secret".to_string(),
             ));
         }
         let secret = base32::encode(&params.secret);
+        let otp_type = map_type(&params.name, params.otp_type)?;
+        let algorithm = map_algorithm(&params.name, params.algorithm)?;
+        let digits = map_digits(&params.name, params.digits)?;
+        let counter = map_counter(&params.name, params.counter)?;
         let issuer = if params.issuer.is_empty() {
             None
         } else {
@@ -222,14 +260,14 @@ pub fn parse_migration_uri(uri: &str, now_ms: i64) -> Result<Vec<OtpAccount>, Co
         };
         accounts.push(OtpAccount {
             id: Uuid::new_v4().to_string(),
-            otp_type: map_type(params.otp_type),
+            otp_type,
             secret,
             issuer,
             account_name: params.name,
-            algorithm: map_algorithm(params.algorithm),
-            digits: map_digits(params.digits),
+            algorithm,
+            digits,
             period: 30,
-            counter: params.counter,
+            counter,
             folder_id: None,
             is_favorite: false,
             sort_order: 0,
@@ -240,5 +278,9 @@ pub fn parse_migration_uri(uri: &str, now_ms: i64) -> Result<Vec<OtpAccount>, Co
             deleted_at: None,
         });
     }
-    Ok(accounts)
+    Ok(MigrationBatch {
+        accounts,
+        batch_index: payload.batch_index,
+        batch_size: payload.batch_size.max(1),
+    })
 }

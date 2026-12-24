@@ -790,8 +790,17 @@ fn cmd_add(flag: &Option<String>, args: AddArgs) -> Result<()> {
 
     if let Some(uri) = args.uri {
         let uri = if uri == "-" { read_stdin_uri()? } else { uri };
+        let mut other_codes = None;
         let accounts = if uri.starts_with("otpauth-migration://") {
-            otpeek_core::parse_migration_uri(&uri, now)?
+            let batch = otpeek_core::parse_migration_batch(&uri, now)?;
+            if batch.batch_size > 1 {
+                other_codes = Some(format!(
+                    "This was QR code {} of {} in the export. Add the other codes too.",
+                    batch.batch_index.saturating_add(1),
+                    batch.batch_size
+                ));
+            }
+            batch.accounts
         } else {
             vec![otpeek_core::parse_otpauth_uri(&uri, now)?]
         };
@@ -801,6 +810,9 @@ fn cmd_add(flag: &Option<String>, args: AddArgs) -> Result<()> {
         }
         session.save()?;
         println!("Added {n} account(s)");
+        if let Some(message) = other_codes {
+            eprintln!("{message}");
+        }
         return Ok(());
     }
 

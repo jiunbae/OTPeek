@@ -59,7 +59,12 @@ pub fn to_otpauth_uri(account: &OtpAccount) -> String {
 
 /// Parse otpauth-migration://offline?data=... (Google Authenticator export).
 pub fn parse_migration_uri(uri: &str, now_ms: i64) -> Result<Vec<OtpAccount>, CoreError> {
-    migration::parse_migration_uri(uri, now_ms)
+    parse_migration_batch(uri, now_ms).map(|batch| batch.accounts)
+}
+
+/// Like [`parse_migration_uri`], but also tells which QR code of the export this is.
+pub fn parse_migration_batch(uri: &str, now_ms: i64) -> Result<MigrationBatch, CoreError> {
+    migration::parse_migration_batch(uri, now_ms)
 }
 
 /// RFC 4648 base32 validity (case-insensitive, '=' padding optional).

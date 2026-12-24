@@ -737,3 +737,20 @@ fn restore_does_not_repeat_a_url_with_a_password() {
             .stderr(predicate::str::contains("url-password").not());
     }
 }
+
+#[test]
+fn one_code_of_a_split_google_export_says_there_are_more() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    // One TOTP account, batch_size = 3, batch_index = 0.
+    otp(&v)
+        .args([
+            "add",
+            "otpauth-migration://offline?data=ChkKCkhlbGxvId6tvu8SBWJhdGNoIAEoATACEAEYAyAAKAc%3D",
+        ])
+        .assert()
+        .success()
+        .stdout("Added 1 account(s)\n")
+        .stderr(predicate::str::contains("QR code 1 of 3"));
+}
