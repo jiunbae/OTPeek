@@ -1,0 +1,66 @@
+name: CI (Apple)
+
+# Builds the macOS and iOS apps without signing. It does not run or publish them.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'apple/**'
+      - 'core/**'
+      - '.github/workflows/ci-apple.yml'
+  pull_request:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-apple-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Apple (macOS, iOS)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin, aarch64-apple-ios, aarch64-apple-ios-sim
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Install XcodeGen
+        run: which xcodegen || brew install xcodegen
+
+      - name: Build the Rust core
+        run: |
+          xcodebuild -version
+          apple/scripts/build-core.sh --require-all-targets
+
+      - name: Generate the Xcode project
+        working-directory: apple
+        run: xcodegen generate
+
+      - name: Build the macOS app
+        working-directory: apple
+        run: >
+          xcodebuild build -quiet -project Otpeek.xcodeproj -scheme Otpeek-macOS
+          -configuration Debug -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO
+
+      - name: Build the iOS app
+        if: ${{ !cancelled() }}
+        working-directory: apple
+        run: >
+          xcodebuild build -quiet -project Otpeek.xcodeproj -scheme Otpeek-iOS
+          -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
