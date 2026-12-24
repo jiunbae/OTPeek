@@ -56,10 +56,7 @@ public sealed partial class MainWindow : Window
 
         // 네비게이션 설정
         NavigationViewControl.SelectionChanged += OnNavigationSelectionChanged;
-        AddFolderNavItem.Tapped += OnAddFolderTapped;
-        ImportQrNavItem.Tapped += OnImportQrTapped;
-        AddAccountNavItem.Tapped += OnAddAccountTapped;
-        PasteUriNavItem.Tapped += OnPasteUriTapped;
+        NavigationViewControl.ItemInvoked += OnNavigationItemInvoked;
         AccountEditView.CloseRequested += (_, _) => HideAccountEditor();
         _client.VaultChanged += OnVaultChanged;
 
@@ -176,11 +173,6 @@ public sealed partial class MainWindow : Window
                 byte.Parse(hex.Substring(4, 2), System.Globalization.NumberStyles.HexNumber));
         }
         return Windows.UI.Color.FromArgb(255, 0, 120, 212); // Default blue
-    }
-
-    private async void OnAddFolderTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
-    {
-        await ShowFolderDialogAsync(null);
     }
 
     private async Task ShowFolderDialogAsync(OtpFolder? folder)
@@ -349,17 +341,24 @@ public sealed partial class MainWindow : Window
         appWindow.Closing += OnWindowClosing;
     }
 
-    private async void OnImportQrTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    /// <summary>
+    /// Runs the sidebar actions. Unlike Tapped, ItemInvoked also covers the keyboard and
+    /// screen readers. Items that open a page are handled by the selection change.
+    /// </summary>
+    private async void OnNavigationItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        await GetAccountListPage().ShowQrScannerDialogAsync();
+        var item = args.InvokedItemContainer;
+        if (item == ImportQrNavItem)
+            await GetAccountListPage().ShowQrScannerDialogAsync(Content.XamlRoot);
+        else if (item == AddAccountNavItem)
+            await GetAccountListPage().ShowManualAddDialogAsync(Content.XamlRoot);
+        else if (item == PasteUriNavItem)
+            await PasteUriAsync();
+        else if (item == AddFolderNavItem)
+            await ShowFolderDialogAsync(null);
     }
 
-    private async void OnAddAccountTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
-    {
-        await GetAccountListPage().ShowManualAddDialogAsync();
-    }
-
-    private async void OnPasteUriTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    private async Task PasteUriAsync()
     {
         try
         {
@@ -386,8 +385,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Shows the account list if another page is open. A page that was just opened has no
+    /// XamlRoot yet, so dialogs must use the window's.
+    /// </summary>
     private AccountListPage GetAccountListPage()
     {
+        // Move the selection too; otherwise choosing the old page again does nothing.
+        if (ContentFrame.Content is not AccountListPage)
+            NavigationViewControl.SelectedItem = AllAccountsNavItem;
+
         if (ContentFrame.Content is not AccountListPage page)
         {
             ContentFrame.Navigate(

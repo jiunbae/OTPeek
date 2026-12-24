@@ -156,11 +156,11 @@ public sealed partial class AccountListPage : Page
         }
     }
 
-    public async Task ShowQrScannerDialogAsync()
+    public async Task ShowQrScannerDialogAsync(XamlRoot? xamlRoot = null)
     {
         var dialog = new QrScannerDialog
         {
-            XamlRoot = this.XamlRoot
+            XamlRoot = xamlRoot ?? this.XamlRoot
         };
 
         var result = await dialog.ShowQueuedAsync();
@@ -171,11 +171,11 @@ public sealed partial class AccountListPage : Page
         }
     }
 
-    public async Task ShowManualAddDialogAsync()
+    public async Task ShowManualAddDialogAsync(XamlRoot? xamlRoot = null)
     {
         var dialog = new ManualAddDialog
         {
-            XamlRoot = this.XamlRoot
+            XamlRoot = xamlRoot ?? this.XamlRoot
         };
 
         var result = await dialog.ShowQueuedAsync();

@@ -133,9 +133,20 @@ public sealed partial class SettingsPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        if (Microsoft.UI.Xaml.Application.Current is App app)
+            app.SyncResultRecorded += OnSyncResultRecorded;
         await ViewModel.LoadSettingsAsync();
         UpdateUI();
     }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        if (Microsoft.UI.Xaml.Application.Current is App app)
+            app.SyncResultRecorded -= OnSyncResultRecorded;
+    }
+
+    private void OnSyncResultRecorded(object? sender, EventArgs e) => ViewModel.RefreshSyncStatus();
 
     private void UpdateUI()
     {
