@@ -665,3 +665,24 @@ fn merge_import_resurrects_deleted_account() {
         .success()
         .stdout(predicate::str::contains("Acme"));
 }
+
+#[test]
+fn add_reads_a_uri_from_stdin() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    let uri = format!("otpauth://totp/Stdin:me?secret={SECRET}");
+    otp(&v)
+        .args(["add", "-"])
+        .write_stdin(format!("{uri}\n"))
+        .assert()
+        .success();
+    otp(&v)
+        .args(["add", "-"])
+        .write_stdin(format!("{uri}\n{uri}\n"))
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("single URI"))
+        .stderr(predicate::str::contains(SECRET).not());
+    otp(&v).args(["code", "Stdin"]).assert().success();
+}

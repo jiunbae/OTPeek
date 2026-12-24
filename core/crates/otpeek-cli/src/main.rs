@@ -93,7 +93,8 @@ enum Command {
 
 #[derive(Args)]
 struct AddArgs {
-    /// otpauth:// or otpauth-migration:// URI.
+    /// otpauth:// or otpauth-migration:// URI, or `-` to read one from stdin, which
+    /// keeps the secret out of the shell history and the process list.
     uri: Option<String>,
     #[arg(long)]
     issuer: Option<String>,
@@ -453,6 +454,16 @@ fn read_stdin_line() -> Result<String> {
     Ok(buf.trim_end_matches(['\r', '\n']).to_string())
 }
 
+/// The URL parser drops line breaks, so several URIs would be joined into one.
+fn read_stdin_uri() -> Result<String> {
+    let text = read_stdin_line()?;
+    let uri = text.trim();
+    if uri.contains(['\r', '\n']) {
+        bail!("expected a single URI on stdin");
+    }
+    Ok(uri.to_string())
+}
+
 fn parse_algorithm(s: Option<&str>) -> Result<HashAlgorithm> {
     match s {
         None => Ok(HashAlgorithm::Sha1),
@@ -778,6 +789,7 @@ fn cmd_add(flag: &Option<String>, args: AddArgs) -> Result<()> {
     let now = now_ms();
 
     if let Some(uri) = args.uri {
+        let uri = if uri == "-" { read_stdin_uri()? } else { uri };
         let accounts = if uri.starts_with("otpauth-migration://") {
             otpeek_core::parse_migration_uri(&uri, now)?
         } else {

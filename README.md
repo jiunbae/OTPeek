@@ -143,6 +143,10 @@ otpeek add 'otpauth://totp/GitHub:me?secret=JBSWY3DPEHPK3PXP&issuer=GitHub'
 otpeek code github --copy
 ```
 
+A URI given as an argument stays in the shell history and shows in `ps`. Pass `-`
+to read it from stdin instead, for example `otpeek add - < uri.txt`. This also
+works for `otpauth-migration://` URIs; `--secret -` does the same for a bare secret.
+
 The CLI vault defaults to `otpeek/vault.otpvault` under the system data
 directory (`~/.local/share` on Linux by default, `~/Library/Application Support`
 on macOS). Set `OTPEEK_VAULT` to override it.
