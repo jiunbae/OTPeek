@@ -110,7 +110,7 @@ implementation at the second the screen was read:
 - Not run: the QR camera (the iOS scanner is camera-only, so it needs a real QR in front of
   the test phone). The macOS items ran later in a VM (below).
 
-The macOS app was checked on 2026-12-08 in the shared `macos-test` VM (tart on jiun-mbp,
+The macOS app was checked on 2026-12-08 in the shared `macos-test` VM (tart on a separate Mac,
 macOS 26.6.2), not on a Mac with a real vault. Debug builds were signed in the VM with a Mac
 Development certificate and profiles for the VM's device ID, so the keychain access group
 and App Group entitlements were the real ones:

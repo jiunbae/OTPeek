@@ -5,8 +5,8 @@ name: CI
 # webhook, so a run starts within seconds of the GitHub push.
 #
 # Runners:
-#   ubuntu-latest  Docker mode (jiun-mini) — catthehacker/ubuntu:act-latest.
-#   macos-arm64    Host mode (jiun-mini-macos) — the mac mini itself, so
+#   ubuntu-latest  Docker mode (self-hosted Mac mini) — catthehacker/ubuntu:act-latest.
+#   macos-arm64    Host mode — the same Mac mini itself, so
 #                  Xcode/xcodegen/rustup are the machine's own installs and
 #                  must not be reconfigured by a job.
 #
