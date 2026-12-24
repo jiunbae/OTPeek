@@ -721,3 +721,19 @@ fn rejected_values_are_not_repeated_in_errors() {
         assert!(!stderr.contains(SECRET), "{args:?}: {stderr}");
     }
 }
+
+#[test]
+fn restore_does_not_repeat_a_url_with_a_password() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    for url in [
+        "HTTPS://u:url-password@example.invalid/vault",
+        "davs://u:url-password@example.invalid/vault",
+    ] {
+        otp(&v)
+            .args(["restore", url])
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("url-password").not());
+    }
+}

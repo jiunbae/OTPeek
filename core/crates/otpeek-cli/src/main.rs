@@ -1359,12 +1359,24 @@ fn restore_webdav_user(
         .ok_or_else(|| anyhow!("WebDAV user unknown; pass --user or set OTP_WEBDAV_USER"))
 }
 
+/// A mistyped URL must not be taken for a file name: the "cannot read" error
+/// would repeat it, along with any password or token in it.
+fn is_url(target: &str) -> Result<bool> {
+    let Some((scheme, _)) = target.split_once("://") else {
+        return Ok(false);
+    };
+    if scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http") {
+        return Ok(true);
+    }
+    bail!("restore takes a backup file or an https:// URL");
+}
+
 fn cmd_restore(flag: &Option<String>, args: RestoreArgs) -> Result<()> {
     let path = resolve_vault_path(flag)?;
     check_new_vault_path(&path)?;
     let target = args.target.as_str();
 
-    let blob = if target.starts_with("http://") || target.starts_with("https://") {
+    let blob = if is_url(target)? {
         otpeek_sync::webdav::WebDavBackend::validate_url(target)?;
         let (user, policy) = restore_webdav_user(
             target,
