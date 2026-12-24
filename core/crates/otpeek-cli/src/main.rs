@@ -1207,7 +1207,7 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
         Vault::open_with_password(&data, &pw)?.payload().clone()
     };
 
-    let count = apply_import(&mut session, payload, merge, now_ms());
+    let count = apply_import(session.vault.payload_mut(), payload, merge, now_ms());
     session.save()?;
     println!("Imported {count} entities");
     Ok(())
@@ -1216,14 +1216,13 @@ fn cmd_import(flag: &Option<String>, file: &str, merge: bool, legacy: bool) -> R
 /// merge=false replaces the payload; merge=true adds unknown ids and
 /// resurrects locally-tombstoned entities that are live in the backup
 /// (updated_at is bumped so a later sync doesn't re-delete them via LWW).
-fn apply_import(session: &mut Session, payload: VaultPayload, merge: bool, now_ms: i64) -> u32 {
+fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, now_ms: i64) -> u32 {
     if !merge {
         let total = payload.accounts.len() + payload.folders.len();
-        *session.vault.payload_mut() = payload;
+        *local = payload;
         return total as u32;
     }
     let mut imported = 0u32;
-    let local = session.vault.payload_mut();
     for f in payload.folders {
         if f.deleted_at.is_some() {
             continue;
@@ -1251,6 +1250,8 @@ fn apply_import(session: &mut Session, payload: VaultPayload, merge: bool, now_m
             Some(i) => {
                 if local.accounts[i].deleted_at.is_some() {
                     let mut restored = a;
+                    // Codes used after the backup was made must not come back.
+                    restored.counter = restored.counter.max(local.accounts[i].counter);
                     restored.updated_at = now_ms;
                     local.accounts[i] = restored;
                     imported += 1;

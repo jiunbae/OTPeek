@@ -895,6 +895,8 @@ impl OtpClient {
                     Some(i) if local.accounts[i].deleted_at.is_some() => {
                         account.updated_at =
                             now.max(local.accounts[i].updated_at.saturating_add(1));
+                        // Codes used after the backup was made must not come back.
+                        account.counter = account.counter.max(local.accounts[i].counter);
                         local.accounts[i] = account;
                     }
                     Some(_) => continue,
@@ -1065,6 +1067,7 @@ mod tests {
         let (directory, client) = client();
         let account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
         let backup = client.lock().vault.payload().clone();
+        client.next_hotp(account.id.clone()).unwrap();
         client.delete_account(account.id.clone()).unwrap();
         let deletion_time = client.lock().vault.payload().accounts[0].updated_at;
         assert!(client.get_account(account.id.clone()).is_none());
@@ -1072,6 +1075,7 @@ mod tests {
         assert_eq!(client.apply_import(backup, true, false).unwrap(), 1);
         let restored = client.get_account(account.id).unwrap();
         assert_eq!(restored.secret, account.secret);
+        assert_eq!(restored.counter, 1);
         assert!(restored.updated_at > deletion_time);
         std::fs::remove_dir_all(directory).unwrap();
     }

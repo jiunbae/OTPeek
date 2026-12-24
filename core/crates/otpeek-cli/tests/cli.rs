@@ -754,3 +754,37 @@ fn one_code_of_a_split_google_export_says_there_are_more() {
         .stdout("Added 1 account(s)\n")
         .stderr(predicate::str::contains("QR code 1 of 3"));
 }
+
+#[test]
+fn merge_import_keeps_the_counter_of_a_deleted_hotp_account() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    add_hotp(&v);
+    let backup = dir.path().join("backup.otpvault");
+    let backup = backup.to_str().unwrap();
+    otp(&v)
+        .env("OTPEEK_BACKUP_PASSWORD", PW)
+        .args(["export", backup])
+        .assert()
+        .success();
+    for code in ["755224\n", "287082\n"] {
+        otp(&v)
+            .args(["code", "Example", "--advance"])
+            .assert()
+            .success()
+            .stdout(code);
+    }
+    otp(&v).args(["rm", "Example", "--yes"]).assert().success();
+    otp(&v)
+        .env("OTPEEK_BACKUP_PASSWORD", PW)
+        .args(["import", backup, "--merge"])
+        .assert()
+        .success();
+    // The next unused code, not the first one again.
+    otp(&v)
+        .args(["code", "Example"])
+        .assert()
+        .success()
+        .stdout("359152\n");
+}
