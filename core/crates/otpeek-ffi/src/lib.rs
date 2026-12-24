@@ -650,8 +650,11 @@ impl OtpClient {
             if core.created_at == 0 {
                 core.created_at = slot.created_at;
             }
-            core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
-            *slot = core.clone();
+            core.updated_at = slot.updated_at;
+            if core != *slot {
+                core.updated_at = otpeek_vault::next_updated_at(slot.updated_at, now);
+                *slot = core.clone();
+            }
             Ok(core.into())
         })
     }
@@ -1343,13 +1346,29 @@ mod tests {
     }
 
     #[test]
-    fn saving_an_unchanged_account_is_not_an_edit() {
+    fn saving_an_unchanged_record_is_not_an_edit() {
         let (directory, client) = client();
         let account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
         std::thread::sleep(std::time::Duration::from_millis(5));
         client.update_account(account.clone()).unwrap();
         let saved = client.get_account(account.id.clone()).unwrap();
         assert_eq!(saved.updated_at, account.updated_at);
+
+        let folder = client
+            .add_folder(OtpFolder {
+                id: String::new(),
+                name: "Work".into(),
+                icon: None,
+                color: None,
+                sort_order: 0,
+                created_at: 0,
+                updated_at: 0,
+                deleted_at: None,
+            })
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let saved = client.update_folder(folder.clone()).unwrap();
+        assert_eq!(saved.updated_at, folder.updated_at);
         std::fs::remove_dir_all(directory).unwrap();
     }
 }

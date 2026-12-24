@@ -643,3 +643,15 @@ fn an_account_moved_into_a_deleted_folder_leaves_it() {
         assert_eq!(merged.accounts[0].folder_id, None);
     }
 }
+
+#[test]
+fn repairing_an_account_in_a_deleted_folder_counts_as_a_change() {
+    // 2.1.2 could leave this on every device and on the server.
+    let mut account = acct("a", 30, None, 0);
+    account.folder_id = Some("f".into());
+    let both = payload(vec![account], vec![folder("f", 20, Some(20), "")]);
+    let (merged, changes) = SyncEngine::merge(&both, &both);
+    assert_eq!(merged.accounts[0].folder_id, None);
+    assert_eq!(changes, 1, "the apps reload only after a change");
+    assert_eq!(SyncEngine::merge(&merged, &both).1, 0);
+}

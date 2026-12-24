@@ -137,7 +137,7 @@ Notes:
   with the backup contents. It asks first if the vault has accounts; in a script,
   pass `--yes`.
 - The CLI refuses an import without `--merge` while sync is set up. The next sync
-  would merge the accounts on the server back in, so the replacement would not last.
+  would apply the accounts and deletions on the server, so the import would not last.
 - To move a single account instead of the whole vault: `otpeek qr <account>`
   (or the app's per-account QR) and scan it on the other device.
 

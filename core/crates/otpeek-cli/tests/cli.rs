@@ -1073,4 +1073,37 @@ fn a_replacing_import_is_refused_while_sync_is_set_up() {
         .args(["import", &backup, "--merge"])
         .assert()
         .success();
+
+    // Without accounts here, the server's newer deletions would still undo the import.
+    for name in ["mine", "from-backup"] {
+        otp(&v).args(["rm", name, "--yes"]).assert().success();
+    }
+    let emptied = std::fs::read(&v).unwrap();
+    otp(&v)
+        .env("OTPEEK_BACKUP_PASSWORD", PW)
+        .args(["import", &backup])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("sync"));
+    assert_eq!(std::fs::read(&v).unwrap(), emptied);
+}
+
+#[test]
+fn an_edit_without_a_change_does_not_touch_the_vault() {
+    let dir = TempDir::new().unwrap();
+    let v = vault_in(&dir);
+    init(&v);
+    otp(&v)
+        .args(["add", "otpauth://totp/mine?secret=JBSWY3DPEHPK3PXP"])
+        .assert()
+        .success();
+    otp(&v)
+        .args(["edit", "mine", "--favorite"])
+        .assert()
+        .success();
+    let before = std::fs::read(&v).unwrap();
+    for args in [&["edit", "mine"][..], &["edit", "mine", "--favorite"]] {
+        otp(&v).args(args).assert().success();
+        assert_eq!(std::fs::read(&v).unwrap(), before);
+    }
 }

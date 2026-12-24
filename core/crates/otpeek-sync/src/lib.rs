@@ -92,12 +92,15 @@ impl SyncEngine {
     /// Pure merge per docs/ARCHITECTURE.md §6.2 (LWW by updated_at, tombstone
     /// tiebreak, HOTP counter = max). Returns (merged, changed-entity count).
     pub fn merge(local: &VaultPayload, remote: &VaultPayload) -> (VaultPayload, u32) {
-        let (accounts, acct_changes) = merge_accounts(&local.accounts, &remote.accounts);
-        let (folders, folder_changes) = merge_folders(&local.folders, &remote.folders);
-        let mut merged = VaultPayload { accounts, folders };
+        let mut merged = VaultPayload {
+            accounts: merge_accounts(&local.accounts, &remote.accounts),
+            folders: merge_folders(&local.folders, &remote.folders),
+        };
         leave_missing_folders(&mut merged);
+        let changes = count_changes(&local.accounts, &merged.accounts, |a| &a.id)
+            + count_changes(&local.folders, &merged.folders, |f| &f.id);
         merged.compact_tombstones();
-        (merged, acct_changes + folder_changes)
+        (merged, changes)
     }
 }
 
@@ -107,14 +110,9 @@ impl SyncEngine {
 
 /// Deterministic per-entity merge, matched by id. `winner` picks between two
 /// entities present on both sides. Order-independent (commutative in content).
-fn merge_entities<T, F>(
-    local: &[T],
-    remote: &[T],
-    id_of: impl Fn(&T) -> &str,
-    winner: F,
-) -> (Vec<T>, u32)
+fn merge_entities<T, F>(local: &[T], remote: &[T], id_of: impl Fn(&T) -> &str, winner: F) -> Vec<T>
 where
-    T: Clone + PartialEq,
+    T: Clone,
     F: Fn(&T, &T) -> T,
 {
     use std::collections::BTreeMap;
@@ -131,7 +129,6 @@ where
     ids.sort_unstable();
 
     let mut out = Vec::with_capacity(ids.len());
-    let mut changes = 0u32;
     for id in ids {
         let chosen = match (local_map.get(id), remote_map.get(id)) {
             (Some(l), Some(r)) => winner(l, r),
@@ -139,14 +136,18 @@ where
             (None, Some(r)) => (*r).clone(),
             (None, None) => unreachable!(),
         };
-        // Count entities that differ from the LOCAL side (new or modified).
-        match local_map.get(id) {
-            Some(l) if **l == chosen => {}
-            _ => changes += 1,
-        }
         out.push(chosen);
     }
-    (out, changes)
+    out
+}
+
+/// Entities that are new or modified compared with the local side.
+fn count_changes<T: PartialEq>(local: &[T], merged: &[T], id_of: impl Fn(&T) -> &str) -> u32 {
+    let local: std::collections::HashMap<&str, &T> = local.iter().map(|e| (id_of(e), e)).collect();
+    merged
+        .iter()
+        .filter(|e| local.get(id_of(e)) != Some(e))
+        .count() as u32
 }
 
 /// One device can move an account into a folder that another one deletes. The apps list
@@ -169,7 +170,7 @@ fn leave_missing_folders(payload: &mut VaultPayload) {
     }
 }
 
-fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> (Vec<OtpAccount>, u32) {
+fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> Vec<OtpAccount> {
     merge_entities(
         local,
         remote,
@@ -195,7 +196,7 @@ fn merge_accounts(local: &[OtpAccount], remote: &[OtpAccount]) -> (Vec<OtpAccoun
     )
 }
 
-fn merge_folders(local: &[OtpFolder], remote: &[OtpFolder]) -> (Vec<OtpFolder>, u32) {
+fn merge_folders(local: &[OtpFolder], remote: &[OtpFolder]) -> Vec<OtpFolder> {
     merge_entities(
         local,
         remote,

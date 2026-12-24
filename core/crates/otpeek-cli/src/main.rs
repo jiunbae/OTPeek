@@ -1162,6 +1162,7 @@ fn cmd_edit(flag: &Option<String>, args: EditArgs) -> Result<()> {
         .iter_mut()
         .find(|a| a.id == id && a.deleted_at.is_none())
         .ok_or_else(|| anyhow!("account not found"))?;
+    let before = account.clone();
 
     if let Some(issuer) = args.issuer {
         account.issuer = Some(issuer);
@@ -1179,6 +1180,11 @@ fn cmd_edit(flag: &Option<String>, args: EditArgs) -> Result<()> {
     }
     if args.no_favorite {
         account.is_favorite = false;
+    }
+    if *account == before {
+        // Saving it anyway could win over a real edit on another device.
+        println!("Nothing to change");
+        return Ok(());
     }
     account.updated_at = next_updated_at(account.updated_at, now);
 
@@ -1304,11 +1310,11 @@ fn cmd_import(
     }
     let mut session = open_session(flag)?;
     let replaced = live_accounts_sorted(session.vault.payload()).len();
-    let replaces = !merge && replaced > 0;
-    if replaces && read_config()?.sync.is_some() {
-        // The accounts the backup lacks are still on the server and come back.
+    if !merge && read_config()?.sync.is_some() {
+        // The server still has the replaced accounts, and its deletions are newer than the
+        // backup, so a sync would undo the import even if this vault is empty now.
         bail!(
-            "sync is set up, so the next sync would bring the replaced accounts back; nothing was changed\n\
+            "sync is set up, so the next sync could undo this import; nothing was changed\n\
              Use --merge to add the backup's accounts, or `otpeek restore` with an unused --vault path."
         );
     }
@@ -1329,7 +1335,7 @@ fn cmd_import(
         Vault::open_with_password(&data, &pw)?.payload().clone()
     };
 
-    if replaces && !yes {
+    if !merge && replaced > 0 && !yes {
         let new = live_accounts_sorted(&payload).len();
         print!(
             "Replace the {replaced} account(s) in this vault with {new} from the backup? [y/N] "

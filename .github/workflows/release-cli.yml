@@ -168,8 +168,26 @@ jobs:
           set -eu
           draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
           if [ "$draft" = false ]; then
-            # Already public: add missing files, but fail rather than replace one.
-            gh release upload "$TAG" dist/*
+            # Already public: add what is missing and never replace a file. A new build
+            # differs from the old one, so an archive and its checksum go together.
+            have="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+            missing() { ! printf '%s\n' "$have" | grep -qxF "$1"; }
+            set --
+            for archive in dist/*.tar.gz; do
+              name="${archive#dist/}"
+              if missing "$name" && missing "$name.sha256"; then
+                set -- "$@" "$archive" "$archive.sha256"
+              elif missing "$name" || missing "$name.sha256"; then
+                echo "::error::$TAG has only one of $name and its checksum"
+                exit 1
+              fi
+            done
+            if missing install.sh; then set -- "$@" dist/install.sh; fi
+            if [ "$#" -gt 0 ]; then
+              gh release upload "$TAG" "$@"
+            else
+              echo "$TAG already has every file; nothing was uploaded"
+            fi
             exit 0
           fi
           if [ "$draft" = none ]; then
@@ -180,7 +198,9 @@ jobs:
             *-*) gh release edit "$TAG" --draft=false --prerelease; exit 0 ;;
           esac
           # Rebuilding an older tag must not make install.sh serve it as the latest.
-          current="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || echo v0)"
+          current="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          # On an error `gh api` prints the response, and another kind of release has no CLI.
+          printf '%s\n' "$current" | grep -qxE 'v[0-9]+(\.[0-9]+)*' || current=v0
           newest="$(printf '%s\n%s\n' "$current" "$TAG" | sort -V | tail -n 1)"
           latest=false
           [ "$newest" != "$TAG" ] || latest=true

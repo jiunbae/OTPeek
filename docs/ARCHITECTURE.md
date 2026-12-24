@@ -294,6 +294,9 @@ Per-entity (accounts and folders independently), matched by `id`:
    of which side won LWW. Two devices can still advance the same counter if
    both generate a code before syncing. When both sides are live and their secrets
    differ, the winner keeps its own counter: a new secret starts a new count.
+   A tombstone has no secret, so a new secret that wins over a deletion still takes
+   the higher counter. Versions before 2.1.3 always take the maximum; update every
+   device.
 4. Tombstones merge like normal entities (deletion propagates via `deleted_at`).
 5. After merging, a live account whose folder is deleted or missing gets
    `folder_id = null`.
