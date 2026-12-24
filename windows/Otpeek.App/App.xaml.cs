@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Otpeek.App.ViewModels;
 using Otpeek.App.Views;
 using Otpeek.Core.Extensions;
+using Otpeek.Core.Models;
 using Otpeek.Core.Services;
 using Otpeek.Core.Windows.Extensions;
 using Otpeek.Core.Windows.Services;
