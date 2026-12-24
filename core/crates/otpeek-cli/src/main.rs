@@ -376,19 +376,25 @@ fn write_config(cfg: &Config) -> Result<()> {
 }
 
 /// Replaces the file in one step, so an interrupted write cannot leave it empty and
-/// a run at the same time never reads half of it. Follows a symlinked config.
+/// a run at the same time never reads half of it. Follows a symlinked config. Where a
+/// file can be written but not replaced, such as a bind mount, writes it in place.
 fn replace_file(path: &Path, text: &str) -> Result<()> {
-    let target = match path.canonicalize() {
-        Ok(target) => target,
-        // A link whose target does not exist yet: let the system create the target.
-        Err(_) if path.is_symlink() => return Ok(std::fs::write(path, text)?),
-        Err(_) => path.to_path_buf(),
-    };
+    if let Ok(target) = path.canonicalize() {
+        if swap_file(&target, text).is_ok() {
+            return Ok(());
+        }
+    }
+    Ok(std::fs::write(path, text)?)
+}
+
+fn swap_file(target: &Path, text: &str) -> Result<()> {
+    let permissions = target.metadata()?.permissions();
     let dir = target.parent().context("no parent directory")?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     tmp.write_all(text.as_bytes())?;
+    tmp.as_file().set_permissions(permissions)?;
     tmp.as_file().sync_all()?;
-    tmp.persist(&target)?;
+    tmp.persist(target)?;
     Ok(())
 }
 
@@ -1601,6 +1607,14 @@ mod tests {
 
         #[cfg(unix)]
         {
+            use std::os::unix::fs::{MetadataExt, PermissionsExt};
+            std::fs::set_permissions(&path, PermissionsExt::from_mode(0o640)).unwrap();
+            let before = path.metadata().unwrap();
+            replace_file(&path, "newer").unwrap();
+            let after = path.metadata().unwrap();
+            assert_ne!(before.ino(), after.ino(), "replaced, not rewritten");
+            assert_eq!(after.permissions().mode() & 0o777, 0o640);
+
             let link = dir.path().join("link.toml");
             std::os::unix::fs::symlink(&path, &link).unwrap();
             replace_file(&link, "through the link").unwrap();
