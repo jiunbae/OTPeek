@@ -349,9 +349,9 @@ public sealed partial class MainWindow : Window
     {
         var item = args.InvokedItemContainer;
         if (item == ImportQrNavItem)
-            await GetAccountListPage().ShowQrScannerDialogAsync();
+            await GetAccountListPage().ShowQrScannerDialogAsync(Content.XamlRoot);
         else if (item == AddAccountNavItem)
-            await GetAccountListPage().ShowManualAddDialogAsync();
+            await GetAccountListPage().ShowManualAddDialogAsync(Content.XamlRoot);
         else if (item == PasteUriNavItem)
             await PasteUriAsync();
         else if (item == AddFolderNavItem)
@@ -385,8 +385,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Shows the account list if another page is open. A page that was just opened has no
+    /// XamlRoot yet, so dialogs must use the window's.
+    /// </summary>
     private AccountListPage GetAccountListPage()
     {
+        // Move the selection too; otherwise choosing the old page again does nothing.
+        if (ContentFrame.Content is not AccountListPage)
+            NavigationViewControl.SelectedItem = AllAccountsNavItem;
+
         if (ContentFrame.Content is not AccountListPage page)
         {
             ContentFrame.Navigate(
