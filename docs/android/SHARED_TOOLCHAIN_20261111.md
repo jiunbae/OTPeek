@@ -15,7 +15,7 @@ Detailed ignored evidence is under `.tools/logs/`: `shared-rust-build-20261111.l
 
 ## Resulting paths and versions
 
-- SDK: `/Users/jiun/Library/Android/sdk`; scripts honor `ANDROID_SDK_ROOT`, then `ANDROID_HOME`, then this default. Ignored `android/local.properties` was updated to match.
+- SDK: `~/Library/Android/sdk`; scripts honor `ANDROID_SDK_ROOT`, then `ANDROID_HOME`, then this default. Ignored `android/local.properties` was updated to match.
 - Installed SDK packages: `platforms;android-36` rev 2, `build-tools;35.0.0`, `ndk;28.2.13676358`, `platform-tools` 37.0.1, `emulator` 37.2.12, `system-images;android-36;google_apis_ps16k;arm64-v8a` rev 7. The existing command-line tools directory was copied too.
 - Gradle wrapper 8.11.1 remains checksum pinned; distribution and cache use `~/.gradle`. Cargo downloads use `~/.cargo`.
 - Rustup toolchain `1.94.0` explicitly selects cargo, rustc and rustdoc; installed targets are `aarch64-apple-darwin` and `aarch64-linux-android`. The default stable compiler selection was not changed.

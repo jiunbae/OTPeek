@@ -9,9 +9,9 @@
 
 ## 1. 최초 조사 범위와 확인된 가정 (아래는 구현 전 기록)
 
-- 승인된 worktree `/Users/jiun/workspace/otpeek-android`, 브랜치 `feat/android-bootstrap-20261013`, HEAD `1537193`에서 조사했다. 첫 상태는 clean이었다.
+- 승인된 worktree `~/workspace/otpeek-android`, 브랜치 `feat/android-bootstrap-20261013`, HEAD `1537193`에서 조사했다. 첫 상태는 clean이었다.
 - 원본 worktree의 Windows 삭제 변경은 사용자 제공 정보다. 원본 파일/상태를 읽거나 복구하지 않았다. Apple/Windows는 이 worktree 및 원격 Git blob을 읽기만 했다.
-- 사용자 제공 전역 AGENTS.md 원칙을 적용했다. 상위 경로 `/`, `/Users`, `/Users/jiun`, `/Users/jiun/workspace`의 AGENTS.md와 worktree의 hidden 포함 파일 검색에서 추가 AGENTS.md는 발견되지 않았다. 원격 main에도 없다.
+- 사용자 제공 전역 AGENTS.md 원칙을 적용했다. 상위 경로 `/`, `/Users`, `~`, `~/workspace`의 AGENTS.md와 worktree의 hidden 포함 파일 검색에서 추가 AGENTS.md는 발견되지 않았다. 원격 main에도 없다.
 - `docs/ARCHITECTURE.md`의 frozen public API 및 v2 저장 계약을 준수한다. `docs/SPEC.md`, `DATA_FORMAT.md`, `BACKUP_FORMAT.md`, `SYNC.md`, `TESTING.md`를 기존 계약 근거로 사용한다. `context/PROJECT_SPEC.md`의 옛 Windows OTP.NET/클라우드 설계보다 실제 Rust 구현과 Architecture v2를 우선한다.
 - Play 계정 복구/인증/제한 해제는 사용자 확인 정보다. 로그인과 계정별 production 접근 상태는 조사하지 않았다.
 - 아래 기술 스택, 최소 OS, 패키지명, 보관/잠금 정책, 일정은 **제안**이다. SDK 설치, Android 앱 코드, 새 운영 서비스, 공개 API 변경, 포맷 변경, rebase, push/PR/게시를 실행하지 않았다.
