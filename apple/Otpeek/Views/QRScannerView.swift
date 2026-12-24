@@ -63,6 +63,7 @@ struct QRScannerView: View {
                         Image(systemName: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill")
                     }
                     .foregroundColor(.white)
+                    .accessibilityLabel(isTorchOn ? "Turn flashlight off" : "Turn flashlight on")
                 }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
