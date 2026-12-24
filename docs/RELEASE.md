@@ -243,6 +243,9 @@ Both apps register the custom scheme (Apple `CFBundleURLTypes`, Windows
 | `otpeek://hotp/…` | Add a counter-based account |
 | `otpeek://add?uri=<url-encoded otpauth:// URI>` | Add the wrapped account |
 
+The Apple and Windows apps show the account and ask before adding it, because any web page
+can open such a link. `add?uri=` accepts only a single `otpauth://` account.
+
 The account is added only when the vault is unlocked. The **standard `otpauth://`
 scheme is deliberately NOT re-branded** — it is the industry Key URI format emitted
 by every 2FA provider's QR code and must keep working across all apps.
