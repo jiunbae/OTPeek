@@ -154,6 +154,8 @@ directory (`~/.local/share` on Linux by default, `~/Library/Application Support`
 on macOS). Set `OTPEEK_VAULT` to override it.
 The vault key lives in the OS keystore; headless environments can use
 `$OTPEEK_VAULT_PASSWORD` (and `$OTPEEK_BACKUP_PASSWORD` for export/import).
+`otpeek restore` takes the backup password from `$OTPEEK_VAULT_PASSWORD`, because it
+becomes the master password of the restored vault.
 Configure sync: `otpeek sync setup webdav <url> --user <name>`, then `otpeek sync now`.
 On Linux, `--copy` keeps the code on the X11 clipboard for up to a minute and asks
 clipboard managers not to record it. Wayland sessions need XWayland. On macOS and

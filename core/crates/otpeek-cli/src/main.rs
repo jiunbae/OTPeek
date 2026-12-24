@@ -105,7 +105,7 @@ enum Command {
     },
     /// Restore a backup file or HTTPS WebDAV URL to an unused vault path.
     #[command(
-        after_help = "Choose an unused destination with OTPEEK_VAULT or --vault. For WebDAV, supply --user or OTP_WEBDAV_USER, and set OTP_WEBDAV_PASSWORD for headless use."
+        after_help = "The backup password comes from OTPEEK_VAULT_PASSWORD (not OTPEEK_BACKUP_PASSWORD) or a prompt, and becomes the master password of the restored vault. Choose an unused destination with OTPEEK_VAULT or --vault. For WebDAV, supply --user or OTP_WEBDAV_USER, and set OTP_WEBDAV_PASSWORD for headless use."
     )]
     Restore(RestoreArgs),
     /// Change the master password.
