@@ -243,6 +243,27 @@ pub mod webdav {
         format!("Basic {}", B64.encode(format!("{username}:{password}")))
     }
 
+    /// `Transport`'s own message starts with the whole request URL, whose path or
+    /// query may carry an access token, so keep only the server's address.
+    fn network_error(transport: &ureq::Transport) -> SyncError {
+        let mut message = String::new();
+        if let Some(url) = transport.url() {
+            let host = url.host_str().unwrap_or_default();
+            message = match url.port() {
+                Some(port) => format!("{host}:{port}: "),
+                None => format!("{host}: "),
+            };
+        }
+        message.push_str(&transport.kind().to_string());
+        if let Some(detail) = transport.message() {
+            message = format!("{message}: {detail}");
+        }
+        if let Some(source) = std::error::Error::source(transport) {
+            message = format!("{message}: {source}");
+        }
+        SyncError::Network(message)
+    }
+
     fn is_strong_etag(tag: &str) -> bool {
         tag.strip_prefix('"')
             .and_then(|tag| tag.strip_suffix('"'))
@@ -353,7 +374,7 @@ pub mod webdav {
                 Err(ureq::Error::Status(code, _)) => {
                     Err(SyncError::Backend(format!("http {code}")))
                 }
-                Err(ureq::Error::Transport(t)) => Err(SyncError::Network(t.to_string())),
+                Err(ureq::Error::Transport(t)) => Err(network_error(&t)),
             }
         }
 
@@ -387,7 +408,7 @@ pub mod webdav {
                 Err(ureq::Error::Status(code, _)) => {
                     Err(SyncError::Backend(format!("http {code}")))
                 }
-                Err(ureq::Error::Transport(t)) => Err(SyncError::Network(t.to_string())),
+                Err(ureq::Error::Transport(t)) => Err(network_error(&t)),
             }
         }
     }
@@ -423,6 +444,21 @@ pub mod webdav {
             assert!(WebDavBackend::validate_url("https://example.invalid/vault").is_ok());
             assert!(WebDavBackend::validate_url("https://user@example.invalid/vault").is_err());
             assert!(WebDavBackend::validate_url("https://example.invalid/vault#fragment").is_err());
+        }
+
+        #[test]
+        fn network_errors_leave_out_the_url_path_and_query() {
+            // Nothing listens on port 1.
+            let url = "https://127.0.0.1:1/s/path-token/vault?token=query-token";
+            let backend = WebDavBackend::new(url.into(), "user".into(), "password".into());
+            for err in [
+                backend.fetch().unwrap_err(),
+                backend.store(vec![], None).unwrap_err(),
+            ] {
+                let text = err.to_string();
+                assert!(text.contains("127.0.0.1:1"), "{text}");
+                assert!(!text.contains("token"), "{text}");
+            }
         }
 
         #[test]
