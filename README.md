@@ -119,7 +119,7 @@ a version or roll back, set `OTPEEK_VERSION` to a release tag on the `sh` side o
 the pipe:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jiunbae/OTPeek/main/install.sh | OTPEEK_VERSION=v2.1.2 sh
+curl -fsSL https://raw.githubusercontent.com/jiunbae/OTPeek/main/install.sh | OTPEEK_VERSION=v2.1.3 sh
 ```
 
 Versions before 2.1.2 can send a WebDAV password saved for another username, so do
