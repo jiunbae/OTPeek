@@ -510,6 +510,9 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Raised on the UI thread after a sync succeeded or failed.</summary>
+    internal event EventHandler? SyncResultRecorded;
+
     /// <summary>
     /// Keeps the result for the Settings page and mentions a failure on the tray icon.
     /// Reads the settings again: they may have been reloaded or reset during the sync.
@@ -526,6 +529,7 @@ public partial class App : Application
         if (error == null)
             webDav.LastSyncTime = DateTime.UtcNow;
         UpdateTraySyncStatus();
+        SyncResultRecorded?.Invoke(this, EventArgs.Empty);
         try
         {
             await settingsService.SaveAsync();

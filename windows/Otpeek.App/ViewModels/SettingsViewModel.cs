@@ -124,14 +124,22 @@ public partial class SettingsViewModel : BaseViewModel
         WebDavPassword = _secureStorage.UnprotectString(webDav.ProtectedPassword) ?? string.Empty;
         WebDavAutoSync = webDav.AutoSync;
         WebDavSyncIntervalMinutes = webDav.SyncIntervalMinutes;
-        SyncStatus = webDav.LastSyncTime is DateTime lastSync
-            ? $"Last synced {lastSync.ToLocalTime():g}"
-            : null;
-        if (webDav.Enabled && !string.IsNullOrEmpty(webDav.LastSyncError))
-            SyncStatus = $"Last sync failed: {webDav.LastSyncError} {SyncStatus}".TrimEnd();
+        RefreshSyncStatus();
 
         AccountCount = _client.IsUnlocked ? _client.ListAccounts().Count : 0;
         FolderCount = _client.IsUnlocked ? _client.ListFolders().Count : 0;
+    }
+
+    /// <summary>Shows the last recorded result and leaves the WebDAV fields as they are.</summary>
+    internal void RefreshSyncStatus()
+    {
+        var webDav = _settingsService.Settings.WebDav;
+        var status = webDav.LastSyncTime is DateTime lastSync
+            ? $"Last synced {lastSync.ToLocalTime():g}"
+            : null;
+        if (webDav.Enabled && !string.IsNullOrEmpty(webDav.LastSyncError))
+            status = $"Last sync failed: {webDav.LastSyncError} {status}".TrimEnd();
+        SyncStatus = status;
     }
 
     [RelayCommand]
@@ -215,8 +223,8 @@ public partial class SettingsViewModel : BaseViewModel
             }
             catch (OtpException ex)
             {
-                SyncStatus = $"Sync failed: {OtpErrorText.Describe(ex)}";
                 await RecordSyncResultAsync(OtpErrorText.Describe(ex));
+                SyncStatus = $"Sync failed: {OtpErrorText.Describe(ex)}";
             }
         });
     }
