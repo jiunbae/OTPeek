@@ -1,9 +1,16 @@
-OTPeek for Windows v2.0.1 (x64)
+OTPeek for Windows v2.1.0 (x64)
 ================================
 
 Requirements
 ------------
 - Windows 11, x64
+- Nothing else to install; the .NET runtime is included
+
+Update from v2.0.1
+------------------
+Follow the install steps below without uninstalling v2.0.1 first. Your accounts
+and settings stay. The signing certificate is the same, so Windows does not ask
+for approval again.
 
 Install
 -------
