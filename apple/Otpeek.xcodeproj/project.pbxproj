@@ -22,6 +22,7 @@
 		29F974701F493254DE6DF4DE /* otpeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C084D0E337FE64FBD894CD7 /* otpeek.swift */; };
 		2BFA1C06D4EC4A7E69E23542 /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9CC8662C961848BC77ADDB /* KeychainHelper.swift */; };
 		2F58C065A51768B1938A0BBA /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9CC8662C961848BC77ADDB /* KeychainHelper.swift */; };
+		3167C59932753C7D873D0383 /* PrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4612E27D9615C2827D2FCF56 /* PrivacyCover.swift */; };
 		3491A484ECC881F981D92B20 /* OtpGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 065664E27D1DDB3265845FF9 /* OtpGenerator.swift */; };
 		3743A296DDB5FB101E4959D2 /* OtpTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAF0EEF1B739B5AE7D093E2F /* OtpTimelineProvider.swift */; };
 		3B00A67805558331882EB510 /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9CC8662C961848BC77ADDB /* KeychainHelper.swift */; };
@@ -81,6 +82,7 @@
 		ACF2FCB79CDDB309D9F16714 /* OtpModelBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6607ED4CCF1CA8C75A052E22 /* OtpModelBridge.swift */; };
 		AEA6AC769EF9A040770E6CA4 /* OtpeekApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36583E2F1FE33791D4DD250 /* OtpeekApp.swift */; };
 		AF870A2BAAE05C6009AE331F /* LockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3BD28163A9AB2F1B075332 /* LockView.swift */; };
+		B1CFD6822D888114925CBB3C /* PrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4612E27D9615C2827D2FCF56 /* PrivacyCover.swift */; };
 		B1E25B54F3CC670325638700 /* OtpTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CCEF8F37926340D9012BCA9 /* OtpTimeline.swift */; };
 		B481D1BEE4B4963A61286EC7 /* StoreManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0434FDB92ABA36F8F357074 /* StoreManager.swift */; };
 		B52D49B9C328EECE226F1B62 /* SharedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9E2B53D62837C0D688E506 /* SharedViews.swift */; };
@@ -160,6 +162,7 @@
 		22DE66DC596C2E4DE3C4F5F5 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		28757F94227AC0414CCB6A05 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2E416CF793686FC417359347 /* AccountListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountListView.swift; sourceTree = "<group>"; };
+		4612E27D9615C2827D2FCF56 /* PrivacyCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyCover.swift; sourceTree = "<group>"; };
 		4728612E63405ED64CDFE874 /* OtpWidgetExtension-iOS.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = "OtpWidgetExtension-iOS.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B3BD28163A9AB2F1B075332 /* LockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockView.swift; sourceTree = "<group>"; };
 		5775C4ED223F502DB17291E6 /* OtpStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpStore.swift; sourceTree = "<group>"; };
@@ -246,6 +249,7 @@
 				22DE66DC596C2E4DE3C4F5F5 /* ContentView.swift */,
 				624B92BD01D5461FDF4607D8 /* Otpeek.entitlements */,
 				E36583E2F1FE33791D4DD250 /* OtpeekApp.swift */,
+				4612E27D9615C2827D2FCF56 /* PrivacyCover.swift */,
 				70647ADDBAC67B6275121687 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Otpeek;
@@ -634,6 +638,7 @@
 				921A5EDE186E6247B7F73AE6 /* OtpModelBridge.swift in Sources */,
 				C35C4D92551EDE05976C3DFA /* OtpStore.swift in Sources */,
 				AEA6AC769EF9A040770E6CA4 /* OtpeekApp.swift in Sources */,
+				3167C59932753C7D873D0383 /* PrivacyCover.swift in Sources */,
 				5B0524809083EB0800672569 /* QRImageImportView.swift in Sources */,
 				8232E17F38925D41F4F36DA3 /* QRScannerView.swift in Sources */,
 				F9B3DCFBB46EC3324269EA66 /* SettingsView.swift in Sources */,
@@ -694,6 +699,7 @@
 				ACF2FCB79CDDB309D9F16714 /* OtpModelBridge.swift in Sources */,
 				1D061C09CC1D2F459774D834 /* OtpStore.swift in Sources */,
 				68AA8725CA6602B0C320F4FE /* OtpeekApp.swift in Sources */,
+				B1CFD6822D888114925CBB3C /* PrivacyCover.swift in Sources */,
 				1115474E25990415945607E1 /* QRImageImportView.swift in Sources */,
 				097BB96FEA19200A98831482 /* QRScannerView.swift in Sources */,
 				96F74A7F9566BCA6170DDEFF /* SettingsView.swift in Sources */,
@@ -730,7 +736,7 @@
 				CODE_SIGN_ENTITLEMENTS = OtpWidgetExtension/OtpWidgetExtension.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -741,7 +747,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget iOS AppStore 2026-07";
@@ -759,7 +765,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -770,7 +776,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek macOS AppStore 1784287691";
@@ -785,7 +791,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -796,7 +802,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget macOS AppStore 1784287697";
@@ -813,7 +819,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -824,7 +830,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek macOS AppStore 1784287691";
@@ -840,7 +846,7 @@
 				CODE_SIGN_ENTITLEMENTS = Otpeek/Otpeek.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -851,7 +857,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek iOS AppStore 2026-07";
@@ -926,7 +932,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -937,7 +943,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget macOS AppStore 1784287697";
@@ -953,7 +959,7 @@
 				CODE_SIGN_ENTITLEMENTS = OtpWidgetExtension/OtpWidgetExtension.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -964,7 +970,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget iOS AppStore 2026-07";
@@ -1048,7 +1054,7 @@
 				CODE_SIGN_ENTITLEMENTS = Otpeek/Otpeek.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 34;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1059,7 +1065,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.3;
+				MARKETING_VERSION = 1.1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek iOS AppStore 2026-07";
