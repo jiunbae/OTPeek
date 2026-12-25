@@ -1,7 +1,7 @@
 # Decision brief: signing the Windows 2.1.0 sideload release
 
-Status: **open, waiting for a decision.** No key has been created, nothing has been signed,
-and nothing has been released. Written 2026-12-12 from the upgrade check on 2026-12-11
+Status: **decided on 2026-12-25: option A**, the existing v2.0.1 key, with a timestamp. The rest of
+this brief is kept as written before the decision. Written 2026-12-12 from the upgrade check on 2026-12-11
 ([evidence](evidence/2026-12-11-upgrade-2.0.1-to-2.1.0/README.md)).
 
 ## The question

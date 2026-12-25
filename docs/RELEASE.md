@@ -173,8 +173,10 @@ is then registered in the original session, so a standard user who gets an admin
 approval still installs OTPeek for their own account. The signing private key must never be
 included in release artifacts.
 
-The signing key for 2.1.0 is still undecided; see
-[the signing decision brief](windows/SIGNING_DECISION.md) and the 2026-12-11 upgrade evidence it links to.
+Windows 2.1.0 is signed with the v2.0.1 key and an RFC 3161 timestamp; see
+[the signing decision brief](windows/SIGNING_DECISION.md). Windows releases use `windows-v*` tags,
+because `v*` tags build the CLI, and must be published with `--latest=false`: the CLI installer
+downloads from the latest release.
 
 For local widget and shell-integration testing without creating a signing certificate,
 enable Windows Developer Mode and register the loose package:
