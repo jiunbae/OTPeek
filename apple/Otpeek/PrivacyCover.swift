@@ -9,6 +9,9 @@ import UIKit
 final class PrivacyCover {
     static let shared = PrivacyCover()
 
+    /// Whether the lock screen is replacing the content.
+    var isLocked: () -> Bool = { false }
+
     private var windows: [ObjectIdentifier: UIWindow] = [:]
     private var observers: [NSObjectProtocol] = []
 
@@ -50,10 +53,23 @@ final class PrivacyCover {
         windows[ObjectIdentifier(scene)] = window
     }
 
-    private func uncover(_ scene: UIWindowScene) {
+    private func uncover(_ scene: UIWindowScene, checksLeft: Int = 40) {
         // The app can be in the background again by the time this runs.
-        guard scene.activationState != .background else { return }
-        windows.removeValue(forKey: ObjectIdentifier(scene))?.isHidden = true
+        guard scene.activationState != .background,
+              let cover = windows[ObjectIdentifier(scene)] else { return }
+        // Locking closes open sheets with an animation. Keep them covered until they are gone,
+        // but never for more than two seconds.
+        let hasSheet = scene.windows.contains {
+            $0 !== cover && $0.rootViewController?.presentedViewController != nil
+        }
+        if isLocked(), hasSheet, checksLeft > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                self?.uncover(scene, checksLeft: checksLeft - 1)
+            }
+            return
+        }
+        cover.isHidden = true
+        windows.removeValue(forKey: ObjectIdentifier(scene))
     }
 }
 

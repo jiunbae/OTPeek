@@ -572,6 +572,7 @@ struct RootView: View {
             }
         }
         #if os(iOS)
+        .onAppear { PrivacyCover.shared.isLocked = { [appLock] in appLock.isLocked } }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .active:
