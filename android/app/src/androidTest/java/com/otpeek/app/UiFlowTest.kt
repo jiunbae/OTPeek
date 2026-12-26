@@ -48,6 +48,9 @@ class UiFlowTest {
         rule.waitUntil(30000) { rule.onAllNodesWithText(context.getString(R.string.generate)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(context.getString(R.string.generate)).performScrollTo().performClick()
         rule.waitUntil(30000) { rule.onAllNodesWithText("755224").fetchSemanticsNodes().isNotEmpty() }
+        // Screen readers have to tell the buttons of one account from those of another.
+        rule.onNodeWithContentDescription(context.getString(R.string.copy_for, "RFC fixture")).assertExists()
+        rule.onNodeWithContentDescription(context.getString(R.string.delete_for, "RFC fixture")).assertExists()
         rule.onNodeWithText(context.getString(R.string.copy)).performScrollTo().performClick()
         rule.runOnUiThread {
             val manager = context.getSystemService(ClipboardManager::class.java)
