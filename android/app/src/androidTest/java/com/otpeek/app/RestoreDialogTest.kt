@@ -24,7 +24,7 @@ class RestoreDialogTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private var scenario: ActivityScenario<ComponentActivity>? = null
-    private var changedFont = false
+    private var originalFontScale: Float? = null
 
     private fun fontScale(scale: Float) {
         val output = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -37,18 +37,19 @@ class RestoreDialogTest {
 
     @Before fun largeFont() {
         assumeTrue("Emulator fixtures only", android.os.Build.HARDWARE == "ranchu")
-        changedFont = true
+        originalFontScale = context.resources.configuration.fontScale
         fontScale(2f)
     }
 
     @After fun cleanup() {
-        scenario?.close()
-        if (changedFont) fontScale(1f)
+        try { scenario?.close() } finally { originalFontScale?.let { fontScale(it) } }
     }
 
     @Test fun replacingIsExplainedByTheCheckboxAndOnScreen() {
         var merged: Boolean? = null
-        scenario = ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
+        val activityScenario = ActivityScenario.launch(ComponentActivity::class.java)
+        scenario = activityScenario
+        activityScenario.onActivity { activity ->
             activity.setContent {
                 MaterialTheme { BackupDialog(export = false, exists = true, onDismiss = {}) { _, _, merge, _ -> merged = merge } }
             }
@@ -68,7 +69,12 @@ class RestoreDialogTest {
         merge.performClick()
         merge.assertIsOff().assert(SemanticsMatcher.expectValue(
             SemanticsProperties.StateDescription, context.getString(R.string.merge_off, warning)))
+        // assertIsDisplayed also passes when only an edge is visible.
         rule.onNodeWithText(warning).assertIsDisplayed()
+        val shown = rule.onNodeWithText(warning).fetchSemanticsNode()
+        assertEquals("The start of the warning is cut off", shown.positionInRoot.y, shown.boundsInRoot.top, 1f)
+        val readable = minOf(shown.size.height, list.fetchSemanticsNode().size.height)
+        assertEquals("The warning is cut off", readable.toFloat(), shown.boundsInRoot.height, 1f)
 
         rule.onNode(hasText(context.getString(R.string.restore)) and hasClickAction()).performClick()
         rule.runOnIdle { assertEquals(false, merged) }
