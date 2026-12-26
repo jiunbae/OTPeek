@@ -128,6 +128,7 @@
                             <ProgressBar Value="{x:Bind Progress, Mode=OneWay}"
                                          Maximum="1"
                                          Height="2"
+                                         AutomationProperties.AccessibilityView="Raw"
                                          Margin="0,3,0,0" />
                         </StackPanel>
                     </Grid>

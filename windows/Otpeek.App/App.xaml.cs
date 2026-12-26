@@ -624,13 +624,13 @@ public partial class App : Application
             if (passwordBox.Password.Length < 8)
             {
                 errorText.Text = "Use at least 8 characters.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
             else if (passwordBox.Password != confirmBox.Password)
             {
                 errorText.Text = "Passwords do not match.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
         };
@@ -760,7 +760,7 @@ public partial class App : Application
             if (string.IsNullOrEmpty(passwordBox.Password))
             {
                 errorText.Text = "Password cannot be empty.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
                 return;
             }
@@ -773,7 +773,7 @@ public partial class App : Application
                     ? ReplaceWhileSyncingText
                     : "This removes current accounts and folders that are not in the backup and cannot be undone. " +
                       "Choose Import again to replace them.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
                 return;
             }
@@ -795,13 +795,13 @@ public partial class App : Application
             catch (OtpException.WrongPassword)
             {
                 errorText.Text = "The password is incorrect. Please try again.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
             catch (OtpException ex)
             {
                 errorText.Text = $"Import failed: {OtpErrorText.Describe(ex)}";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
         };
@@ -872,7 +872,7 @@ public partial class App : Application
             if (string.IsNullOrEmpty(passwordBox.Password))
             {
                 errorText.Text = "Password cannot be empty.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
                 return;
             }
@@ -885,13 +885,13 @@ public partial class App : Application
             catch (OtpException.WrongPassword)
             {
                 errorText.Text = "The backup password is incorrect. Please try again.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
             catch (Exception ex)
             {
                 errorText.Text = $"Restore failed: {OtpErrorText.Describe(ex)}";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
         };
@@ -1090,7 +1090,7 @@ public partial class App : Application
         {
             try
             {
-                _trayPopupWindow.Activate();
+                BringToFront(_trayPopupWindow);
                 return;
             }
             catch (Exception ex)
@@ -1106,8 +1106,21 @@ public partial class App : Application
         var popup = new TrayPopupWindow();
         _trayPopupWindow = popup;
         popup.PopupClosed += OnTrayPopupClosed;
-        popup.Activate();
+        BringToFront(popup);
     }
+
+    /// <summary>
+    /// Activate alone can leave the popup behind the taskbar's overflow flyout. It then gets
+    /// no keys, and is never deactivated, so neither Esc nor a click elsewhere closes it.
+    /// </summary>
+    private static void BringToFront(Window window)
+    {
+        window.Activate();
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     private void OnTrayPopupClosed(object? sender, EventArgs e)
     {
