@@ -15,8 +15,6 @@
     <SolidColorBrush x:Key="OtpeekCodePillBrush" Color="#160078D4" />
     <SolidColorBrush x:Key="OtpeekSubtleFillBrush" Color="#12A0A0A0" />
     <SolidColorBrush x:Key="OtpeekSecondaryTextBrush" Color="#FF808080" />
-    <SolidColorBrush x:Key="OtpCodeBrush" Color="#FF808080" />
-    <SolidColorBrush x:Key="OtpCodeBrushDark" Color="#FFF2F2F2" />
 
     <!-- Compatibility names used by existing dialogs and converters. -->
     <SolidColorBrush x:Key="PrimaryBrush" Color="#0078D4" />
