@@ -72,6 +72,17 @@ class UiFlowTest {
         rule.onNodeWithText(context.getString(R.string.unlock)).performScrollTo().performClick()
         rule.waitUntil(30000) { rule.onAllNodesWithText("HOTP · 1").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(context.getString(R.string.generate_first)).performScrollTo().assertIsDisplayed()
+        // The question names the account, and only confirming it deletes the account.
+        val inDialog = hasAnyAncestor(isDialog())
+        val delete = rule.onNodeWithContentDescription(context.getString(R.string.delete_for, "RFC fixture"))
+        delete.performScrollTo().performClick()
+        rule.onNode(hasText("RFC fixture") and inDialog).assertIsDisplayed()
+        rule.onNode(hasText(context.getString(R.string.cancel)) and inDialog).performClick()
+        rule.onNode(isDialog()).assertDoesNotExist()
+        delete.performScrollTo().performClick()
+        rule.onNode(hasText(context.getString(R.string.delete)) and hasClickAction() and inDialog).performClick()
+        rule.waitUntil(30000) { rule.onAllNodesWithText(context.getString(R.string.empty)).fetchSemanticsNodes().isNotEmpty() }
+        delete.assertDoesNotExist()
     }
     @Test fun manualTotpCopyMatchesRfcCode() {
         rule.onNodeWithText(context.getString(R.string.master_password)).performScrollTo().performTextInput("fixture-master")

@@ -206,8 +206,8 @@ private fun ManualDialog(onDismiss: () -> Unit, onAdd: (String, String, String, 
 }
 
 @Composable
-private fun BackupDialog(export: Boolean, exists: Boolean, onDismiss: () -> Unit,
-                         onSubmit: (String, String, Boolean, String) -> Unit) {
+internal fun BackupDialog(export: Boolean, exists: Boolean, onDismiss: () -> Unit,
+                          onSubmit: (String, String, Boolean, String) -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var master by remember { mutableStateOf("") }
