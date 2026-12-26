@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Otpeek.App.ViewModels;
 using Windows.Graphics;
 
@@ -37,6 +38,15 @@ public sealed partial class TrayPopupWindow : Window
         SettingsButton.Click += OnSettingsClick;
         OpenAppButton.Click += OnOpenAppClick;
 
+        var escape = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
+        escape.Invoked += (_, args) =>
+        {
+            args.Handled = true;
+            ClosePopup();
+        };
+        Content.KeyboardAccelerators.Add(escape);
+        Content.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+
         SetupWindow();
         _ = RefreshAccountsAsync();
     }
@@ -49,7 +59,7 @@ public sealed partial class TrayPopupWindow : Window
 
         if (_appWindow != null)
         {
-            _appWindow.Resize(new SizeInt32(360, 420));
+            MainWindow.ResizeScaled(_appWindow, hwnd, 360, 420);
 
             if (_appWindow.Presenter is OverlappedPresenter presenter)
             {
@@ -149,7 +159,11 @@ public sealed partial class TrayPopupWindow : Window
         if (e.PropertyName == nameof(ViewModel.IsEmpty))
             UpdateEmptyState();
         else if (e.PropertyName is nameof(ViewModel.CopyFeedback) or nameof(ViewModel.IsCopyFeedbackVisible))
+        {
             UpdateCopyFeedback();
+            if (ViewModel.IsCopyFeedbackVisible)
+                ScreenReader.Announce(AccountListView, ViewModel.CopyFeedback);
+        }
     }
 
     private async void OnAccountItemClick(object sender, ItemClickEventArgs e)

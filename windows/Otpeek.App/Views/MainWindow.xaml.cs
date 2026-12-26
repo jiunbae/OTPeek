@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Otpeek.Core.Services.Interfaces;
 using Otpeek.Core.Windows;
 using Otpeek.Core.Windows.Services;
@@ -317,7 +318,8 @@ public sealed partial class MainWindow : Window
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
         var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
 
-        appWindow.Resize(new Windows.Graphics.SizeInt32(1040, 720));
+        ResizeScaled(appWindow, hwnd, 1040, 720);
+        KeepOnScreen(appWindow);
         appWindow.Title = "OTPeek";
 
         // WinUI does not reliably pick up the executable resource icon for an
@@ -339,6 +341,31 @@ public sealed partial class MainWindow : Window
         }
 
         appWindow.Closing += OnWindowClosing;
+    }
+
+    /// <summary>
+    /// AppWindow sizes are physical pixels. Scale them, or the window is half as large at
+    /// 200%, but keep it on the screen.
+    /// </summary>
+    internal static void ResizeScaled(
+        Microsoft.UI.Windowing.AppWindow appWindow, IntPtr hwnd, int width, int height)
+    {
+        double scale = Math.Max(1.0, PInvoke.User32.GetDpiForWindow(hwnd) / 96.0);
+        var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+            appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+        appWindow.Resize(new Windows.Graphics.SizeInt32(
+            Math.Min((int)(width * scale), area.Width),
+            Math.Min((int)(height * scale), area.Height)));
+    }
+
+    /// <summary>Windows picks the first position before the window has its final size.</summary>
+    private static void KeepOnScreen(Microsoft.UI.Windowing.AppWindow appWindow)
+    {
+        var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+            appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+        appWindow.Move(new Windows.Graphics.PointInt32(
+            Math.Max(area.X, Math.Min(appWindow.Position.X, area.X + area.Width - appWindow.Size.Width)),
+            Math.Max(area.Y, Math.Min(appWindow.Position.Y, area.Y + area.Height - appWindow.Size.Height))));
     }
 
     /// <summary>
@@ -370,7 +397,7 @@ public sealed partial class MainWindow : Window
             if (string.IsNullOrEmpty(text) || !AccountEditView.InitializeFromUri(text))
                 throw new InvalidOperationException("Copy a valid otpauth:// URI and try again.");
 
-            EditOverlay.Visibility = Visibility.Visible;
+            ShowEditor();
         }
         catch (Exception ex)
         {
@@ -478,12 +505,30 @@ public sealed partial class MainWindow : Window
     public void ShowAccountEditor(OtpAccount account)
     {
         AccountEditView.InitializeForEdit(account);
+        ShowEditor();
+    }
+
+    private void ShowEditor()
+    {
         EditOverlay.Visibility = Visibility.Visible;
+        // Otherwise Tab and screen readers still reach the page behind the editor.
+        NavigationViewControl.IsEnabled = false;
+        // The fields can take the focus only after the overlay has been laid out.
+        DispatcherQueue.TryEnqueue(AccountEditView.FocusFirstField);
     }
 
     public void HideAccountEditor()
     {
         EditOverlay.Visibility = Visibility.Collapsed;
+        NavigationViewControl.IsEnabled = true;
+        // Saving rebuilds the list, so the button that opened the editor can be gone.
+        NavigationViewControl.Focus(FocusState.Programmatic);
+    }
+
+    private void OnEditorEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        HideAccountEditor();
     }
 
     public void Hide()
@@ -522,5 +567,8 @@ internal static partial class PInvoke
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         public static extern bool ShowWindow(IntPtr hWnd, ShowWindowCommand nCmdShow);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        public static extern uint GetDpiForWindow(IntPtr hWnd);
     }
 }

@@ -44,6 +44,8 @@ public sealed partial class QrScannerDialog : ContentDialog
         {
             case nameof(ViewModel.StatusMessage):
                 StatusInfoBar.Message = ViewModel.StatusMessage;
+                // The bar is always open, so a new message is not read out by itself.
+                ScreenReader.Announce(StatusInfoBar, ViewModel.StatusMessage);
                 break;
 
             case nameof(ViewModel.IsScanning):

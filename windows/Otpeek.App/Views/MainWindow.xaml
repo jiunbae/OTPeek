@@ -114,7 +114,11 @@
         <Grid x:Name="EditOverlay"
               Canvas.ZIndex="10"
               Visibility="Collapsed"
+              KeyboardAcceleratorPlacementMode="Hidden"
               Background="{ThemeResource OtpeekOverlayBrush}">
+            <Grid.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Escape" Invoked="OnEditorEscape" />
+            </Grid.KeyboardAccelerators>
             <local:AccountEditView x:Name="AccountEditView"
                                    Width="520"
                                    MaxHeight="620"

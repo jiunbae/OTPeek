@@ -34,6 +34,7 @@ public sealed partial class AccountListPage : Page
         ViewModel.AddRequested += OnAddRequested;
         ViewModel.EditRequested += OnEditRequested;
         ViewModel.DeleteRequested += OnDeleteRequested;
+        ViewModel.CodeCopied += OnCodeCopied;
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -69,6 +70,7 @@ public sealed partial class AccountListPage : Page
         ViewModel.AddRequested -= OnAddRequested;
         ViewModel.EditRequested -= OnEditRequested;
         ViewModel.DeleteRequested -= OnDeleteRequested;
+        ViewModel.CodeCopied -= OnCodeCopied;
         ViewModel.Cleanup();
     }
 
@@ -85,6 +87,9 @@ public sealed partial class AccountListPage : Page
                 break;
         }
     }
+
+    private void OnCodeCopied(object? sender, EventArgs e) =>
+        ScreenReader.Announce(AccountListView, "Code copied");
 
     private void UpdateCollectionState()
     {
