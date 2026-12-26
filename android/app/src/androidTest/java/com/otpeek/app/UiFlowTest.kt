@@ -58,6 +58,8 @@ class UiFlowTest {
         }
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        // Android returns no clipboard content until the window has focus, which can follow RESUMED.
+        rule.waitUntil(10000) { rule.runOnUiThread { rule.activity.hasWindowFocus() } }
         rule.runOnUiThread { assertEquals("755224", context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()) }
         rule.onNodeWithText(context.getString(R.string.unlock_title)).assertIsDisplayed()
         rule.onNodeWithText("755224").assertDoesNotExist()

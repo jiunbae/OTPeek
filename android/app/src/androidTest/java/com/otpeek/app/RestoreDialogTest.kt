@@ -57,6 +57,7 @@ class RestoreDialogTest {
         val list = rule.onNode(hasScrollToNodeAction())
         val merge = rule.onNode(isToggleable())
 
+        list.performScrollToNode(hasText(context.getString(R.string.master_password)))
         rule.onNodeWithText(context.getString(R.string.master_password)).performTextInput("fixture-master")
         list.performScrollToNode(hasText(context.getString(R.string.backup_password)))
         rule.onNodeWithText(context.getString(R.string.backup_password)).performTextInput("fixture-backup")
