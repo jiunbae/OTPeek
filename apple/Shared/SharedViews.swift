@@ -8,19 +8,25 @@ import UIKit
 
 // MARK: - Clipboard and VoiceOver
 
-/// Puts a one-time code on the clipboard. On macOS, clipboard managers are asked not to keep
-/// it. On iOS it is removed after a minute.
+/// Whether a copied code may also be pasted on the person's other Apple devices. Off unless
+/// turned on in Settings. Kept in the App Group because the widget copies codes too.
+let shareCopiedCodesKey = "shareCopiedCodes"
+
+/// Puts a one-time code on the clipboard, for this device only unless Settings says otherwise.
+/// On macOS, clipboard managers are asked not to keep it. On iOS it is removed after a minute.
 @MainActor
 func copyToClipboard(code: String) -> Bool {
+    let shared = UserDefaults.appGroup?.bool(forKey: shareCopiedCodesKey) ?? false
     #if os(macOS)
     let item = NSPasteboardItem()
     item.setString(code, forType: .string)
     item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-    NSPasteboard.general.clearContents()
+    NSPasteboard.general.prepareForNewContents(with: shared ? [] : .currentHostOnly)
     return NSPasteboard.general.writeObjects([item])
     #else
     UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]],
-                                  options: [.expirationDate: Date().addingTimeInterval(60)])
+                                  options: [.expirationDate: Date().addingTimeInterval(60),
+                                            .localOnly: !shared])
     return true
     #endif
 }
@@ -116,7 +122,7 @@ struct CountdownRing: View {
             Text("\(remaining)")
                 .font(.system(size: size * 0.42, weight: .semibold))
                 .monospacedDigit()
-                .foregroundColor(urgent ? .red : .secondary)
+                .foregroundColor(urgent ? .primary : .secondary)
         }
         .frame(width: size, height: size)
     }

@@ -326,6 +326,7 @@ struct MenuBarAccountRow: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 20)).foregroundColor(.green)
                             .frame(width: 22, height: 22)
+                            .accessibilityLabel("Copied")
                     } else if account.type == .totp {
                         CountdownRing(progress: progress, remaining: remaining, urgent: urgent, size: 22)
                             .accessibilityLabel("\(remaining) seconds left")
@@ -336,7 +337,6 @@ struct MenuBarAccountRow: View {
                         .speechSpellsOutCharacters()
                         .lineLimit(1)
                         .fixedSize()
-                        .foregroundColor(isCopied ? .green : (urgent ? .red : .primary))
                 }
                 .fixedSize()
             }

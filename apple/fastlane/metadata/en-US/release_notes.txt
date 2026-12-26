@@ -1,3 +1,4 @@
+- Changed: a copied code now stays on the device you copied it on, and on iPhone and iPad it is cleared after a minute. To keep pasting codes on your other Apple devices, turn on "Paste codes on your other Apple devices" in Settings.
 - Sync your vault with iCloud automatically while OTPeek is open and unlocked.
 - Connect iPhone, iPad, and Mac to the same encrypted WebDAV vault as OTPeek on Windows. Join an existing vault and keep your local accounts.
 - On Mac, import an OTP QR code directly from a window or display.

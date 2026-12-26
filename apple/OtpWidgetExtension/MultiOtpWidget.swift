@@ -103,7 +103,7 @@ struct OtpRowItem: Identifiable {
     let period: UInt32
     /// 현재 코드 구간(카운트다운용). 행마다 주기가 다를 수 있다.
     let window: ClosedRange<Date>
-    /// 남은 시간이 경고 기준 미만인지(빨간색).
+    /// 남은 시간이 경고 기준 미만인지. 코드 글자색은 바꾸지 않고 공용 카운트다운과 주기 표시로 알린다.
     let isWarning: Bool
     /// 공유 캐시에서 읽은 파비콘/로고(있으면). 없으면 이니셜 원을 그린다.
     var iconData: Data? = nil
@@ -284,12 +284,12 @@ struct MultiOtpWidgetEntryView: View {
         } else {
             let shared = sharedPeriod
             VStack(spacing: 0) {
-                if let window = visibleItems.first(where: { $0.period == shared })?.window {
+                if let timed = visibleItems.first(where: { $0.period == shared }) {
                     HStack {
                         Spacer()
-                        CountdownText(window: window, width: 40)
+                        CountdownText(window: timed.window, width: 40)
                             .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(timed.isWarning ? Color.red : .secondary)
                     }
                 }
                 ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
@@ -360,8 +360,9 @@ struct OtpWidgetRow: View {
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                     // 공용 카운트다운과 주기가 다른 행은 주기를 이름 앞에 붙인다(긴 이름이 잘려도 남게).
+                    // 만료가 가까우면 주기 대신 "<10s" 로 알린다(코드 글자는 항상 기본색).
                     // 별도 뷰(분기)를 두면 쓰이지 않는 분기도 엔트리마다 아카이브돼 목록이 14% 커진다(실측).
-                    Text(labelsPeriod ? "\(item.period)s · \(item.accountName)" : item.accountName)
+                    Text(labelsPeriod ? "\(item.isWarning ? "<\(OtpTimeline.warningSeconds)s" : "\(item.period)s") · \(item.accountName)" : item.accountName)
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -371,9 +372,8 @@ struct OtpWidgetRow: View {
 
                 if copied {
                     // 복사 직후 피드백(약 2초). 코드 대신 "Copied" 표시.
-                    Label("Copied", systemImage: "checkmark.circle.fill")
+                    Label { Text("Copied") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.green)
                         .labelStyle(.titleAndIcon)
                         .lineLimit(1)
                 } else {
@@ -384,7 +384,6 @@ struct OtpWidgetRow: View {
                             .fontWeight(.bold)
                             .monospacedDigit()
                             .lineLimit(1)
-                            .foregroundColor(item.isWarning ? .red : .primary)
                     }
                 }
             }
@@ -392,5 +391,6 @@ struct OtpWidgetRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityValue(item.isWarning && !copied ? "Less than \(OtpTimeline.warningSeconds) seconds left" : "")
     }
 }
