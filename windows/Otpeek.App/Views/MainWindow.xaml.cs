@@ -319,6 +319,7 @@ public sealed partial class MainWindow : Window
         var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
 
         ResizeScaled(appWindow, hwnd, 1040, 720);
+        KeepOnScreen(appWindow);
         appWindow.Title = "OTPeek";
 
         // WinUI does not reliably pick up the executable resource icon for an
@@ -355,6 +356,16 @@ public sealed partial class MainWindow : Window
         appWindow.Resize(new Windows.Graphics.SizeInt32(
             Math.Min((int)(width * scale), area.Width),
             Math.Min((int)(height * scale), area.Height)));
+    }
+
+    /// <summary>Windows picks the first position before the window has its final size.</summary>
+    private static void KeepOnScreen(Microsoft.UI.Windowing.AppWindow appWindow)
+    {
+        var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+            appWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+        appWindow.Move(new Windows.Graphics.PointInt32(
+            Math.Max(area.X, Math.Min(appWindow.Position.X, area.X + area.Width - appWindow.Size.Width)),
+            Math.Max(area.Y, Math.Min(appWindow.Position.Y, area.Y + area.Height - appWindow.Size.Height))));
     }
 
     /// <summary>
