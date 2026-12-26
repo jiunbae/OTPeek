@@ -44,10 +44,12 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FormattedCode))]
+    [NotifyPropertyChangedFor(nameof(CodeHelpText))]
     private string _currentCode = "------";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CodeBrush))]
+    [NotifyPropertyChangedFor(nameof(TimerBrush))]
+    [NotifyPropertyChangedFor(nameof(CodeHelpText))]
     [NotifyPropertyChangedFor(nameof(RemainingText))]
     private int _remainingSeconds;
 
@@ -55,7 +57,8 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
     private double _progress = 1.0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CodeBrush))]
+    [NotifyPropertyChangedFor(nameof(CodeHelpText))]
+    [NotifyPropertyChangedFor(nameof(CopiedVisibility))]
     private bool _isCopied;
 
     public string Issuer => string.IsNullOrEmpty(Account.issuer) ? string.Empty : Account.issuer!;
@@ -76,9 +79,14 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
     /// ListViewItem uses the item's ToString() as its UI Automation name, so without
     /// this a screen reader announces "Otpeek.App.ViewModels.AccountItemViewModel"
     /// for every row of the account list and the tray popup. The code itself is left
-    /// out: it is read from its own text element and changes every period.
+    /// out because it changes every period; the copy button offers it as its help text.
     /// </summary>
     public override string ToString() => AccessibleName(Issuer, AccountName);
+
+    public string CopyButtonName => _allowClickToCopy
+        ? $"Copy code for {this}"
+        : $"Code for {this}. Click-to-copy is disabled in Settings";
+    public string OptionsButtonName => $"Options for {this}";
 
     private static string AccessibleName(string issuer, string accountName) =>
         string.IsNullOrWhiteSpace(issuer)
@@ -92,12 +100,24 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
         ? Visibility.Visible
         : Visibility.Collapsed;
     public Brush InitialBrush => new SolidColorBrush(ParseColor(Account.color));
-    public Brush CodeBrush => new SolidColorBrush(
-        IsCopied
-            ? Microsoft.UI.Colors.ForestGreen
-            : RemainingSeconds is > 0 and < 10
-                ? Microsoft.UI.Colors.OrangeRed
-                : Microsoft.UI.Colors.Gray);
+    public Visibility CopiedVisibility => IsCopied ? Visibility.Visible : Visibility.Collapsed;
+
+    private bool IsExpiring => Account.otpType == OtpType.Totp && RemainingSeconds is > 0 and < 10;
+
+    /// <summary>
+    /// Only the timer and the check mark show the state in color. The code itself stays in
+    /// the normal text color, because red or green digits are too faint on a light background.
+    /// </summary>
+    public Brush TimerBrush => (Brush)Application.Current.Resources[
+        IsExpiring ? "ErrorBrush" : "OtpeekSecondaryTextBrush"];
+
+    /// <summary>
+    /// The code and its state for screen readers. It leaves the exact seconds out so that it
+    /// does not change, and possibly get read again, every second.
+    /// </summary>
+    public string CodeHelpText => IsCopied
+        ? $"{FormattedCode}, copied"
+        : IsExpiring ? $"{FormattedCode}, less than 10 seconds left" : FormattedCode;
 
     /// <summary>
     /// 복사 요청 이벤트
@@ -243,6 +263,10 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
         // The handler shows the copied mark once the code is on the clipboard.
         CopyRequested?.Invoke(this, CurrentCode);
     }
+
+    /// <summary>Copies from the options menu, also when click-to-copy is off.</summary>
+    [RelayCommand]
+    private void CopyFromMenu() => CopyRequested?.Invoke(this, CurrentCode);
 
     /// <summary>편집 화면 열기 요청.</summary>
     [RelayCommand]

@@ -48,6 +48,9 @@ class UiFlowTest {
         rule.waitUntil(30000) { rule.onAllNodesWithText(context.getString(R.string.generate)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(context.getString(R.string.generate)).performScrollTo().performClick()
         rule.waitUntil(30000) { rule.onAllNodesWithText("755224").fetchSemanticsNodes().isNotEmpty() }
+        // Screen readers have to tell the buttons of one account from those of another.
+        rule.onNodeWithContentDescription(context.getString(R.string.copy_for, "RFC fixture")).assertExists()
+        rule.onNodeWithContentDescription(context.getString(R.string.delete_for, "RFC fixture")).assertExists()
         rule.onNodeWithText(context.getString(R.string.copy)).performScrollTo().performClick()
         rule.runOnUiThread {
             val manager = context.getSystemService(ClipboardManager::class.java)
@@ -55,6 +58,8 @@ class UiFlowTest {
         }
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        // Android returns no clipboard content until the window has focus, which can follow RESUMED.
+        rule.waitUntil(10000) { rule.runOnUiThread { rule.activity.hasWindowFocus() } }
         rule.runOnUiThread { assertEquals("755224", context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()) }
         rule.onNodeWithText(context.getString(R.string.unlock_title)).assertIsDisplayed()
         rule.onNodeWithText("755224").assertDoesNotExist()
@@ -69,6 +74,17 @@ class UiFlowTest {
         rule.onNodeWithText(context.getString(R.string.unlock)).performScrollTo().performClick()
         rule.waitUntil(30000) { rule.onAllNodesWithText("HOTP · 1").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(context.getString(R.string.generate_first)).performScrollTo().assertIsDisplayed()
+        // The question names the account, and only confirming it deletes the account.
+        val inDialog = hasAnyAncestor(isDialog())
+        val delete = rule.onNodeWithContentDescription(context.getString(R.string.delete_for, "RFC fixture"))
+        delete.performScrollTo().performClick()
+        rule.onNode(hasText("RFC fixture") and inDialog).assertIsDisplayed()
+        rule.onNode(hasText(context.getString(R.string.cancel)) and inDialog).performClick()
+        rule.onNode(isDialog()).assertDoesNotExist()
+        delete.performScrollTo().performClick()
+        rule.onNode(hasText(context.getString(R.string.delete)) and hasClickAction() and inDialog).performClick()
+        rule.waitUntil(30000) { rule.onAllNodesWithText(context.getString(R.string.empty)).fetchSemanticsNodes().isNotEmpty() }
+        delete.assertDoesNotExist()
     }
     @Test fun manualTotpCopyMatchesRfcCode() {
         rule.onNodeWithText(context.getString(R.string.master_password)).performScrollTo().performTextInput("fixture-master")

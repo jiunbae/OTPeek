@@ -27,6 +27,8 @@
     <string name="generate_first">코드를 생성하세요</string>
     <string name="expires">%1$d초 후 만료</string>
     <string name="copy">복사</string>
+    <string name="copy_for">%1$s 코드 복사</string>
+    <string name="delete_for">%1$s 삭제</string>
     <string name="delete">삭제</string>
     <string name="delete_notice">목록에서 이 계정을 삭제할까요? 복구하려면 비밀키 또는 암호화 백업이 필요합니다. 호환성을 위해 삭제 항목은 암호화된 vault에 남으며, 90일이 지난 뒤 다음 저장 시 제거됩니다. 기존 백업 파일은 변경되지 않습니다.</string>
     <string name="backup">백업</string>
@@ -36,6 +38,7 @@
     <string name="backup_notice">파일 선택 후 볼트 비밀번호를 다시 입력하세요. 별도의 백업 비밀번호(10자 이상)를 정하세요. 암호화된 데이터만 내보냅니다. 취소·저장 실패로 불완전한 파일이 남으면 다시 백업하세요.</string>
     <string name="restore_notice">새 v2 볼트에서는 백업 비밀번호가 볼트 비밀번호가 됩니다. v1 백업에는 새 볼트 비밀번호가 필요합니다. 오래된 백업은 HOTP 카운터를 되돌려 코드를 재사용할 수 있으므로 생성 전에 서비스와 확인하세요. 복구 후 기기 인증을 다시 켜세요.</string>
     <string name="merge">없는 계정 추가 (권장)</string>
+    <string name="merge_off">선택 안 함. %1$s</string>
     <string name="replace_warning">교체하면 현재 계정이 삭제되며 HOTP 카운터가 과거 백업 값으로 돌아가 코드를 재사용할 수 있습니다.</string>
     <string name="imported">QR을 가져왔습니다. 추가된 계정을 확인하세요.</string>
     <string name="exported">암호화 백업을 저장했습니다.</string>

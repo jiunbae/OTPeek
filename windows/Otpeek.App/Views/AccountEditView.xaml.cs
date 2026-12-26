@@ -132,6 +132,22 @@ public sealed partial class AccountEditView : UserControl
         UpdateTypeFields();
     }
 
+    public void FocusFirstField()
+    {
+        // The fields do not exist until the editor is laid out for the first time, and the
+        // focus would stay on the close button.
+        UpdateLayout();
+        if (IssuerTextBox.Focus(FocusState.Programmatic))
+            return;
+
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            IssuerTextBox.Loaded -= OnLoaded;
+            IssuerTextBox.Focus(FocusState.Programmatic);
+        }
+        IssuerTextBox.Loaded += OnLoaded;
+    }
+
     private void OnCloseClick(object sender, RoutedEventArgs e)
     {
         CloseRequested?.Invoke(this, EventArgs.Empty);

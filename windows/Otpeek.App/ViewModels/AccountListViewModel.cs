@@ -53,6 +53,7 @@ public partial class AccountListViewModel : BaseViewModel, IDisposable
     public event EventHandler<OtpAccount>? EditRequested;
     public event EventHandler<OtpAccount>? DeleteRequested;
     public event EventHandler? AddRequested;
+    public event EventHandler? CodeCopied;
 
     public AccountListViewModel(
         IOtpClientService client,
@@ -226,6 +227,7 @@ public partial class AccountListViewModel : BaseViewModel, IDisposable
         {
             await _clipboardService.CopyAsync(code, _settingsService.Settings.ClipboardClearSeconds);
             (sender as AccountItemViewModel)?.ShowCopiedIndicator();
+            CodeCopied?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {

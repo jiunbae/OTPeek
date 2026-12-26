@@ -70,16 +70,14 @@ public sealed partial class ManualAddDialog : ContentDialog
             // Validate
             if (string.IsNullOrWhiteSpace(SecretKeyTextBox.Text))
             {
-                StatusInfoBar.Severity = InfoBarSeverity.Error;
-                StatusInfoBar.Message = "Secret Key is required.";
+                SetStatus(InfoBarSeverity.Error, "Secret Key is required.");
                 args.Cancel = true;
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(AccountNameTextBox.Text))
             {
-                StatusInfoBar.Severity = InfoBarSeverity.Error;
-                StatusInfoBar.Message = "Account Name is required.";
+                SetStatus(InfoBarSeverity.Error, "Account Name is required.");
                 args.Cancel = true;
                 return;
             }
@@ -116,8 +114,7 @@ public sealed partial class ManualAddDialog : ContentDialog
 
             if (!OtpeekMethods.ValidateSecret(secretKey))
             {
-                StatusInfoBar.Severity = InfoBarSeverity.Error;
-                StatusInfoBar.Message = "Secret Key must be valid Base32.";
+                SetStatus(InfoBarSeverity.Error, "Secret Key must be valid Base32.");
                 args.Cancel = true;
                 return;
             }
@@ -148,15 +145,21 @@ public sealed partial class ManualAddDialog : ContentDialog
             // Save (코어가 id/타임스탬프 할당)
             AddedAccount = _client.AddAccount(account);
 
-            StatusInfoBar.Severity = InfoBarSeverity.Success;
-            StatusInfoBar.Message = "Account added successfully!";
+            SetStatus(InfoBarSeverity.Success, "Account added successfully!");
         }
         catch (Exception ex)
         {
-            StatusInfoBar.Severity = InfoBarSeverity.Error;
-            StatusInfoBar.Message = $"Failed to add account: {OtpErrorText.Describe(ex)}";
+            SetStatus(InfoBarSeverity.Error, $"Failed to add account: {OtpErrorText.Describe(ex)}");
             args.Cancel = true;
         }
+    }
+
+    /// <summary>The bar is always open, so a new message is not read out by itself.</summary>
+    private void SetStatus(InfoBarSeverity severity, string message)
+    {
+        StatusInfoBar.Severity = severity;
+        StatusInfoBar.Message = message;
+        ScreenReader.Announce(StatusInfoBar, message);
     }
 
     private void UpdatePreview()
