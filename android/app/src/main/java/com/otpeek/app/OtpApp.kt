@@ -9,12 +9,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -48,7 +55,8 @@ fun OtpApp(model: VaultViewModel, gate: BiometricGate, clipboard: ClipboardGuard
             Column(Modifier.padding(padding).padding(horizontal = 20.dp).fillMaxSize().imePadding()) {
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.message?.let { message ->
-                    Text(message, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 12.dp))
+                    Text(message, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 if (!state.unlocked) {
                     key(state.session) { UnlockPanel(state, model, gate, Modifier.weight(1f)) }
@@ -66,6 +74,8 @@ fun OtpApp(model: VaultViewModel, gate: BiometricGate, clipboard: ClipboardGuard
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
                         if (state.rows.isEmpty()) item { Text(stringResource(R.string.empty)) }
                         items(state.rows, key = { it.id }) { row ->
+                            val copyLabel = stringResource(R.string.copy_for, row.label())
+                            val deleteLabel = stringResource(R.string.delete_for, row.label())
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(16.dp)) {
                                     Text(row.issuer.ifBlank { row.name }.ifBlank { stringResource(R.string.unnamed) }, style = MaterialTheme.typography.titleMedium)
@@ -79,8 +89,10 @@ fun OtpApp(model: VaultViewModel, gate: BiometricGate, clipboard: ClipboardGuard
                                         if (row.hotp) TextButton(onClick = { model.next(row.id) }, enabled = !state.busy && row.counter != ULong.MAX_VALUE) {
                                             Text(stringResource(R.string.generate))
                                         }
-                                        TextButton(onClick = { model.copy(row, clipboard) }, enabled = !state.busy && row.code.isNotBlank()) { Text(stringResource(R.string.copy)) }
-                                        TextButton(onClick = { deleteId = row.id }, enabled = !state.busy) { Text(stringResource(R.string.delete)) }
+                                        TextButton(onClick = { model.copy(row, clipboard) }, enabled = !state.busy && row.code.isNotBlank(),
+                                            modifier = Modifier.semantics { contentDescription = copyLabel }) { Text(stringResource(R.string.copy)) }
+                                        TextButton(onClick = { deleteId = row.id }, enabled = !state.busy,
+                                            modifier = Modifier.semantics { contentDescription = deleteLabel }) { Text(stringResource(R.string.delete)) }
                                     }
                                 }
                             }
@@ -109,7 +121,8 @@ fun OtpApp(model: VaultViewModel, gate: BiometricGate, clipboard: ClipboardGuard
         }
         if (cameraError) AlertDialog(onDismissRequest = { cameraError = false }, title = { Text(stringResource(R.string.scan)) },
             text = { Text(stringResource(R.string.camera_denied)) }, confirmButton = { TextButton(onClick = { cameraError = false }) { Text(stringResource(R.string.ok)) } })
-        deleteId?.let { id -> AlertDialog(onDismissRequest = { deleteId = null }, title = { Text(stringResource(R.string.delete)) },
+        deleteId?.let { id -> AlertDialog(onDismissRequest = { deleteId = null },
+            title = { Text(stringResource(R.string.delete_for, state.rows.find { it.id == id }?.label().orEmpty())) },
             text = { Text(stringResource(R.string.delete_notice)) }, confirmButton = { TextButton(onClick = { deleteId = null; model.delete(id) }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.cancel)) } }) }
         exportUri?.let { uri -> key(state.session) { BackupDialog(export = true, exists = state.exists, onDismiss = { exportUri = null }) { password, master, _, _ ->
@@ -120,6 +133,11 @@ fun OtpApp(model: VaultViewModel, gate: BiometricGate, clipboard: ClipboardGuard
         } } }
     }
 }
+
+/** Names the account in buttons and questions, e.g. "GitHub, octocat". */
+@Composable
+private fun AccountRow.label() =
+    listOf(issuer, name).filter { it.isNotBlank() }.joinToString().ifEmpty { stringResource(R.string.unnamed) }
 
 @Composable
 private fun UnlockPanel(state: VaultUiState, model: VaultViewModel, gate: BiometricGate, modifier: Modifier) {
@@ -194,8 +212,14 @@ private fun BackupDialog(export: Boolean, exists: Boolean, onDismiss: () -> Unit
             if (export) item { PasswordField(confirm, { confirm = it }, R.string.confirm_password) }
             if (!export && !exists) item { PasswordField(newMaster, { newMaster = it }, R.string.legacy_master) }
             if (!export && exists) item {
-                Row { Checkbox(merge, { merge = it }); Text(stringResource(R.string.merge)) }
-                if (!merge) Text(stringResource(R.string.replace_warning), color = MaterialTheme.colorScheme.error)
+                Row(Modifier.fillMaxWidth().toggleable(merge, role = Role.Checkbox) { merge = it }
+                    .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(merge, onCheckedChange = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.merge))
+                }
+                if (!merge) Text(stringResource(R.string.replace_warning), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
     }, confirmButton = { TextButton(onClick = { onSubmit(password, master, merge, newMaster) },

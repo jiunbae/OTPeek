@@ -27,6 +27,8 @@
     <string name="generate_first">코드를 생성하세요</string>
     <string name="expires">%1$d초 후 만료</string>
     <string name="copy">복사</string>
+    <string name="copy_for">%1$s 코드 복사</string>
+    <string name="delete_for">%1$s 삭제</string>
     <string name="delete">삭제</string>
     <string name="delete_notice">목록에서 이 계정을 삭제할까요? 복구하려면 비밀키 또는 암호화 백업이 필요합니다. 호환성을 위해 삭제 항목은 암호화된 vault에 남으며, 90일이 지난 뒤 다음 저장 시 제거됩니다. 기존 백업 파일은 변경되지 않습니다.</string>
     <string name="backup">백업</string>

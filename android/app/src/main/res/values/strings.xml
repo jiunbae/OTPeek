@@ -27,6 +27,8 @@
     <string name="generate_first">Generate a code</string>
     <string name="expires">Expires in %1$d s</string>
     <string name="copy">Copy</string>
+    <string name="copy_for">Copy code for %1$s</string>
+    <string name="delete_for">Delete %1$s</string>
     <string name="delete">Delete</string>
     <string name="delete_notice">Remove this account from the list? You will need its secret or an encrypted backup to restore it. The encrypted vault retains deleted entries for compatibility; entries older than 90 days are purged on a later save. Existing backup files are unaffected.</string>
     <string name="backup">Back up</string>
