@@ -38,6 +38,7 @@
     <string name="backup_notice">파일 선택 후 볼트 비밀번호를 다시 입력하세요. 별도의 백업 비밀번호(10자 이상)를 정하세요. 암호화된 데이터만 내보냅니다. 취소·저장 실패로 불완전한 파일이 남으면 다시 백업하세요.</string>
     <string name="restore_notice">새 v2 볼트에서는 백업 비밀번호가 볼트 비밀번호가 됩니다. v1 백업에는 새 볼트 비밀번호가 필요합니다. 오래된 백업은 HOTP 카운터를 되돌려 코드를 재사용할 수 있으므로 생성 전에 서비스와 확인하세요. 복구 후 기기 인증을 다시 켜세요.</string>
     <string name="merge">없는 계정 추가 (권장)</string>
+    <string name="merge_off">선택 안 함. %1$s</string>
     <string name="replace_warning">교체하면 현재 계정이 삭제되며 HOTP 카운터가 과거 백업 값으로 돌아가 코드를 재사용할 수 있습니다.</string>
     <string name="imported">QR을 가져왔습니다. 추가된 계정을 확인하세요.</string>
     <string name="exported">암호화 백업을 저장했습니다.</string>

@@ -38,6 +38,7 @@
     <string name="backup_notice">Re-enter your vault password after selecting the file. Choose a separate backup password (10+ characters). Only encrypted data is exported. Cancelled or failed writes may leave a partial file; export again.</string>
     <string name="restore_notice">For a new v2 vault, the backup password becomes the vault password. A v1 backup needs a new vault password. Older backups can reset HOTP counters and reuse codes; check with the service before generating codes. Restoring disables device authentication; enable it again after checking your accounts.</string>
     <string name="merge">Add missing accounts (recommended)</string>
+    <string name="merge_off">Not checked. %1$s</string>
     <string name="replace_warning">Replace deletes current accounts and can reset HOTP counters to older backup values. This may reuse codes.</string>
     <string name="imported">QR imported. Check all imported accounts before use.</string>
     <string name="exported">Encrypted backup saved.</string>

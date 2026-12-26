@@ -95,6 +95,8 @@ jobs:
           adb install "$(find . -name app-debug-androidTest.apk)"
           # am instrument exits with 0 even when tests fail
           adb shell am instrument -w -r com.otpeek.app.debug.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
-          grep -q '^OK (' result.txt
+          # On a new emulator nothing may be skipped: -3 is @Ignore, -4 a failed assumption
+          if grep -E '^INSTRUMENTATION_STATUS_CODE: -[1-4]' result.txt; then exit 1; fi
+          grep -Eq '^OK \([1-9][0-9]* tests?\)' result.txt
       - if: failure()
         run: tail -50 emulator.log; adb logcat -d -t 400 '*:E'

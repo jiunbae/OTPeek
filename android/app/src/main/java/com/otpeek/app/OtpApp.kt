@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -122,8 +125,14 @@ fun OtpApp(model: VaultViewModel, gate: BiometricGate, clipboard: ClipboardGuard
         if (cameraError) AlertDialog(onDismissRequest = { cameraError = false }, title = { Text(stringResource(R.string.scan)) },
             text = { Text(stringResource(R.string.camera_denied)) }, confirmButton = { TextButton(onClick = { cameraError = false }) { Text(stringResource(R.string.ok)) } })
         deleteId?.let { id -> AlertDialog(onDismissRequest = { deleteId = null },
-            title = { Text(stringResource(R.string.delete_for, state.rows.find { it.id == id }?.label().orEmpty())) },
-            text = { Text(stringResource(R.string.delete_notice)) }, confirmButton = { TextButton(onClick = { deleteId = null; model.delete(id) }) { Text(stringResource(R.string.delete)) } },
+            title = { Text(stringResource(R.string.delete)) },
+            text = {
+                // Account names can be long, so they scroll with the notice instead of filling the title.
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.rows.find { it.id == id }?.label().orEmpty(), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.delete_notice))
+                }
+            }, confirmButton = { TextButton(onClick = { deleteId = null; model.delete(id) }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.cancel)) } }) }
         exportUri?.let { uri -> key(state.session) { BackupDialog(export = true, exists = state.exists, onDismiss = { exportUri = null }) { password, master, _, _ ->
             exportUri = null; model.export(uri, master, password)
@@ -212,14 +221,22 @@ private fun BackupDialog(export: Boolean, exists: Boolean, onDismiss: () -> Unit
             if (export) item { PasswordField(confirm, { confirm = it }, R.string.confirm_password) }
             if (!export && !exists) item { PasswordField(newMaster, { newMaster = it }, R.string.legacy_master) }
             if (!export && exists) item {
+                val warning = stringResource(R.string.replace_warning)
+                val replaceState = stringResource(R.string.merge_off, warning)
+                val warningPosition = remember { BringIntoViewRequester() }
+                // The state carries the warning, because a live region below the visible part of the
+                // list may never be read out.
                 Row(Modifier.fillMaxWidth().toggleable(merge, role = Role.Checkbox) { merge = it }
+                    .semantics { if (!merge) stateDescription = replaceState }
                     .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(merge, onCheckedChange = null)
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.merge))
                 }
-                if (!merge) Text(stringResource(R.string.replace_warning), color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                if (!merge) {
+                    Text(warning, color = MaterialTheme.colorScheme.error, modifier = Modifier.bringIntoViewRequester(warningPosition))
+                    LaunchedEffect(Unit) { warningPosition.bringIntoView() }
+                }
             }
         }
     }, confirmButton = { TextButton(onClick = { onSubmit(password, master, merge, newMaster) },
