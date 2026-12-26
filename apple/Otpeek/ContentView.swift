@@ -238,6 +238,7 @@ struct SidebarView: View {
                     }
                     .buttonStyle(.plain)
                     .help("Add Folder")
+                    .accessibilityLabel("Add Folder")
                 }
                 .padding(.trailing, 4)
             }
@@ -294,14 +295,6 @@ struct AddFolderView: View {
     @State private var selectedIcon = "folder.fill"
     @State private var selectedColor = "#007AFF"
 
-    private let icons = ["folder.fill", "briefcase.fill", "building.2.fill", "creditcard.fill",
-                         "gamecontroller.fill", "gift.fill", "globe", "heart.fill",
-                         "house.fill", "lock.fill", "music.note", "person.fill",
-                         "phone.fill", "cart.fill", "envelope.fill", "cloud.fill"]
-
-    private let colors = ["#007AFF", "#34C759", "#FF9500", "#FF3B30",
-                          "#5856D6", "#FF2D55", "#00C7BE", "#AF52DE"]
-
     var body: some View {
         VStack(spacing: 20) {
             Text("New Folder")
@@ -312,56 +305,7 @@ struct AddFolderView: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 250)
 
-            // Icon Selection
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Icon")
-                    .font(.headline)
-
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(36)), count: 8), spacing: 8) {
-                    ForEach(icons, id: \.self) { icon in
-                        Button {
-                            selectedIcon = icon
-                        } label: {
-                            Image(systemName: icon)
-                                .font(.system(size: 16))
-                                .frame(width: 32, height: 32)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(selectedIcon == icon ? Color.accentColor.opacity(0.2) : Color.clear)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(selectedIcon == icon ? Color.accentColor : Color.clear, lineWidth: 2)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            // Color Selection
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Color")
-                    .font(.headline)
-
-                HStack(spacing: 8) {
-                    ForEach(colors, id: \.self) { color in
-                        Button {
-                            selectedColor = color
-                        } label: {
-                            Circle()
-                                .fill(Color(hex: color) ?? .blue)
-                                .frame(width: 28, height: 28)
-                                .overlay(
-                                    Circle()
-                                        .stroke(Color.primary, lineWidth: selectedColor == color ? 2 : 0)
-                                        .padding(2)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
+            FolderStylePicker(icon: $selectedIcon, color: $selectedColor)
 
             // Preview
             HStack {
@@ -399,6 +343,68 @@ struct AddFolderView: View {
     }
 }
 
+// MARK: - Folder Style
+
+/// The icon and color choices shared by the new and edit folder forms.
+private struct FolderStylePicker: View {
+    @Binding var icon: String
+    @Binding var color: String
+
+    private let icons = ["folder.fill", "briefcase.fill", "building.2.fill", "creditcard.fill",
+                         "gamecontroller.fill", "gift.fill", "globe", "heart.fill",
+                         "house.fill", "lock.fill", "music.note", "person.fill",
+                         "phone.fill", "cart.fill", "envelope.fill", "cloud.fill"]
+
+    private let colors = ["#007AFF", "#34C759", "#FF9500", "#FF3B30",
+                          "#5856D6", "#FF2D55", "#00C7BE", "#AF52DE"]
+
+    var body: some View {
+        VStack(spacing: 20) {
+            // Icon Selection
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Icon")
+                    .font(.headline)
+
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(36)), count: 8), spacing: 8) {
+                    ForEach(icons, id: \.self) { icon in
+                        Button {
+                            self.icon = icon
+                        } label: {
+                            Image(systemName: icon)
+                                .font(.system(size: 16))
+                                .frame(width: 32, height: 32)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(self.icon == icon ? Color.accentColor.opacity(0.2) : Color.clear)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .stroke(self.icon == icon ? Color.accentColor : Color.clear, lineWidth: 2)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Self.iconName(icon))
+                        .accessibilityAddTraits(self.icon == icon ? .isSelected : [])
+                    }
+                }
+            }
+
+            // Color Selection
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Color")
+                    .font(.headline)
+
+                ColorSwatches(colors: colors, size: 28, selection: $color)
+            }
+        }
+    }
+
+    /// "building.2.fill" is read as "building".
+    private static func iconName(_ symbol: String) -> String {
+        symbol.split(separator: ".").filter { $0 != "fill" && $0 != "2" }.joined(separator: " ")
+    }
+}
+
 // MARK: - Edit Folder View
 
 struct EditFolderView: View {
@@ -412,14 +418,6 @@ struct EditFolderView: View {
     @State private var name: String
     @State private var selectedIcon: String
     @State private var selectedColor: String
-
-    private let icons = ["folder.fill", "briefcase.fill", "building.2.fill", "creditcard.fill",
-                         "gamecontroller.fill", "gift.fill", "globe", "heart.fill",
-                         "house.fill", "lock.fill", "music.note", "person.fill",
-                         "phone.fill", "cart.fill", "envelope.fill", "cloud.fill"]
-
-    private let colors = ["#007AFF", "#34C759", "#FF9500", "#FF3B30",
-                          "#5856D6", "#FF2D55", "#00C7BE", "#AF52DE"]
 
     init(folder: OtpFolder) {
         self.folder = folder
@@ -439,56 +437,7 @@ struct EditFolderView: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 250)
 
-            // Icon Selection
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Icon")
-                    .font(.headline)
-
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(36)), count: 8), spacing: 8) {
-                    ForEach(icons, id: \.self) { icon in
-                        Button {
-                            selectedIcon = icon
-                        } label: {
-                            Image(systemName: icon)
-                                .font(.system(size: 16))
-                                .frame(width: 32, height: 32)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .fill(selectedIcon == icon ? Color.accentColor.opacity(0.2) : Color.clear)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .stroke(selectedIcon == icon ? Color.accentColor : Color.clear, lineWidth: 2)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            // Color Selection
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Color")
-                    .font(.headline)
-
-                HStack(spacing: 8) {
-                    ForEach(colors, id: \.self) { color in
-                        Button {
-                            selectedColor = color
-                        } label: {
-                            Circle()
-                                .fill(Color(hex: color) ?? .blue)
-                                .frame(width: 28, height: 28)
-                                .overlay(
-                                    Circle()
-                                        .stroke(Color.primary, lineWidth: selectedColor == color ? 2 : 0)
-                                        .padding(2)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
+            FolderStylePicker(icon: $selectedIcon, color: $selectedColor)
 
             HStack(spacing: 16) {
                 Button("Cancel") {

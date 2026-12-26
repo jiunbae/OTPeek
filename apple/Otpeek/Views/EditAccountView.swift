@@ -41,20 +41,7 @@ struct EditAccountView: View {
                     HStack {
                         Text("Color")
                         Spacer()
-                        HStack(spacing: 8) {
-                            ForEach(colors, id: \.self) { colorHex in
-                                Circle()
-                                    .fill(Color(hex: colorHex) ?? .blue)
-                                    .frame(width: 24, height: 24)
-                                    .overlay(
-                                        Circle()
-                                            .stroke(Color.primary, lineWidth: color == colorHex ? 2 : 0)
-                                    )
-                                    .onTapGesture {
-                                        color = colorHex
-                                    }
-                            }
-                        }
+                        ColorSwatches(colors: colors, size: 24, selection: $color)
                     }
                 }
 
@@ -114,6 +101,42 @@ struct EditAccountView: View {
         saveError = appState.saveAccount(updated)
         if saveError == nil { dismiss() }
     }
+}
+
+/// A row of color buttons with names for VoiceOver.
+struct ColorSwatches: View {
+    let colors: [String]
+    let size: CGFloat
+    @Binding var selection: String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(colors, id: \.self) { hex in
+                Button { selection = hex } label: {
+                    Circle()
+                        .fill(Color(hex: hex) ?? .blue)
+                        .frame(width: size, height: size)
+                        .overlay(Circle().stroke(Color.primary, lineWidth: selection == hex ? 2 : 0))
+                        #if os(iOS)
+                        .frame(width: size + 8, height: 44)
+                        #else
+                        .frame(width: size + 8, height: size + 8)
+                        #endif
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Self.names[hex] ?? hex)
+                .accessibilityAddTraits(selection == hex ? .isSelected : [])
+            }
+        }
+    }
+
+    private static let names = [
+        "#512BD4": "Violet", "#E91E63": "Pink", "#2196F3": "Blue", "#4CAF50": "Green",
+        "#FF9800": "Orange", "#9C27B0": "Purple", "#00BCD4": "Cyan", "#795548": "Brown",
+        "#007AFF": "Blue", "#34C759": "Green", "#FF9500": "Orange", "#FF3B30": "Red",
+        "#5856D6": "Indigo", "#FF2D55": "Pink", "#00C7BE": "Teal", "#AF52DE": "Purple"
+    ]
 }
 
 extension View {

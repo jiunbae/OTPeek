@@ -59,6 +59,7 @@ struct WidgetSettingsView: View {
                                 Image(systemName: "plus.circle.fill")
                                     .foregroundColor(.green)
                             }
+                            .accessibilityLabel("Add to widget")
                         }
                     }
                 }
@@ -208,6 +209,7 @@ struct WidgetAccountRow: View {
                 Image(systemName: account.isFavorite ? "star.fill" : "star")
                     .foregroundColor(account.isFavorite ? .yellow : .gray)
             }
+            .accessibilityLabel(account.isFavorite ? "Remove from Favorites" : "Add to Favorites")
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 4)

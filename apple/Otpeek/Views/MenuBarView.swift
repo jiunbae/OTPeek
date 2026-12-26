@@ -84,22 +84,26 @@ struct MenuBarView: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($searchIsFocused)
+                .onSubmit {
+                    if !searchText.isEmpty, let first = matches.first { copyCode(for: first) }
+                }
 
             if !searchText.isEmpty {
                 Button { searchText = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
             }
 
             Divider().frame(height: 16)
 
             Button { openMainWindow() } label: { Image(systemName: "macwindow") }
-                .buttonStyle(.plain).help("Open main window")
+                .buttonStyle(.plain).help("Open main window").accessibilityLabel("Open main window")
             Button { openSettingsWindow() } label: { Image(systemName: "gearshape") }
-                .buttonStyle(.plain).help("Settings")
+                .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
             Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }
-                .buttonStyle(.plain).help("Quit OTPeek")
+                .buttonStyle(.plain).help("Quit OTPeek").accessibilityLabel("Quit OTPeek")
         }
         .font(.system(size: 13))
         .padding(.horizontal, 10)
@@ -280,8 +284,18 @@ struct MenuBarAccountRow: View {
     @State private var hovering = false
 
     var body: some View {
+        Button(action: onCopy) { label }
+            .buttonStyle(.plain)
+            .onHover { hovering in
+                self.hovering = hovering
+                if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+    }
+
+    private var label: some View {
         HStack(spacing: 10) {
             AccountIconView(account: account, size: 30)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
@@ -314,10 +328,12 @@ struct MenuBarAccountRow: View {
                             .frame(width: 22, height: 22)
                     } else if account.type == .totp {
                         CountdownRing(progress: progress, remaining: remaining, urgent: urgent, size: 22)
+                            .accessibilityLabel("\(remaining) seconds left")
                     }
                     Text(formatOtpCode(account.type == .hotp ? copiedCode ?? code : code))
                         .font(.system(size: 15, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
+                        .speechSpellsOutCharacters()
                         .lineLimit(1)
                         .fixedSize()
                         .foregroundColor(isCopied ? .green : (urgent ? .red : .primary))
@@ -333,11 +349,6 @@ struct MenuBarAccountRow: View {
                                : (hovering ? Color.secondary.opacity(0.10) : Color.clear))
         )
         .contentShape(Rectangle())
-        .onTapGesture { onCopy() }
-        .onHover { hovering in
-            self.hovering = hovering
-            if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
-        }
     }
 }
 

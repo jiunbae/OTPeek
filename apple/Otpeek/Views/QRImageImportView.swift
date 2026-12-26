@@ -27,6 +27,13 @@ struct QRImageImportView: View {
     #endif
 
     var body: some View {
+        content
+            .onChange(of: detectedCode) { _, code in if code != nil { announce("QR code detected") } }
+            .onChange(of: errorMessage) { _, error in if let error { announce(error) } }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         #if os(macOS)
         macOSContent
         #else

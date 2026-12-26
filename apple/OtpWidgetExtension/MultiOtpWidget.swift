@@ -72,12 +72,7 @@ struct CopyCodeIntent: AppIntent {
         if let client = WidgetVault.openClient(),
            let account = client.getAccount(id: accountId),
            let code = account.generateCode() {
-            #if os(iOS)
-            UIPasteboard.general.string = code
-            #elseif os(macOS)
-            NSPasteboard.general.clearContents()
-            guard NSPasteboard.general.setString(code, forType: .string) else { return .result() }
-            #endif
+            guard copyToClipboard(code: code) else { return .result() }
             // "복사됨" 피드백 기록 후 위젯 새로고침 → 해당 행에 체크마크가 잠깐 뜬다.
             CopyFeedback.record(accountId, at: Date())
             WidgetCenter.shared.reloadTimelines(ofKind: "MultiOtpWidget")
