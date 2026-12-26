@@ -1,4 +1,38 @@
 import SwiftUI
+import UniformTypeIdentifiers
+#if canImport(AppKit)
+import AppKit
+#else
+import UIKit
+#endif
+
+// MARK: - Clipboard and VoiceOver
+
+/// Puts a one-time code on the clipboard. On macOS, clipboard managers are asked not to keep
+/// it. On iOS it is removed after a minute.
+@MainActor
+func copyToClipboard(code: String) -> Bool {
+    #if os(macOS)
+    let item = NSPasteboardItem()
+    item.setString(code, forType: .string)
+    item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+    NSPasteboard.general.clearContents()
+    return NSPasteboard.general.writeObjects([item])
+    #else
+    UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: code]],
+                                  options: [.expirationDate: Date().addingTimeInterval(60)])
+    return true
+    #endif
+}
+
+/// Tells VoiceOver users about a result that is otherwise only visible.
+@MainActor
+func announce(_ message: String) {
+    var text = AttributedString(message)
+    // Otherwise VoiceOver can drop it while it reads the button that was pressed.
+    text.accessibilitySpeechAnnouncementPriority = .high
+    AccessibilityNotification.Announcement(text).post()
+}
 
 // MARK: - Initial Circle
 

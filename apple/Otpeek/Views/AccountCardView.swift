@@ -35,6 +35,7 @@ struct AccountCardView: View {
             } label: {
               HStack(spacing: 12) {
                 AccountIconView(account: account, size: 34)
+                    .accessibilityHidden(true)
 
                 // Identity (secondary)
                 VStack(alignment: .leading, spacing: 1) {
@@ -72,11 +73,13 @@ struct AccountCardView: View {
                             .frame(width: 22, height: 22)
                     } else if account.type == .totp {
                         CountdownRing(progress: progress, remaining: remaining, urgent: urgent, size: 22)
+                            .accessibilityLabel("\(remaining) seconds left")
                     }
                     Text(formatOtpCode(account.type == .hotp ? copiedCode ?? code : code))
                         .font(.system(.title3, design: .monospaced))
                         .fontWeight(.semibold)
                         .monospacedDigit()
+                        .speechSpellsOutCharacters()
                         .lineLimit(1)
                         .fixedSize()
                         .foregroundColor(isCopied ? .green : (urgent ? .red : .primary))
@@ -107,15 +110,22 @@ struct AccountCardView: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.secondary)
+                    #if os(iOS)
+                    .frame(width: 44, height: 44)
+                    #else
                     .frame(width: 22, height: 22)
+                    #endif
                     .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
-            .accessibilityLabel("Account options")
+            .accessibilityLabel("Options for \(title)")
             .fixedSize()
-            #if os(macOS)
-            .opacity(hovering ? 1 : 0.25)
+            #if os(iOS)
+            // The touch area reaches into the space around the icon; the row keeps its size.
+            .padding(EdgeInsets(top: -5, leading: -12, bottom: -5, trailing: -10))
+            #else
+            .opacity(hovering ? 1 : 0.6)
             #endif
         }
         .padding(.vertical, 7)
@@ -179,18 +189,13 @@ extension OtpStore {
     @discardableResult
     func copyCodeToClipboard(accountID: String) throws -> String {
         let code = try codeForCopy(accountID: accountID)
-        #if os(macOS)
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        guard pasteboard.setString(code, forType: .string) else {
+        guard copyToClipboard(code: code) else {
             if accounts.first(where: { $0.id == accountID })?.type == .hotp {
                 throw OtpError.Backend(msg: "Could not write to the clipboard. Use the HOTP code \(formatOtpCode(code)).")
             }
             throw OtpError.Backend(msg: "Could not write to the clipboard.")
         }
-        #else
-        UIPasteboard.general.string = code
-        #endif
+        announce("Code copied")
         return code
     }
 }
