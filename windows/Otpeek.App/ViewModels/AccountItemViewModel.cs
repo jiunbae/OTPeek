@@ -44,10 +44,12 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FormattedCode))]
+    [NotifyPropertyChangedFor(nameof(CodeHelpText))]
     private string _currentCode = "------";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CodeBrush))]
+    [NotifyPropertyChangedFor(nameof(TimerBrush))]
+    [NotifyPropertyChangedFor(nameof(CodeHelpText))]
     [NotifyPropertyChangedFor(nameof(RemainingText))]
     private int _remainingSeconds;
 
@@ -55,7 +57,8 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
     private double _progress = 1.0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CodeBrush))]
+    [NotifyPropertyChangedFor(nameof(CodeHelpText))]
+    [NotifyPropertyChangedFor(nameof(CopiedVisibility))]
     private bool _isCopied;
 
     public string Issuer => string.IsNullOrEmpty(Account.issuer) ? string.Empty : Account.issuer!;
@@ -97,12 +100,24 @@ public partial class AccountItemViewModel : ObservableObject, IDisposable
         ? Visibility.Visible
         : Visibility.Collapsed;
     public Brush InitialBrush => new SolidColorBrush(ParseColor(Account.color));
-    public Brush CodeBrush => new SolidColorBrush(
-        IsCopied
-            ? Microsoft.UI.Colors.ForestGreen
-            : RemainingSeconds is > 0 and < 10
-                ? Microsoft.UI.Colors.OrangeRed
-                : Microsoft.UI.Colors.Gray);
+    public Visibility CopiedVisibility => IsCopied ? Visibility.Visible : Visibility.Collapsed;
+
+    private bool IsExpiring => Account.otpType == OtpType.Totp && RemainingSeconds is > 0 and < 10;
+
+    /// <summary>
+    /// Only the timer and the check mark show the state in color. The code itself stays in
+    /// the normal text color, because red or green digits are too faint on a light background.
+    /// </summary>
+    public Brush TimerBrush => (Brush)Application.Current.Resources[
+        IsExpiring ? "ErrorBrush" : "OtpeekSecondaryTextBrush"];
+
+    /// <summary>
+    /// The code and its state for screen readers. It leaves the exact seconds out so that it
+    /// does not change, and possibly get read again, every second.
+    /// </summary>
+    public string CodeHelpText => IsCopied
+        ? $"{FormattedCode}, copied"
+        : IsExpiring ? $"{FormattedCode}, less than 10 seconds left" : FormattedCode;
 
     /// <summary>
     /// 복사 요청 이벤트

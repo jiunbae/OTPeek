@@ -113,11 +113,16 @@
                             <StackPanel Orientation="Horizontal"
                                         HorizontalAlignment="Right"
                                         Spacing="7">
+                                <FontIcon Glyph="&#xE8FB;"
+                                          FontSize="14"
+                                          AutomationProperties.Name="Copied"
+                                          Foreground="{StaticResource SuccessBrush}"
+                                          Visibility="{x:Bind CopiedVisibility, Mode=OneWay}" />
                                 <TextBlock Text="{x:Bind FormattedCode, Mode=OneWay}"
                                            FontFamily="Consolas"
                                            FontSize="18"
                                            FontWeight="SemiBold"
-                                           Foreground="{x:Bind CodeBrush, Mode=OneWay}" />
+                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                 <TextBlock Text="{x:Bind RemainingText, Mode=OneWay}"
                                            MinWidth="24"
                                            FontSize="10"
@@ -129,6 +134,7 @@
                                          Maximum="1"
                                          Height="2"
                                          AutomationProperties.AccessibilityView="Raw"
+                                         Foreground="{x:Bind TimerBrush, Mode=OneWay}"
                                          Margin="0,3,0,0" />
                         </StackPanel>
                     </Grid>
