@@ -18,6 +18,7 @@ struct SettingsView: View {
     @AppStorage("showInMenuBar") private var showInMenuBar = true
     @AppStorage("hideDockIconWhenNoWindows") private var hideDockIconWhenNoWindows = true
     @AppStorage("launchAtLogin") private var launchAtLogin = false
+    @AppStorage(shareCopiedCodesKey, store: UserDefaults.appGroup) private var shareCopiedCodes = false
     @AppStorage("showFavicons", store: UserDefaults.appGroup) private var showFavicons = true
     @AppStorage(AppLock.enabledKey) private var biometricLockEnabled = false
     @AppStorage(AppLock.timeoutKey) private var autoLockMinutes = 5
@@ -277,6 +278,10 @@ struct SettingsView: View {
             Toggle(isOn: $autoClipboard) {
                 settingLabel("Copy code to clipboard on tap", "doc.on.doc",
                              detail: "Tapping a code also copies it.")
+            }
+            Toggle(isOn: $shareCopiedCodes) {
+                settingLabel("Paste codes on your other Apple devices", "macbook.and.iphone",
+                             detail: "When off, a copied code stays on this device. When on, it is also placed on the clipboard of your nearby Apple devices.")
             }
             Toggle(isOn: $showFavicons) {
                 settingLabel("Show website icons", "globe",

@@ -71,6 +71,7 @@ struct AccountCardView: View {
                             .font(.system(size: 22))
                             .foregroundColor(.green)
                             .frame(width: 22, height: 22)
+                            .accessibilityLabel("Copied")
                     } else if account.type == .totp {
                         CountdownRing(progress: progress, remaining: remaining, urgent: urgent, size: 22)
                             .accessibilityLabel("\(remaining) seconds left")
@@ -82,7 +83,6 @@ struct AccountCardView: View {
                         .speechSpellsOutCharacters()
                         .lineLimit(1)
                         .fixedSize()
-                        .foregroundColor(isCopied ? .green : (urgent ? .red : .primary))
                 }
             }
               .fixedSize()
