@@ -9,8 +9,7 @@ import UIKit
 final class PrivacyCover {
     static let shared = PrivacyCover()
 
-    /// Whether the lock screen is replacing the content.
-    var isLocked: () -> Bool = { false }
+    var appLock: AppLock?
 
     private var windows: [ObjectIdentifier: UIWindow] = [:]
     private var observers: [NSObjectProtocol] = []
@@ -31,7 +30,8 @@ final class PrivacyCover {
             forName: UIScene.didActivateNotification, object: nil, queue: nil
         ) { note in
             guard let scene = note.object as? UIWindowScene else { return }
-            // Let the auto-lock replace the content first.
+            // `scenePhase` can change later than this, so decide here whether to lock.
+            MainActor.assumeIsolated { PrivacyCover.shared.appLock?.didBecomeActive() }
             DispatchQueue.main.async { PrivacyCover.shared.uncover(scene) }
         })
         observers.append(center.addObserver(
@@ -53,18 +53,18 @@ final class PrivacyCover {
         windows[ObjectIdentifier(scene)] = window
     }
 
-    private func uncover(_ scene: UIWindowScene, checksLeft: Int = 40) {
+    private func uncover(_ scene: UIWindowScene, checks: Int = 0) {
         // The app can be in the background again by the time this runs.
         guard scene.activationState != .background,
               let cover = windows[ObjectIdentifier(scene)] else { return }
-        // Locking closes open sheets with an animation. Keep them covered until they are gone,
-        // but never for more than two seconds.
+        // Give the lock screen a moment to replace the content. It also closes open sheets with
+        // an animation, so keep them covered until they are gone, for about two seconds at most.
         let hasSheet = scene.windows.contains {
             $0 !== cover && $0.rootViewController?.presentedViewController != nil
         }
-        if isLocked(), hasSheet, checksLeft > 0 {
+        if appLock?.isLocked == true, checks == 0 || (hasSheet && checks < 40) {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                self?.uncover(scene, checksLeft: checksLeft - 1)
+                self?.uncover(scene, checks: checks + 1)
             }
             return
         }
