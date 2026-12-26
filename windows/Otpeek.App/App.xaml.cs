@@ -624,13 +624,13 @@ public partial class App : Application
             if (passwordBox.Password.Length < 8)
             {
                 errorText.Text = "Use at least 8 characters.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
             else if (passwordBox.Password != confirmBox.Password)
             {
                 errorText.Text = "Passwords do not match.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
         };
@@ -760,7 +760,7 @@ public partial class App : Application
             if (string.IsNullOrEmpty(passwordBox.Password))
             {
                 errorText.Text = "Password cannot be empty.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
                 return;
             }
@@ -773,7 +773,7 @@ public partial class App : Application
                     ? ReplaceWhileSyncingText
                     : "This removes current accounts and folders that are not in the backup and cannot be undone. " +
                       "Choose Import again to replace them.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
                 return;
             }
@@ -795,13 +795,13 @@ public partial class App : Application
             catch (OtpException.WrongPassword)
             {
                 errorText.Text = "The password is incorrect. Please try again.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
             catch (OtpException ex)
             {
                 errorText.Text = $"Import failed: {OtpErrorText.Describe(ex)}";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
         };
@@ -872,7 +872,7 @@ public partial class App : Application
             if (string.IsNullOrEmpty(passwordBox.Password))
             {
                 errorText.Text = "Password cannot be empty.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
                 return;
             }
@@ -885,13 +885,13 @@ public partial class App : Application
             catch (OtpException.WrongPassword)
             {
                 errorText.Text = "The backup password is incorrect. Please try again.";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
             catch (Exception ex)
             {
                 errorText.Text = $"Restore failed: {OtpErrorText.Describe(ex)}";
-                errorText.Visibility = Visibility.Visible;
+                ScreenReader.ShowError(errorText);
                 e.Cancel = true;
             }
         };

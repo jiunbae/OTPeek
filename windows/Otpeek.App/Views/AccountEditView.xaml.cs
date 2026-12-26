@@ -132,6 +132,8 @@ public sealed partial class AccountEditView : UserControl
         UpdateTypeFields();
     }
 
+    public void FocusFirstField() => IssuerTextBox.Focus(FocusState.Programmatic);
+
     private void OnCloseClick(object sender, RoutedEventArgs e)
     {
         CloseRequested?.Invoke(this, EventArgs.Empty);
