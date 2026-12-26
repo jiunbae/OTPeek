@@ -1090,7 +1090,7 @@ public partial class App : Application
         {
             try
             {
-                _trayPopupWindow.Activate();
+                BringToFront(_trayPopupWindow);
                 return;
             }
             catch (Exception ex)
@@ -1106,7 +1106,17 @@ public partial class App : Application
         var popup = new TrayPopupWindow();
         _trayPopupWindow = popup;
         popup.PopupClosed += OnTrayPopupClosed;
-        popup.Activate();
+        BringToFront(popup);
+    }
+
+    /// <summary>
+    /// Activate alone can leave the popup behind the taskbar's overflow flyout. It then gets
+    /// no keys, and is never deactivated, so neither Esc nor a click elsewhere closes it.
+    /// </summary>
+    private static void BringToFront(Window window)
+    {
+        window.Activate();
+        PInvoke.User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
     }
 
     private void OnTrayPopupClosed(object? sender, EventArgs e)
