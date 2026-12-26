@@ -1116,8 +1116,11 @@ public partial class App : Application
     private static void BringToFront(Window window)
     {
         window.Activate();
-        PInvoke.User32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     private void OnTrayPopupClosed(object? sender, EventArgs e)
     {
