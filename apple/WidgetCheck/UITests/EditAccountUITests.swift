@@ -3,7 +3,8 @@ import XCTest
 /// Editing an account on a simulator with OTPeek installed: the form must say, below the name,
 /// why "Save" cannot be pressed. Uses a public test secret only.
 final class EditAccountUITests: FormUITestCase {
-    private let account = "edit-\(Int(Date().timeIntervalSince1970))"
+    /// Unique, because all tests may share one vault.
+    private let account = "edit-\(UUID().uuidString.prefix(8))"
     private var saveButton: XCUIElement { app.navigationBars["Edit Account"].buttons["Save"] }
     private var nameField: XCUIElement { app.textFields["Account Name"] }
 
