@@ -13,6 +13,9 @@ struct AddAccountView: View {
     @State private var period = 30
     @State private var showingError = false
     @State private var errorMessage = ""
+    /// Typing paused on an incomplete secret, and it has stayed incomplete since.
+    @State private var showsIncomplete = false
+    @State private var announcedProblem: ManualEntry.SecretProblem?
 
     var body: some View {
         NavigationStack {
@@ -20,11 +23,19 @@ struct AddAccountView: View {
                 Section("Account Information") {
                     TextField("Issuer (e.g., Google, GitHub)", text: $issuer)
                     TextField("Account Name (e.g., email)", text: $accountName)
+                        .accessibilityHint(entry.nameProblem ?? "")
+                    if let problem = entry.nameProblem {
+                        FieldReason(text: problem, isError: false)
+                    }
                     SecureField("Secret Key", text: $secretKey)
                         #if os(iOS)
                         .textInputAutocapitalization(.characters)
                         #endif
                         .autocorrectionDisabled()
+                        .accessibilityHint(shownSecretProblem?.message ?? "")
+                    if let problem = shownSecretProblem {
+                        FieldReason(text: problem.message, isError: problem == .wrongCharacters)
+                    }
                 }
 
                 Section("Advanced Options") {
@@ -95,9 +106,11 @@ struct AddAccountView: View {
                     Button("Add") {
                         addAccount()
                     }
-                    .disabled(!isValid)
+                    .disabled(entry.problem != nil)
+                    .accessibilityHint(entry.problem ?? "")
                 }
             }
+            .task(id: secretKey) { await secretChanged() }
             .alert("Error", isPresented: $showingError) {
                 Button("OK") {}
             } message: {
@@ -109,21 +122,36 @@ struct AddAccountView: View {
         #endif
     }
 
-    private var isValid: Bool {
-        !accountName.isEmpty && !secretKey.isEmpty && isValidSecretKey
+    private var entry: ManualEntry {
+        ManualEntry(accountName: accountName, secretKey: secretKey)
     }
 
-    private var isValidSecretKey: Bool {
-        let cleaned = secretKey.uppercased().replacingOccurrences(of: " ", with: "")
-        let base32Chars = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567=")
-        return cleaned.unicodeScalars.allSatisfy { base32Chars.contains($0) }
+    /// A secret is incomplete at many points while it is typed, so that waits for a pause.
+    private var shownSecretProblem: ManualEntry.SecretProblem? {
+        let problem = entry.secretProblem
+        return problem == .incomplete && !showsIncomplete ? nil : problem
+    }
+
+    /// Runs again, cancelling the previous wait, whenever the secret changes.
+    private func secretChanged() async {
+        let problem = entry.secretProblem
+        if problem != .incomplete { showsIncomplete = false }
+        do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        showsIncomplete = problem == .incomplete
+
+        // VoiceOver stays on the field while typing and would not notice the text below it.
+        guard problem != announcedProblem else { return }
+        announcedProblem = problem
+        if let problem, problem != .missing {
+            AccessibilityNotification.Announcement(problem.message).post()
+        }
     }
 
     private var previewCode: String {
         let account = OtpAccount(
             issuer: issuer,
             accountName: accountName,
-            secretKey: secretKey,
+            secretKey: entry.cleanedSecret,
             type: otpType,
             algorithm: algorithm,
             digits: digits,
@@ -133,8 +161,8 @@ struct AddAccountView: View {
     }
 
     private func addAccount() {
-        guard isValid else {
-            errorMessage = "Please fill in all required fields with valid data."
+        if let problem = entry.problem {
+            errorMessage = problem
             showingError = true
             return
         }
@@ -142,7 +170,7 @@ struct AddAccountView: View {
         let account = OtpAccount(
             issuer: issuer.trimmingCharacters(in: .whitespaces),
             accountName: accountName.trimmingCharacters(in: .whitespaces),
-            secretKey: secretKey.uppercased().replacingOccurrences(of: " ", with: ""),
+            secretKey: entry.cleanedSecret,
             type: otpType,
             algorithm: algorithm,
             digits: digits,
@@ -155,6 +183,27 @@ struct AddAccountView: View {
         } else {
             dismiss()
         }
+    }
+}
+
+/// The line below a field that says what it still needs.
+private struct FieldReason: View {
+    let text: String
+    let isError: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if isError {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .foregroundStyle(isError ? .primary : .secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .listRowSeparator(.hidden, edges: .top)
     }
 }
 
