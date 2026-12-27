@@ -383,8 +383,11 @@ struct OtpWidgetRow: View {
                             .font(.system(.callout, design: .monospaced))
                             .fontWeight(.bold)
                             .monospacedDigit()
-                            .lineLimit(1)
+                            .wholeCode()
+                            // 이름은 고정 크기라, 코드만 끝없이 커지면 이름이 사라진다.
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
+                    .layoutPriority(1)  // the code keeps its width; long names give way
                 }
             }
             .padding(.vertical, 2)
