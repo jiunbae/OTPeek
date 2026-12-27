@@ -13,8 +13,9 @@ struct AddAccountView: View {
     @State private var period = 30
     @State private var showingError = false
     @State private var errorMessage = ""
-    /// The secret as it was when typing last paused.
-    @State private var pausedSecret = ""
+    /// Typing paused on an incomplete secret, and it has stayed incomplete since.
+    @State private var showsIncomplete = false
+    @State private var announcedProblem: ManualEntry.SecretProblem?
 
     var body: some View {
         NavigationStack {
@@ -128,15 +129,20 @@ struct AddAccountView: View {
     /// A secret is incomplete at many points while it is typed, so that waits for a pause.
     private var shownSecretProblem: ManualEntry.SecretProblem? {
         let problem = entry.secretProblem
-        return problem == .incomplete && pausedSecret != secretKey ? nil : problem
+        return problem == .incomplete && !showsIncomplete ? nil : problem
     }
 
     /// Runs again, cancelling the previous wait, whenever the secret changes.
     private func secretChanged() async {
+        let problem = entry.secretProblem
+        if problem != .incomplete { showsIncomplete = false }
         do { try await Task.sleep(for: .seconds(1)) } catch { return }
-        pausedSecret = secretKey
+        showsIncomplete = problem == .incomplete
+
         // VoiceOver stays on the field while typing and would not notice the text below it.
-        if let problem = entry.secretProblem, problem != .missing {
+        guard problem != announcedProblem else { return }
+        announcedProblem = problem
+        if let problem, problem != .missing {
             AccessibilityNotification.Announcement(problem.message).post()
         }
     }

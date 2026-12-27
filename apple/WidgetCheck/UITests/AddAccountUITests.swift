@@ -9,7 +9,7 @@ final class AddAccountUITests: XCTestCase {
     private let needsName = "Enter an account name."
     private let needsSecret = "Enter the secret key."
     private let wrongCharacters = "Secret keys contain only the letters A–Z and the numbers 2–7."
-    private let incomplete = "This secret key is incomplete. Check that you entered all of it."
+    private let incomplete = "This secret key is incomplete or has a typo. Check it against the original."
 
     override func setUp() {
         continueAfterFailure = false

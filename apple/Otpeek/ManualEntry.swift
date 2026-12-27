@@ -13,7 +13,7 @@ struct ManualEntry {
             switch self {
             case .missing: "Enter the secret key."
             case .wrongCharacters: "Secret keys contain only the letters A–Z and the numbers 2–7."
-            case .incomplete: "This secret key is incomplete. Check that you entered all of it."
+            case .incomplete: "This secret key is incomplete or has a typo. Check it against the original."
             }
         }
     }
