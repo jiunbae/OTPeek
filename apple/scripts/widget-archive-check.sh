@@ -99,6 +99,7 @@ xcrun simctl install "${UDID}" "${APP}"
 log "seeding the vault and adding OTP List (${SIZES})"
 TEST_RUNNER_WIDGET_SIZES="${SIZES}" \
 xcodebuild test -project "${APPLE_DIR}/WidgetCheck/WidgetCheck.xcodeproj" -scheme WidgetCheckUITests \
+    -only-testing:WidgetCheckUITests/WidgetCheckUITests \
     -destination "id=${UDID}" -derivedDataPath "${BUILD_DIR}/uitests" \
     > "${BUILD_DIR}/uitests.log" 2>&1 || { grep -E 'error:|failed' "${BUILD_DIR}/uitests.log" | head -5 >&2; fail "UI setup failed (see ${BUILD_DIR}/uitests.log)"; }
 
