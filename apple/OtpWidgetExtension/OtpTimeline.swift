@@ -116,6 +116,17 @@ extension OtpTimeline {
     }
 }
 
+// MARK: - Code text
+
+extension View {
+    /// 코드는 한 자리라도 잘리면 쓸 수 없으므로 말줄임(…) 대신 글자를 줄여 한 줄에 다 보인다.
+    /// 작은 위젯(iPhone 12 Pro)에서 6자리가 "030 6…" 로 잘렸다.
+    /// 위젯 여백은 시스템이 넣으므로 뷰에 .padding() 을 더하지 않는다(더하면 코드가 절반으로 줄어든다).
+    func wholeCode() -> some View {
+        lineLimit(1).minimumScaleFactor(0.5)
+    }
+}
+
 // MARK: - Live countdown views
 
 /// 남은 시간 카운트다운("0:21"). 엔트리 없이 시스템이 매초 갱신한다.

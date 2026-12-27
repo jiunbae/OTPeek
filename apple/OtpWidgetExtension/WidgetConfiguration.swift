@@ -280,6 +280,7 @@ struct ConfigurableSmallWidgetView: View {
 
             Text(entry.displayCode)
                 .privacySensitive()
+                .wholeCode()
                 .font(.system(.title2, design: .monospaced))
                 .fontWeight(.bold)
                 .foregroundColor(.primary)
@@ -287,7 +288,6 @@ struct ConfigurableSmallWidgetView: View {
             CountdownBar(window: entry.window)
                 .tint(entry.isWarning ? .red : .blue)
         }
-        .padding()
     }
 }
 
@@ -323,6 +323,7 @@ struct ConfigurableMediumWidgetView: View {
 
                 Text(entry.displayCode)
                     .privacySensitive()
+                    .wholeCode()
                     .font(.system(.largeTitle, design: .monospaced))
                     .fontWeight(.bold)
                     .foregroundColor(.primary)
@@ -331,8 +332,8 @@ struct ConfigurableMediumWidgetView: View {
                     .tint(entry.isWarning ? .red : .blue)
                     .frame(width: 100)
             }
+            .layoutPriority(1)  // the code keeps its width; long names give way
         }
-        .padding()
     }
 }
 
@@ -384,6 +385,7 @@ struct ConfigurableRectangularAccessoryView: View {
 
             Text(entry.displayCode)
                 .privacySensitive()
+                .wholeCode()
                 .font(.system(.body, design: .monospaced))
                 .fontWeight(.bold)
 
