@@ -12,7 +12,7 @@ struct QRScannerView: View {
     @State private var camera = Camera.checking
     @State private var otherWay: OtherWay?
 
-    private enum Camera { case checking, ready, denied, unavailable }
+    private enum Camera { case checking, ready, denied, restricted, unavailable }
     /// Ways to add the account without the camera. They take this sheet's place, so closing
     /// them closes the sheet.
     private enum OtherWay { case image, manual }
@@ -32,13 +32,12 @@ struct QRScannerView: View {
         case .notDetermined:
             guard await AVCaptureDevice.requestAccess(for: .video) else { camera = .denied; return }
         case .denied: camera = .denied; return
-        // Restricted by Screen Time or a profile: the person cannot turn it on in Settings.
-        default: camera = .unavailable; return
+        default: camera = .restricted; return
         }
         camera = AVCaptureDevice.default(for: .video) == nil ? .unavailable : .ready
     }
 
-    private var isCameraBlocked: Bool { camera == .denied || camera == .unavailable }
+    private var isCameraBlocked: Bool { camera != .checking && camera != .ready }
 
     private var scanner: some View {
         NavigationStack {
@@ -46,7 +45,7 @@ struct QRScannerView: View {
                 switch camera {
                 case .checking: Color.black.ignoresSafeArea()
                 case .ready: cameraContent
-                case .denied, .unavailable: blockedContent
+                case .denied, .restricted, .unavailable: blockedContent
                 }
             }
             .navigationTitle("Scan QR Code")
@@ -124,24 +123,49 @@ struct QRScannerView: View {
         }
     }
 
+    private var blockedTitle: String {
+        switch camera {
+        case .denied: return "Camera Access Is Off"
+        case .restricted: return "Camera Is Restricted"
+        default: return "Camera Unavailable"
+        }
+    }
+
+    private var blockedMessage: String {
+        switch camera {
+        case .denied:
+            return "To scan QR codes, turn on Camera for OTPeek in Settings. You can also add the account another way."
+        case .restricted:
+            // The person cannot turn it on for OTPeek alone, so there is no Settings button.
+            return "Screen Time or a profile on this device blocks the camera. You can still add the account another way."
+        default:
+            return "You can add the account from a picture of the QR code, or type in its secret key."
+        }
+    }
+
+    /// Scrolls so that every button can be reached with large text or in landscape.
     private var blockedContent: some View {
-        ContentUnavailableView {
-            Label(camera == .denied ? "Camera Access Is Off" : "Camera Unavailable", systemImage: "camera")
-        } description: {
-            Text(camera == .denied
-                ? "To scan QR codes, turn on Camera for OTPeek in Settings. You can also add the account another way."
-                : "You can add the account from a picture of the QR code, or type in its secret key.")
-        } actions: {
-            if camera == .denied {
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        GeometryReader { proxy in
+            ScrollView {
+                ContentUnavailableView {
+                    Label(blockedTitle, systemImage: "camera")
+                } description: {
+                    Text(blockedMessage)
+                } actions: {
+                    if camera == .denied {
+                        Button("Open Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Button("Import from Image") { otherWay = .image }
+                        .buttonStyle(.bordered)
+                    Button("Add Manually") { otherWay = .manual }
+                        .buttonStyle(.bordered)
                 }
-                .buttonStyle(.borderedProminent)
+                .frame(minHeight: proxy.size.height)
             }
-            Button("Import from Image") { otherWay = .image }
-                .buttonStyle(.bordered)
-            Button("Add Manually") { otherWay = .manual }
-                .buttonStyle(.bordered)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 
