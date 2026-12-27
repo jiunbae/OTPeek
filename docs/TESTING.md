@@ -229,6 +229,17 @@ simulator after adding the widgets so it measures the steady state. macOS keeps
 gallery previews as separate snapshots, so its archive does not grow (#26), and
 the doubled iOS sizes stay below the 6.4MB that iOS accepted in steady state.
 
+### Manual add form
+
+`AddAccountUITests` in `apple/WidgetCheck` checks that the form says why "Add" is disabled. It
+needs OTPeek installed on a simulator with no vault yet, or one whose vault is unlocked:
+
+```bash
+cd apple/WidgetCheck && xcodegen generate
+xcodebuild test -project WidgetCheck.xcodeproj -scheme WidgetCheckUITests \
+  -only-testing:WidgetCheckUITests/AddAccountUITests -destination 'id=<simulator>'
+```
+
 ## 2. Windows
 
 Prereqs: VS 2022 (.NET Desktop + Windows App SDK), .NET 8 SDK, Rust MSVC:
