@@ -23,8 +23,10 @@ struct ManualEntry {
         secretKey.filter { !$0.isWhitespace && $0 != "-" }
     }
 
-    var nameProblem: String? {
-        accountName.allSatisfy(\.isWhitespace) ? "Enter an account name." : nil
+    var nameProblem: String? { Self.nameProblem(accountName) }
+
+    static func nameProblem(_ name: String) -> String? {
+        name.allSatisfy(\.isWhitespace) ? "Enter an account name." : nil
     }
 
     var secretProblem: SecretProblem? {
