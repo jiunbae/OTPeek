@@ -70,7 +70,7 @@ struct QRScannerView: View {
                     }
                 }
             }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarBackground(isCameraBlocked ? .automatic : .hidden, for: .navigationBar)
             .onChange(of: scannedCode) { oldValue, newValue in
                 if let code = newValue {
                     processScannedCode(code)
