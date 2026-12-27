@@ -53,8 +53,12 @@ final class EditAccountUITests: FormUITestCase {
     private func declineSavingPassword() {
         let notNow = app.buttons["Not Now"]
         guard notNow.waitForExistence(timeout: 10) else { return }
-        notNow.tap()
-        XCTAssert(notNow.waitForNonExistence(timeout: 10), "the password sheet did not close")
+        // A tap while the sheet is still sliding in is ignored.
+        for _ in 0..<5 {
+            if notNow.exists { notNow.tap() }
+            if notNow.waitForNonExistence(timeout: 3) { return }
+        }
+        XCTFail("the password sheet did not close")
     }
 
     private func openEditForm() {
