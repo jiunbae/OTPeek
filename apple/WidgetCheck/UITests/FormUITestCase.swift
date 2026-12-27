@@ -1,0 +1,58 @@
+import XCTest
+
+/// Helpers for checking OTPeek's account forms on a simulator with a new or unlocked vault.
+class FormUITestCase: XCTestCase {
+    let app = XCUIApplication(bundleIdentifier: "com.otpeek.app")
+    let needsName = "Enter an account name."
+    var addButton: XCUIElement { app.navigationBars["Add Account"].buttons["Add"] }
+
+    override func setUp() {
+        continueAfterFailure = false
+        app.launch()
+        createVaultIfNeeded()
+    }
+
+    private func createVaultIfNeeded() {
+        let password = app.secureTextFields["Create Master Password"]
+        guard password.waitForExistence(timeout: 8) else { return }
+        type("add-account-check", into: password)
+        type("add-account-check", into: app.secureTextFields["Confirm Password"])
+        app.buttons["Create Vault"].tap()
+        XCTAssert(app.buttons["Add Account"].waitForExistence(timeout: 20), "vault creation did not finish")
+    }
+
+    /// The large button is only there while the vault is empty.
+    func openAddForm() {
+        let first = app.buttons["Add Account"]
+        if first.waitForExistence(timeout: 3) {
+            first.tap()
+        } else {
+            app.navigationBars["Accounts"].buttons.firstMatch.tap()
+            app.buttons["Add Manually"].firstMatch.tap()
+        }
+        XCTAssert(addButton.waitForExistence(timeout: 10), "the form did not open")
+    }
+
+    func type(_ text: String, into field: XCUIElement) {
+        XCTAssert(field.waitForExistence(timeout: 10), "no field")
+        field.tap()
+        field.typeText(text)
+    }
+
+    /// Static texts come from the accessibility tree, so this is also what VoiceOver can reach.
+    func expect(_ reason: String, line: UInt = #line) {
+        XCTAssert(app.staticTexts[reason].waitForExistence(timeout: 5), "missing: \(reason)", line: line)
+    }
+
+    func expectGone(_ reason: String, line: UInt = #line) {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts[reason])
+        XCTAssert(XCTWaiter.wait(for: [gone], timeout: 5) == .completed, "still shown: \(reason)", line: line)
+    }
+
+    func attachScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

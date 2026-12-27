@@ -229,15 +229,17 @@ simulator after adding the widgets so it measures the steady state. macOS keeps
 gallery previews as separate snapshots, so its archive does not grow (#26), and
 the doubled iOS sizes stay below the 6.4MB that iOS accepted in steady state.
 
-### Manual add form
+### Add and edit forms
 
-`AddAccountUITests` in `apple/WidgetCheck` checks that the form says why "Add" is disabled. It
-needs OTPeek installed on a simulator with no vault yet, or one whose vault is unlocked:
+`AddAccountUITests` and `EditAccountUITests` in `apple/WidgetCheck` check that the forms say why
+"Add" or "Save" is disabled. They need OTPeek installed on a simulator with no vault yet, or one
+whose vault is unlocked:
 
 ```bash
 cd apple/WidgetCheck && xcodegen generate
 xcodebuild test -project WidgetCheck.xcodeproj -scheme WidgetCheckUITests \
-  -only-testing:WidgetCheckUITests/AddAccountUITests -destination 'id=<simulator>'
+  -only-testing:WidgetCheckUITests/AddAccountUITests \
+  -only-testing:WidgetCheckUITests/EditAccountUITests -destination 'id=<simulator>'
 ```
 
 ## 2. Windows
