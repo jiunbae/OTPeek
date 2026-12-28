@@ -33,6 +33,10 @@ struct EditAccountView: View {
                 Section("Account Information") {
                     TextField("Issuer", text: $issuer)
                     TextField("Account Name", text: $accountName)
+                        .accessibilityHint(nameProblem ?? "")
+                    if let nameProblem {
+                        FieldReason(text: nameProblem, isError: false)
+                    }
                 }
 
                 Section("Options") {
@@ -56,6 +60,7 @@ struct EditAccountView: View {
             }
             .formStyle(.grouped)
             .saveErrorAlert($saveError)
+            .task(id: nameProblem) { await announceNameProblem() }
             .navigationTitle("Edit Account")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -71,7 +76,8 @@ struct EditAccountView: View {
                     Button("Save") {
                         saveChanges()
                     }
-                    .disabled(!isValid)
+                    .disabled(nameProblem != nil)
+                    .accessibilityHint(nameProblem ?? "")
                 }
             }
         }
@@ -80,8 +86,14 @@ struct EditAccountView: View {
         #endif
     }
 
-    private var isValid: Bool {
-        !accountName.isEmpty
+    private var nameProblem: String? { ManualEntry.nameProblem(accountName) }
+
+    /// VoiceOver stays on the field while typing and would not notice the text below it.
+    /// Waits for a pause, because clearing the name is often the first step of replacing it.
+    private func announceNameProblem() async {
+        guard let nameProblem else { return }
+        do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        AccessibilityNotification.Announcement(nameProblem).post()
     }
 
     private func saveChanges() {

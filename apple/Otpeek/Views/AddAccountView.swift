@@ -187,7 +187,7 @@ struct AddAccountView: View {
 }
 
 /// The line below a field that says what it still needs.
-private struct FieldReason: View {
+struct FieldReason: View {
     let text: String
     let isError: Bool
 
