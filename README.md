@@ -62,15 +62,13 @@ powered by a **shared Rust core**.
 
 | Platform | Shell | Widget | Status | Min version |
 |----------|-------|:------:|:------:|-------------|
-| Windows | WinUI 3 | ✅ | [v2.0.1 release](https://github.com/jiunbae/OTPeek/releases/tag/v2.0.1)¹ | Windows 11 for widgets |
+| Windows | WinUI 3 | ✅ | [v2.1.0 release](https://github.com/jiunbae/OTPeek/releases/tag/windows-v2.1.0) | Windows 11 for widgets |
 | macOS | SwiftUI + menu bar | ✅ | ✅ | macOS 14.0+ |
 | iOS | SwiftUI | ✅ | ✅ | iOS 17.0+ |
 | Linux / macOS CLI | `otpeek` binary | — | ✅ | — |
 
-¹ The v2.0.1 Windows release needs the [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0).
-Without it, OTPeek stops at a ".NET Desktop Runtime required" message. Install the runtime
-(`winget install Microsoft.DotNet.DesktopRuntime.8`), then open OTPeek again. The next Windows
-release bundles the runtime.
+The Windows release includes the .NET runtime. To update from v2.0.1, install v2.1.0 over it
+without uninstalling: uninstalling deletes the vault.
 
 ## Architecture
 
@@ -193,10 +191,10 @@ iCloud sync requires the `iCloud.com.otpeek.app` CloudKit container on your sign
 </details>
 
 <details>
-<summary><b>🪟 Windows (v2.0.1 source build)</b></summary>
+<summary><b>🪟 Windows (source build)</b></summary>
 
 Requires Visual Studio 2022 (.NET Desktop + Windows App SDK), .NET 8 SDK, and Rust
-with the MSVC target. Run these commands from the v2.0.1 source checkout:
+with the MSVC target. Run these commands from the source checkout:
 
 ```powershell
 rustup target add x86_64-pc-windows-msvc
