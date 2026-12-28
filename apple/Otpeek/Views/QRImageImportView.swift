@@ -16,6 +16,9 @@ struct QRImageImportView: View {
     @State private var detectedCode: String?
     @State private var errorMessage: String?
     @State private var isProcessing = false
+    @State private var exportCodes = ExportCodes()
+    /// Set after one of several codes was added: the sheet stays open for the next one.
+    @State private var nextCodeMessage: String?
 
     #if os(macOS)
     @State private var isDragging = false
@@ -43,7 +46,7 @@ struct QRImageImportView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
+                        Button(nextCodeMessage == nil ? "Cancel" : "Done") {
                             dismiss()
                         }
                     }
@@ -63,7 +66,7 @@ struct QRImageImportView: View {
                     .font(.title2)
                     .fontWeight(.semibold)
                 Spacer()
-                Button("Cancel") {
+                Button(nextCodeMessage == nil ? "Cancel" : "Done") {
                     dismiss()
                 }
             }
@@ -203,13 +206,18 @@ struct QRImageImportView: View {
                     addRow(title: account.issuerText.isEmpty ? "Unknown" : account.issuerText,
                            detail: account.accountName, button: "Add Account", code: code)
                 } else if code.lowercased().hasPrefix("otpauth-migration://") {
-                    addRow(title: "Google Authenticator export", detail: "May contain several accounts",
+                    addRow(title: "Google Authenticator export", detail: ExportCodes.summary(code),
                            button: "Add Accounts", code: code)
                 } else {
                     Text("Invalid OTP QR code format")
                         .foregroundColor(.red)
                 }
             }
+        }
+
+        if let message = nextCodeMessage, detectedCode == nil {
+            Label(message, systemImage: "checkmark.circle")
+                .fixedSize(horizontal: false, vertical: true)
         }
 
         if let error = errorMessage {
@@ -231,13 +239,26 @@ struct QRImageImportView: View {
             Spacer()
 
             Button(button) {
-                errorMessage = appState.addFromUri(code)
-                if errorMessage == nil { dismiss() }
+                add(code)
             }
             .buttonStyle(.borderedProminent)
         }
         .padding()
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.1)))
+    }
+
+    private func add(_ code: String) {
+        guard !exportCodes.contains(code) else { errorMessage = ExportCodes.alreadyAdded; return }
+        errorMessage = appState.addFromUri(code)
+        guard errorMessage == nil else { return }
+        guard let more = exportCodes.add(code) else { dismiss(); return }
+        nextCodeMessage = more
+        detectedCode = nil
+        importedImage = nil
+        #if os(iOS)
+        selectedItem = nil
+        #endif
+        announce(more)
     }
 
     // MARK: - macOS Methods

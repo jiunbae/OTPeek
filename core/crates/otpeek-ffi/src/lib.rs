@@ -75,6 +75,14 @@ pub struct AccountCode {
     pub code: OtpCode,
 }
 
+/// One QR code of a Google Authenticator export; `number` counts from 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct ExportQrCode {
+    pub number: u32,
+    pub total: u32,
+    pub accounts: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RemoteBlob {
     pub data: Vec<u8>,
@@ -1101,6 +1109,23 @@ mod tests {
     }
 
     #[test]
+    fn export_qr_code_tells_which_part_it_is() {
+        // Public test secret. One account "a", then batch_size 3 and batch_index 1.
+        let part = "otpauth-migration://offline?data=ChsKFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhKAIYAyAB";
+        let single = "otpauth-migration://offline?data=ChsKFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhKAI=";
+        let code = |number, total| {
+            Some(ExportQrCode {
+                number,
+                total,
+                accounts: 1,
+            })
+        };
+        assert_eq!(export_qr_code(part.into()), code(2, 3));
+        assert_eq!(export_qr_code(single.into()), code(1, 1));
+        assert_eq!(export_qr_code("otpauth://totp/a?secret=AAAA".into()), None);
+    }
+
+    #[test]
     fn stale_hotp_write_does_not_advance_the_cached_counter() {
         let (directory, client) = client();
         let account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
@@ -1457,6 +1482,20 @@ mod tests {
 pub fn parse_otpauth_uri(uri: String, now_ms: i64) -> Result<OtpAccount, OtpError> {
     let account = otpeek_core::parse_otpauth_uri(&uri, now_ms)?;
     Ok(account.into())
+}
+
+/// Which QR code of a Google Authenticator export this is, or nothing for any other text.
+/// A large export is split into several codes, and each holds only its own accounts.
+#[uniffi::export]
+pub fn export_qr_code(uri: String) -> Option<ExportQrCode> {
+    let batch = otpeek_core::parse_migration_batch(&uri, 0).ok()?;
+    let clamp = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+    let number = clamp(batch.batch_index.saturating_add(1));
+    Some(ExportQrCode {
+        number,
+        total: clamp(batch.batch_size).max(number),
+        accounts: clamp(batch.accounts.len() as u64),
+    })
 }
 
 #[uniffi::export]
