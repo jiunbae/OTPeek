@@ -99,7 +99,7 @@ struct SettingsView: View {
                 SecureField("Master Password", text: $icloudRestorePassword)
                 Button("Cancel", role: .cancel) { icloudRestorePassword = "" }
                 Button("Restore") {
-                    appState.restoreFromICloud(password: icloudRestorePassword)
+                    appState.restoreFromICloud(password: icloudRestorePassword, replacingLocalVault: true)
                     icloudRestorePassword = ""
                 }
             } message: {
