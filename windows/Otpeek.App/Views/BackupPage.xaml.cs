@@ -45,7 +45,7 @@ public sealed partial class BackupPage : Page
         try
         {
             byte[] blob = _client.ExportBackup(password);
-            await File.WriteAllBytesAsync(file.Path, blob);
+            await BackupFileWriter.WriteAsync(file.Path, blob);
             await ShowMessageAsync("Success", "Backup exported successfully.");
         }
         catch (Exception ex)
