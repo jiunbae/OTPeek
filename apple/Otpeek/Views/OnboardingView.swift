@@ -13,6 +13,7 @@ struct OnboardingView: View {
     @State private var showingWebDAV = false
     @State private var restorePassword = ""
     @State private var restoreData: Data?
+    @State private var restoreFileProblem: String?
     @State private var showingRestoreImporter = false
     @State private var confirmingEmptyVault = false
     @State private var confirmingRestore = false
@@ -171,6 +172,7 @@ struct OnboardingView: View {
     private func consumeIncomingFileIfNeeded() {
         guard mode != .unlock, let data = incoming.pendingData else { return }
         restoreData = data
+        restoreFileProblem = nil
         incoming.pendingData = nil
         startRestore(webDAV: false)
     }
@@ -269,6 +271,13 @@ struct OnboardingView: View {
                 Label(restoreData == nil ? "Choose Backup File…" : "File Selected ✓",
                       systemImage: "doc")
             }
+            if let problem = restoreFileProblem {
+                Text(problem)
+                    .font(.caption)
+                    .foregroundColor(.red)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             HStack(spacing: 16) {
                 Button("Cancel") { showingRestore = false }
@@ -284,17 +293,21 @@ struct OnboardingView: View {
         }
         .padding(32)
         #if os(macOS)
-        .frame(width: 380, height: 340)
+        .frame(width: 380, height: restoreFileProblem == nil ? 340 : 400)
         #endif
         .fileImporter(
             isPresented: $showingRestoreImporter,
             allowedContentTypes: [.data, .item],
             allowsMultipleSelection: false
         ) { result in
-            if case .success(let urls) = result, let url = urls.first {
-                let didAccess = url.startAccessingSecurityScopedResource()
-                defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
-                restoreData = try? Data(contentsOf: url)
+            switch BackupFile.read(picked: result) {
+            case .success(let data):
+                restoreData = data
+                restoreFileProblem = nil
+            case .failure(let problem):
+                restoreData = nil
+                restoreFileProblem = problem.message
+            case nil: break
             }
         }
     }

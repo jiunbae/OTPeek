@@ -503,6 +503,9 @@ final class IncomingVaultFile: ObservableObject {
     /// `otpeek://` 딥링크로 넘어온, 아직 추가되지 않은 otpauth URI.
     @Published var pendingAddURI: String?
 
+    /// Why the last opened file could not be read, until it is shown.
+    @Published var fileProblem: String?
+
     private init() {}
 
     func load(from url: URL) {
@@ -511,11 +514,9 @@ final class IncomingVaultFile: ObservableObject {
             handleDeepLink(url)
             return
         }
-        // iOS 등 샌드박스에서 넘어온 URL 은 읽기 전에 보안 스코프 접근을 시작해야 한다.
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        if let data = try? Data(contentsOf: url) {
-            pendingData = data
+        switch BackupFile.read(url) {
+        case .success(let data): pendingData = data
+        case .failure(let problem): fileProblem = problem.message
         }
     }
 
@@ -587,6 +588,11 @@ struct RootView: View {
             }
         }
         #endif
+        .onChange(of: incoming.fileProblem, initial: true) { _, problem in
+            guard let problem else { return }
+            appState.lastError = problem
+            incoming.fileProblem = nil
+        }
         // The lock screen replaces everything, open sheets included.
         .onChange(of: appLock.isLocked) { _, locked in
             if locked { appState.openSheets = [] }

@@ -111,13 +111,17 @@ struct SettingsView: View {
                 allowedContentTypes: [.data, .item],
                 allowsMultipleSelection: false
             ) { result in
-                guard !appLock.isLocked,
-                      case .success(let urls) = result, let url = urls.first else { return }
-                let didAccess = url.startAccessingSecurityScopedResource()
-                defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
-                guard let data = try? Data(contentsOf: url) else { return }
-                pendingImportData = data
+                guard !appLock.isLocked, let picked = BackupFile.read(picked: result) else { return }
+                switch picked {
+                case .failure(let problem):
+                    pendingImportData = nil
+                    backupFeedback = BackupFeedback(message: problem.message, isError: true)
+                    return
+                case .success(let data):
+                    pendingImportData = data
+                }
                 backupPassword = ""
+                importPasswordMessage = "Enter the password used to encrypt this backup."
                 // fileImporter 가 닫히는 같은 런루프에서 alert 를 올리면 SwiftUI 가
                 // 표시를 삼켜 "다이얼로그가 안 뜨는" 문제가 생긴다. 파일 선택기가
                 // 완전히 사라진 뒤 다음 사이클에 비밀번호 alert 를 띄운다.
@@ -732,18 +736,15 @@ struct SettingsView: View {
         panel.allowedContentTypes = backupTypes.isEmpty ? [.data] : backupTypes
         presentPanel(panel) { response in
             guard response == .OK, let url = panel.url else { return }
-            let didAccess = url.startAccessingSecurityScopedResource()
-            defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
-            do {
-                pendingImportData = try Data(contentsOf: url)
+            switch BackupFile.read(url) {
+            case .success(let data):
+                pendingImportData = data
                 backupPassword = ""
                 importPasswordMessage = "Enter the password used to encrypt this backup."
                 presentImportPasswordAfterDismiss()
-            } catch {
+            case .failure(let problem):
                 pendingImportData = nil
-                backupFeedback = BackupFeedback(
-                    message: "The selected backup file could not be read: \(error.localizedDescription)",
-                    isError: true)
+                backupFeedback = BackupFeedback(message: problem.message, isError: true)
             }
         }
         #else
