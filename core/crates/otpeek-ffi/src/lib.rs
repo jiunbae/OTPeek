@@ -1157,7 +1157,8 @@ mod tests {
         assert_eq!((&later.id, later.counter), (&first.id, 20));
         assert!(later.updated_at > first.updated_at);
         // An older code changes nothing.
-        assert_eq!(client.add_from_uri(at_5.into()).unwrap(), [later.clone()]);
+        let again = client.add_from_uri(at_5.into()).unwrap().remove(0);
+        assert_eq!(again, later);
         assert_eq!(client.list_accounts(), [later]);
         std::fs::remove_dir_all(directory).unwrap();
     }
