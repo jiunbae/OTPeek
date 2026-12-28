@@ -30,7 +30,14 @@ struct OnboardingView: View {
         return .create
     }
 
-    var body: some View {
+    private var newPassword: NewPassword {
+        NewPassword(password: password, confirmation: confirmPassword)
+    }
+
+    /// Why the main button cannot be used. Unlocking needs no explanation.
+    private var problem: String? { mode == .unlock ? nil : newPassword.problem }
+
+    private var form: some View {
         VStack(spacing: 24) {
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 56))
@@ -46,13 +53,21 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                 SecureField(mode == .unlock ? "Master Password" : "Create Master Password", text: $password)
                     .textFieldStyle(.roundedBorder)
+                    .accessibilityHint(mode == .unlock ? "" : newPassword.lengthProblem ?? "")
 
                 if mode != .unlock {
+                    if let problem = newPassword.lengthProblem {
+                        FieldReason(text: problem, isError: false)
+                    }
                     SecureField("Confirm Password", text: $confirmPassword)
                         .textFieldStyle(.roundedBorder)
+                        .accessibilityHint(newPassword.confirmationProblem ?? "")
+                    if let problem = newPassword.confirmationProblem {
+                        FieldReason(text: problem, isError: newPassword.isMismatch)
+                    }
                 }
             }
             .frame(maxWidth: 320)
@@ -74,6 +89,7 @@ struct OnboardingView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!isValid || store.isSyncing)
+            .accessibilityHint(problem ?? "")
 
             if mode == .migrate {
                 Button("Create Empty Vault…") {
@@ -96,9 +112,33 @@ struct OnboardingView: View {
             }
         }
         .padding(40)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         #if os(macOS)
-        .frame(width: 460, height: mode == .migrate ? 540 : 500)
+        form.frame(width: 460, height: mode == .migrate ? 580 : 540)
+        #else
+        // Scrolls only when the keyboard or a large text size leaves too little room.
+        GeometryReader { area in
+            ScrollView {
+                form.frame(maxWidth: .infinity, minHeight: area.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
         #endif
+    }
+
+    var body: some View {
+        screen
+        // VoiceOver stays on the field while typing and would not notice the text below it.
+        .task(id: newPassword.isMismatch) {
+            guard mode != .unlock, newPassword.isMismatch else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            if let message = newPassword.confirmationProblem {
+                AccessibilityNotification.Announcement(message).post()
+            }
+        }
         .confirmationDialog("Create an empty vault?", isPresented: $confirmingEmptyVault, titleVisibility: .visible) {
             Button("Create Empty Vault", role: .destructive) {
                 guard mode == .migrate, isValid, !store.isSyncing else { return }
@@ -181,7 +221,7 @@ struct OnboardingView: View {
         case .unlock:
             return password.count >= 4
         case .migrate, .create:
-            return password.count >= 8 && password == confirmPassword
+            return newPassword.problem == nil
         }
     }
 

@@ -12,7 +12,7 @@ class FormUITestCase: XCTestCase {
         createVaultIfNeeded()
     }
 
-    private func createVaultIfNeeded() {
+    func createVaultIfNeeded() {
         let password = app.secureTextFields["Create Master Password"]
         guard password.waitForExistence(timeout: 8) else { return }
         type("add-account-check", into: password)
