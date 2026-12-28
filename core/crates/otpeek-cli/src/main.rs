@@ -1775,6 +1775,26 @@ mod tests {
     }
 
     #[test]
+    fn merge_import_keeps_both_secrets_of_one_account() {
+        let now = 1_700_000_000_000;
+        let account =
+            otpeek_core::parse_otpauth_uri("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP", now)
+                .unwrap();
+        let mut local = VaultPayload {
+            accounts: vec![account],
+            folders: vec![],
+        };
+        let mut backup = local.clone();
+        backup.accounts[0].secret = "GEZDGNBVGY3TQOJQ".into();
+
+        assert_eq!(apply_import(&mut local, backup.clone(), true, now), 1);
+        assert_eq!(apply_import(&mut local, backup, true, now), 0);
+        let secrets: Vec<_> = local.accounts.iter().map(|a| a.secret.as_str()).collect();
+        assert_eq!(secrets, ["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ"]);
+        assert_ne!(local.accounts[0].id, local.accounts[1].id);
+    }
+
+    #[test]
     fn merge_import_outlives_a_deletion_from_a_fast_clock() {
         let now = 1_700_000_000_000;
         let account =
