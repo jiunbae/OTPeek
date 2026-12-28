@@ -7,7 +7,8 @@
 //!   repeated OtpParameters otp_parameters = 1;
 //!   int32 batch_size  = 3;   // how many QR codes the export was split into
 //!   int32 batch_index = 4;   // which of them this is, counted from 0
-//!   // (version = 2, batch_id = 5 — ignored)
+//!   int32 batch_id    = 5;   // the same for all codes of one export
+//!   // (version = 2 — ignored)
 //! }
 //! message OtpParameters {
 //!   bytes  secret    = 1;   // RAW bytes -> re-encoded to base32
@@ -133,6 +134,7 @@ struct MigrationPayload {
     otp_parameters: Vec<OtpParameters>,
     batch_size: u64,
     batch_index: u64,
+    batch_id: u64,
 }
 
 fn parse_migration_payload(buf: &[u8]) -> Result<MigrationPayload, CoreError> {
@@ -149,6 +151,7 @@ fn parse_migration_payload(buf: &[u8]) -> Result<MigrationPayload, CoreError> {
             }
             (3, 0) => out.batch_size = read_varint(buf, &mut pos)?,
             (4, 0) => out.batch_index = read_varint(buf, &mut pos)?,
+            (5, 0) => out.batch_id = read_varint(buf, &mut pos)?,
             _ => skip_field(buf, &mut pos, wire_type)?,
         }
     }
@@ -294,5 +297,7 @@ pub fn parse_migration_batch(uri: &str, now_ms: i64) -> Result<MigrationBatch, C
         accounts,
         batch_index: payload.batch_index,
         batch_size: payload.batch_size.max(1),
+        // An int32 is sent sign-extended, so the low half is the value.
+        batch_id: payload.batch_id as i32,
     })
 }

@@ -6,15 +6,17 @@ struct ExportCodes {
     private var texts: Set<String> = []
     private var numbers: Set<UInt32> = []
     private var total: UInt32 = 1
+    private var exportId: Int32?
 
-    /// Adding the same code again would add its accounts twice.
+    /// The vault skips accounts it already has, but the user should hear that nothing was new.
     func contains(_ text: String) -> Bool { texts.contains(text) }
 
     /// Call after `text` was added. Returns what is still missing, or nil when nothing is.
     mutating func add(_ text: String) -> String? {
         guard let code = exportQrCode(uri: text), code.total > 1 else { return nil }
         // A code from another export starts a new count.
-        if code.total != total || numbers.contains(code.number) { numbers = [] }
+        if code.exportId != exportId || code.total != total || numbers.contains(code.number) { numbers = [] }
+        exportId = code.exportId
         total = code.total
         texts.insert(text)
         numbers.insert(code.number)

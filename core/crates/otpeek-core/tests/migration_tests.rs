@@ -158,7 +158,13 @@ fn reports_which_part_of_a_split_export_this_is() {
     varint_field(4, 1, &mut payload);
     let batch = parse_migration_batch(&migration_uri(&payload), NOW).unwrap();
     assert_eq!((batch.batch_index, batch.batch_size), (1, 3));
+    assert_eq!(batch.batch_id, 0);
     assert_eq!(batch.accounts.len(), 1);
+
+    // Google Authenticator picks a random id, which can be negative.
+    varint_field(5, -7i64 as u64, &mut payload);
+    let batch = parse_migration_batch(&migration_uri(&payload), NOW).unwrap();
+    assert_eq!(batch.batch_id, -7);
 }
 
 #[test]

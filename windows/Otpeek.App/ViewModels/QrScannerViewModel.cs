@@ -24,6 +24,7 @@ public partial class QrScannerViewModel : BaseViewModel
     private readonly HashSet<string> _addedExportUris = new();
     private readonly HashSet<uint> _addedExportNumbers = new();
     private uint _exportTotal;
+    private int? _exportId;
 
     [ObservableProperty]
     private string _statusMessage = "Click 'Scan Screen' to capture QR code from your screen";
@@ -104,6 +105,8 @@ public partial class QrScannerViewModel : BaseViewModel
             return;
         }
 
+        // Otherwise "Add Account" would still add what was scanned before.
+        ClearPreview();
         if (!AcceptScannedText(ManualUri))
             StatusMessage = "Invalid otpauth:// URI format";
     }
@@ -174,8 +177,9 @@ public partial class QrScannerViewModel : BaseViewModel
         if (OtpeekMethods.ExportQrCode(uri) is not { total: > 1 } code) return null;
 
         // A code from another export starts a new count.
-        if (code.total != _exportTotal || _addedExportNumbers.Contains(code.number))
+        if (code.exportId != _exportId || code.total != _exportTotal || _addedExportNumbers.Contains(code.number))
             _addedExportNumbers.Clear();
+        _exportId = code.exportId;
         _exportTotal = code.total;
         _addedExportUris.Add(uri);
         _addedExportNumbers.Add(code.number);
@@ -193,7 +197,7 @@ public partial class QrScannerViewModel : BaseViewModel
         HasMoreCodes = false;
         if (string.IsNullOrEmpty(_scannedUri)) return;
 
-        // Adding the same code again would add its accounts twice.
+        // The vault skips accounts it already has, but the user should hear that nothing was new.
         if (_addedExportUris.Contains(_scannedUri))
         {
             StatusMessage = "This QR code was already added. Go to the next code in Google Authenticator.";
