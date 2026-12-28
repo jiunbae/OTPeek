@@ -560,11 +560,16 @@ impl OtpClient {
             let mut result = Vec::with_capacity(parsed.len());
             for account in parsed {
                 // A code of an export is easily scanned twice, or again after the export was
-                // restarted. The account that is already here stays, with its HOTP counter.
+                // restarted. The account that is already here stays.
                 let same = accounts
-                    .iter()
+                    .iter_mut()
                     .find(|a| is_export && is_same_login(a, &account));
                 if let Some(same) = same {
+                    // HOTP codes used in either app must not come back.
+                    if account.counter > same.counter {
+                        same.counter = account.counter;
+                        same.updated_at = otpeek_vault::next_updated_at(same.updated_at, now);
+                    }
                     result.push(same.clone().into());
                 } else {
                     accounts.push(account.clone());
@@ -1137,6 +1142,23 @@ mod tests {
         client.delete_account(first[0].id.clone()).unwrap();
         client.add_from_uri(part.into()).unwrap();
         assert_eq!(client.list_accounts().len(), 1);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn scanning_an_export_again_keeps_the_higher_hotp_counter() {
+        let (directory, client) = client();
+        // Public test secret. The same HOTP account at counter 5, then at 20.
+        let at_5 = "otpauth-migration://offline?data=Ch0KFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhMAE4BQ==";
+        let at_20 = "otpauth-migration://offline?data=Ch0KFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhMAE4FA==";
+        let first = client.add_from_uri(at_5.into()).unwrap().remove(0);
+        assert_eq!(first.counter, 5);
+        let later = client.add_from_uri(at_20.into()).unwrap().remove(0);
+        assert_eq!((&later.id, later.counter), (&first.id, 20));
+        assert!(later.updated_at > first.updated_at);
+        // An older code changes nothing.
+        assert_eq!(client.add_from_uri(at_5.into()).unwrap(), [later.clone()]);
+        assert_eq!(client.list_accounts(), [later]);
         std::fs::remove_dir_all(directory).unwrap();
     }
 
