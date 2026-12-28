@@ -41,6 +41,7 @@
     <string name="merge_off">Not checked. %1$s</string>
     <string name="replace_warning">Replace deletes current accounts and can reset HOTP counters to older backup values. This may reuse codes.</string>
     <string name="imported">QR imported. Check all imported accounts before use.</string>
+    <string name="imported_part">QR code %1$s of %2$s imported. Scan the other codes in the export too.</string>
     <string name="exported">Encrypted backup saved.</string>
     <string name="restored">Backup restored. Check account counts and HOTP counters.</string>
     <string name="wrong_password">Incorrect password or damaged encrypted data.</string>

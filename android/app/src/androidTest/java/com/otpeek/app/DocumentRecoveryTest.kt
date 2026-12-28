@@ -92,6 +92,17 @@ class DocumentRecoveryTest {
         assertEquals(1uL, restored.state.value.rows.single().counter)
         bytes.fill(0)
     }
+    @Test fun partOfASplitExportSaysThatMoreCodesFollow() {
+        val model = model()
+        run(model) { model.create("fixture-master") }
+        // Public test secret; the second of three codes, then the same account in a single code.
+        val account = "otpauth-migration://offline?data=ChsKFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhKAI"
+        run(model) { model.addUri(account + "YAyAB") }
+        assertEquals(context.getString(R.string.imported_part, "2", "3"), model.state.value.message)
+        run(model) { model.addUri("$account=") }
+        assertEquals(context.getString(R.string.imported), model.state.value.message)
+        assertEquals(2, model.state.value.rows.size)
+    }
     @Test fun legacyDocumentRequiresNewMasterAndRetainsExistingMaster() {
         val document = uri(); write(document, legacyFixture())
         val fresh = model()
