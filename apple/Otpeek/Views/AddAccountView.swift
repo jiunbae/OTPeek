@@ -16,6 +16,7 @@ struct AddAccountView: View {
     /// Typing paused on an incomplete secret, and it has stayed incomplete since.
     @State private var showsIncomplete = false
     @State private var announcedProblem: ManualEntry.SecretProblem?
+    @State private var isClosing = false
 
     var body: some View {
         NavigationStack {
@@ -98,7 +99,7 @@ struct AddAccountView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        dismiss()
+                        close()
                     }
                 }
 
@@ -109,6 +110,15 @@ struct AddAccountView: View {
                     .disabled(entry.problem != nil)
                     .accessibilityHint(entry.problem ?? "")
                 }
+            }
+            #if os(iOS)
+            // Swiping the form away would skip `close()`.
+            .interactiveDismissDisabled(!secretKey.isEmpty)
+            #endif
+            // The lock screen takes the form away without `close()`. This runs just before that;
+            // `onDisappear` is too late.
+            .onReceive(appState.appLock.$isLocked) { locked in
+                if locked { secretKey = "" }
             }
             .task(id: secretKey) { await secretChanged() }
             .alert("Error", isPresented: $showingError) {
@@ -129,7 +139,7 @@ struct AddAccountView: View {
     /// A secret is incomplete at many points while it is typed, so that waits for a pause.
     private var shownSecretProblem: ManualEntry.SecretProblem? {
         let problem = entry.secretProblem
-        return problem == .incomplete && !showsIncomplete ? nil : problem
+        return isClosing || (problem == .incomplete && !showsIncomplete) ? nil : problem
     }
 
     /// Runs again, cancelling the previous wait, whenever the secret changes.
@@ -181,8 +191,16 @@ struct AddAccountView: View {
             errorMessage = message
             showingError = true
         } else {
-            dismiss()
+            close()
         }
+    }
+
+    /// iOS offers to save what a password field holds when its form goes away. The secret must
+    /// not end up in the Passwords app, so empty the field first. A `textContentType` does not help.
+    private func close() {
+        isClosing = true
+        secretKey = ""
+        dismiss()
     }
 }
 
