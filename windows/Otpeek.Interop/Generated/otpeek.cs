@@ -2544,12 +2544,14 @@ class FfiConverterTypeAccountCode: FfiConverterRustBuffer<AccountCode> {
 
 
 /// <summary>
-/// One QR code of a Google Authenticator export; `number` counts from 1.
+/// One QR code of a Google Authenticator export; `number` counts from 1. Codes of the same
+/// export share `export_id`.
 /// </summary>
 public record ExportQrCode (
     uint @number, 
     uint @total, 
-    uint @accounts
+    uint @accounts, 
+    int @exportId
 ) {
 }
 
@@ -2560,7 +2562,8 @@ class FfiConverterTypeExportQrCode: FfiConverterRustBuffer<ExportQrCode> {
         return new ExportQrCode(
             @number: FfiConverterUInt32.INSTANCE.Read(stream),
             @total: FfiConverterUInt32.INSTANCE.Read(stream),
-            @accounts: FfiConverterUInt32.INSTANCE.Read(stream)
+            @accounts: FfiConverterUInt32.INSTANCE.Read(stream),
+            @exportId: FfiConverterInt32.INSTANCE.Read(stream)
         );
     }
 
@@ -2568,13 +2571,15 @@ class FfiConverterTypeExportQrCode: FfiConverterRustBuffer<ExportQrCode> {
         return 0
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.@number)
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.@total)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.@accounts);
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.@accounts)
+            + FfiConverterInt32.INSTANCE.AllocationSize(value.@exportId);
     }
 
     public override void Write(ExportQrCode value, BigEndianStream stream) {
             FfiConverterUInt32.INSTANCE.Write(value.@number, stream);
             FfiConverterUInt32.INSTANCE.Write(value.@total, stream);
             FfiConverterUInt32.INSTANCE.Write(value.@accounts, stream);
+            FfiConverterInt32.INSTANCE.Write(value.@exportId, stream);
     }
 }
 
