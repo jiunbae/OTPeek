@@ -73,7 +73,7 @@ struct SettingsView: View {
             #endif
             // The save and share screens cannot open until this one has closed.
             .sheet(isPresented: $showingExportPassword, onDismiss: exportBackup) {
-                ExportPasswordView { exportPassword = $0 }.holdsMainAlerts(appState)
+                ExportPasswordView(appLock: appLock) { exportPassword = $0 }.holdsMainAlerts(appState)
             }
             .alert("Backup Password", isPresented: $showingImportPassword) {
                 SecureField("Password", text: $backupPassword)

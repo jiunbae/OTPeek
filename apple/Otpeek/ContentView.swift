@@ -322,7 +322,7 @@ struct AddFolderView: View {
 
                 Button("Create") {
                     let folder = OtpFolder(
-                        name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                        name: FolderNameField.trimmed(name),
                         icon: selectedIcon,
                         color: selectedColor,
                         sortOrder: appState.folders.count
@@ -351,8 +351,10 @@ private struct FolderNameField: View {
     @State private var edited = false
 
     static func problem(_ name: String) -> String? {
-        name.allSatisfy(\.isWhitespace) ? "Enter a folder name." : nil
+        trimmed(name).isEmpty ? "Enter a folder name." : nil
     }
+
+    static func trimmed(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         let problem = Self.problem(name)
@@ -475,7 +477,7 @@ struct EditFolderView: View {
 
                 Button("Save") {
                     var updated = appState.folders.first { $0.id == folder.id } ?? folder
-                    if name != original.name { updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    if name != original.name { updated.name = FolderNameField.trimmed(name) }
                     if selectedIcon != original.iconName { updated.icon = selectedIcon }
                     if selectedColor != original.displayColor { updated.color = selectedColor }
                     saveError = appState.updateFolder(updated)

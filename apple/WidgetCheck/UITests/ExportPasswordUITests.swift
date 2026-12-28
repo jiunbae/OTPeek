@@ -7,11 +7,7 @@ final class ExportPasswordUITests: FormUITestCase {
     private var confirmField: XCUIElement { app.secureTextFields["Confirm Password"] }
 
     func testReasonsAndExport() {
-        app.tabBars.buttons["Settings"].tap()
-        let row = app.buttons["Export Encrypted Backup"].firstMatch
-        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
-        row.tap()
-        XCTAssert(exportButton.waitForExistence(timeout: 10), "the form did not open")
+        openForm()
         expect("Enter a password.")
         XCTAssertFalse(exportButton.isEnabled)
 
@@ -30,5 +26,22 @@ final class ExportPasswordUITests: FormUITestCase {
         let opened = app.otherElements["ActivityListView"].waitForExistence(timeout: 15)
         attachScreenshot("export-share")
         XCTAssert(opened, "the share sheet did not open")
+    }
+
+    func testCancelDoesNotOfferToSave() {
+        openForm()
+        type("backup-check", into: app.secureTextFields["Password"])
+        type("backup-check", into: confirmField)
+        app.navigationBars["Backup Password"].buttons["Cancel"].tap()
+        XCTAssert(exportButton.waitForNonExistence(timeout: 8), "the form did not close")
+        expectNoOfferToSave()
+    }
+
+    private func openForm() {
+        app.tabBars.buttons["Settings"].tap()
+        let row = app.buttons["Export Encrypted Backup"].firstMatch
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssert(exportButton.waitForExistence(timeout: 10), "the form did not open")
     }
 }

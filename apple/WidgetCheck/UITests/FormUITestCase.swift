@@ -58,4 +58,9 @@ class FormUITestCase: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+
+    /// iOS asks a moment after a form with a filled password field goes away.
+    func expectNoOfferToSave(line: UInt = #line) {
+        XCTAssertFalse(app.buttons["Not Now"].waitForExistence(timeout: 15), "iOS offered to save what was typed as a password", line: line)
+    }
 }

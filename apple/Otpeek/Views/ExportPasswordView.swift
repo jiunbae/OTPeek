@@ -4,15 +4,17 @@ import SwiftUI
 /// A typo here would make a backup that nobody can open.
 struct ExportPasswordView: View {
     @Environment(\.dismiss) private var dismiss
+    let appLock: AppLock
     let onExport: (String) -> Void
 
     @State private var password = ""
     @State private var confirmation = ""
+    @State private var isClosing = false
     @FocusState private var isPasswordFocused: Bool
 
     /// Unlike the master password, a backup password has no minimum length.
     private var isMismatch: Bool { !password.hasPrefix(confirmation) }
-    private var passwordProblem: String? { password.isEmpty ? "Enter a password." : nil }
+    private var passwordProblem: String? { password.isEmpty && !isClosing ? "Enter a password." : nil }
     private var confirmationProblem: String? {
         if isMismatch { return "The passwords don’t match." }
         return confirmation == password ? nil : "Enter the password again."
@@ -42,7 +44,7 @@ struct ExportPasswordView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { close() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Export", action: export)
@@ -52,6 +54,14 @@ struct ExportPasswordView: View {
             }
         }
         .onAppear { isPasswordFocused = true }
+        #if os(iOS)
+        // Swiping the form away would skip `close()`.
+        .interactiveDismissDisabled(!password.isEmpty || !confirmation.isEmpty)
+        #endif
+        // The lock screen takes the form away without `close()`. This runs just before that.
+        .onReceive(appLock.$isLocked) { locked in
+            if locked { clear() }
+        }
         // VoiceOver stays on the field while typing and would not notice the text below it.
         .task(id: isMismatch) {
             guard isMismatch else { return }
@@ -64,8 +74,21 @@ struct ExportPasswordView: View {
     }
 
     private func export() {
-        guard problem == nil else { return }
+        guard problem == nil, !isClosing else { return }
         onExport(password)
+        close()
+    }
+
+    /// iOS offers to save what a password field holds when its form goes away, over the share
+    /// sheet or after Cancel, so empty the fields first.
+    private func close() {
+        isClosing = true
+        clear()
         dismiss()
+    }
+
+    private func clear() {
+        password = ""
+        confirmation = ""
     }
 }
