@@ -83,7 +83,7 @@
                                       Header="Import mode"
                                       SelectedIndex="0">
                             <RadioButton x:Name="MergeImportRadio"
-                                         Content="Merge — keep current accounts and add or update from the backup" />
+                                         Content="Merge — keep current accounts and add missing ones from the backup" />
                             <RadioButton Content="Replace — remove the current vault and restore only the backup" />
                         </RadioButtons>
                     </Border>

@@ -402,11 +402,6 @@ impl Vault {
         check_file_revision(path, self.file_revision)
     }
 
-    /// Explicitly replace an existing local file with an authenticated restore.
-    pub fn restore_to_file(&mut self, path: &Path, now_ms: i64) -> Result<(), VaultError> {
-        self.save_file(path, now_ms, FileWrite::Replace)
-    }
-
     /// Restore an authenticated snapshot into a destination that must be absent.
     pub fn restore_to_new_file(&mut self, path: &Path, now_ms: i64) -> Result<(), VaultError> {
         self.save_file(path, now_ms, FileWrite::Compare(None))
@@ -808,6 +803,32 @@ fn normalize_secret(secret: &str) -> String {
         .filter(|c| !c.is_whitespace() && *c != '=')
         .collect::<String>()
         .to_uppercase()
+}
+
+/// A merge keeps the local record when a backup has the same account. The two can hold
+/// different secrets, for example after 2FA was set up again on another device, and only
+/// the service knows which one works. Returns the backup's version as an account of its
+/// own, unless a live account already has that secret, so importing twice adds it once.
+pub fn account_with_other_secret(
+    local: &[OtpAccount],
+    backup: &OtpAccount,
+    now_ms: i64,
+) -> Option<OtpAccount> {
+    let secret = normalize_secret(&backup.secret);
+    if local
+        .iter()
+        .any(|a| a.deleted_at.is_none() && normalize_secret(&a.secret) == secret)
+    {
+        return None;
+    }
+    Some(OtpAccount {
+        id: uuid::Uuid::new_v4().to_string(),
+        account_name: format!("{} (from backup)", backup.account_name)
+            .trim_start()
+            .to_string(),
+        updated_at: now_ms,
+        ..backup.clone()
+    })
 }
 
 /// Legacy v1 backups carry no account ids, so [`import_backup_v1`] mints new ones on

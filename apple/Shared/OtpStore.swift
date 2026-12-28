@@ -257,6 +257,12 @@ public final class OtpStore: ObservableObject {
             lastError = "Wait for vault sync to finish, then try again."
             return false
         }
+        guard !VaultAccess.vaultExists else {
+            // Created since this screen appeared, for example by another copy of the app.
+            vaultExists = true
+            lastError = "This device already has a vault. Unlock it with its master password."
+            return false
+        }
         guard !blob.starts(with: Self.legacyBackupMagic) else {
             lastError = "This backup is from an earlier version. Create a vault first, then import it in Settings."
             return false
@@ -273,9 +279,14 @@ public final class OtpStore: ObservableObject {
         }
     }
 
-    public func restoreFromICloud(password: String) {
+    /// `replacingLocalVault` is for Settings, where the user agreed to give up the vault that is
+    /// open. The first screen must never replace one.
+    public func restoreFromICloud(password: String, replacingLocalVault: Bool = false) {
         restoreRemoteVault(label: "iCloud", makeBackend: { CloudKitSyncBackend() }) { blob in
-            guard self.restore(blob: blob, password: password) else { return false }
+            let restored = replacingLocalVault && VaultAccess.vaultExists
+                ? self.replaceLocalVault(blob: blob, password: password)
+                : self.restore(blob: blob, password: password)
+            guard restored else { return false }
             self.setICloudSync(enabled: true)
             return true
         }
@@ -320,6 +331,42 @@ public final class OtpStore: ObservableObject {
             case .success(.some(let blob)):
                 if !apply(blob.data) { lastSyncStatus = lastError ?? "\(label) restore failed." }
             }
+        }
+    }
+
+    /// Puts a remote vault in the place of the open one. The remote copy is written and opened
+    /// next to it first, so a wrong password or a full disk leaves the open vault as it was.
+    private func replaceLocalVault(blob: Data, password: String) -> Bool {
+        guard let destination = VaultAccess.vaultURL else { return false }
+        let files = FileManager.default
+        let directory = destination.deletingLastPathComponent()
+            .appendingPathComponent(".icloud-restore-\(UUID().uuidString)", isDirectory: true)
+        do {
+            let originalBlob = try Data(contentsOf: destination)
+            try files.createDirectory(at: directory, withIntermediateDirectories: false)
+            defer { try? files.removeItem(at: directory) }
+            let stagedURL = directory.appendingPathComponent(VaultAccess.vaultFileName)
+            let key = try OtpClient.restore(vaultPath: stagedURL.path, blob: blob, masterPassword: password).vaultKey()
+            try Self.replaceVault(at: destination, with: stagedURL, originalBlob: originalBlob, recoveryURL: nil)
+            lastError = nil
+            if !KeychainHelper.shared.saveVMK(key) {
+                lastError = "The iCloud vault was restored, but its key could not be saved. Use its master password to unlock next time."
+            }
+            do {
+                finishOpen(try OtpClient.openWithKey(vaultPath: destination.path, vmk: key))
+            } catch {
+                // The file is installed, so the open copy of the old vault must not be used any more.
+                client = nil
+                isReady = false
+                accounts = []
+                folders = []
+                VaultAccess.notifyChange()
+                throw error
+            }
+            return true
+        } catch {
+            lastError = describe(error)
+            return false
         }
     }
 
@@ -432,7 +479,7 @@ public final class OtpStore: ObservableObject {
     }
 
     private static func replaceVault(at destination: URL, with staged: URL, originalBlob: Data,
-                                     recoveryURL: URL) throws {
+                                     recoveryURL: URL?) throws {
         // Use the Rust vault writer's sidecar so another instance cannot write during the switch.
         let lockURL = destination.deletingLastPathComponent()
             .appendingPathComponent(".\(destination.lastPathComponent).lock")
@@ -441,13 +488,13 @@ public final class OtpStore: ObservableObject {
         defer { close(descriptor) }
         guard flock(descriptor, LOCK_EX | LOCK_NB) == 0,
               try Data(contentsOf: destination) == originalBlob else {
-            throw OtpError.Backend(msg: "The local vault changed or is being written. Try joining again.")
+            throw OtpError.Backend(msg: "The local vault changed or is being written. Try again.")
         }
         let files = FileManager.default
-        try files.copyItem(at: destination, to: recoveryURL)
+        if let recoveryURL { try files.copyItem(at: destination, to: recoveryURL) }
         guard rename(staged.path, destination.path) == 0 else {
             let failure = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            try? files.removeItem(at: recoveryURL)
+            if let recoveryURL { try? files.removeItem(at: recoveryURL) }
             throw failure
         }
     }

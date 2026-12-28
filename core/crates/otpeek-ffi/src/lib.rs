@@ -462,7 +462,9 @@ impl OtpClient {
         master_password: String,
     ) -> Result<Arc<Self>, OtpError> {
         let mut vault = otpeek_vault::Vault::open_with_password(&blob, &master_password)?;
-        vault.restore_to_file(Path::new(&vault_path), now_ms())?;
+        // Every caller restores to an unused path. A vault that appeared there since the
+        // app last looked holds accounts that nothing else may have.
+        vault.restore_to_new_file(Path::new(&vault_path), now_ms())?;
         Ok(OtpClient::from_vault(vault, vault_path))
     }
 
@@ -849,7 +851,8 @@ impl OtpClient {
     /// `merge = false` replaces the payload entirely;
     /// `merge = true` adds unknown ids and resurrects locally-tombstoned
     /// entities that are live in the backup (updated_at is bumped so a later
-    /// sync doesn't re-delete them via LWW).
+    /// sync doesn't re-delete them via LWW). An account that is live on both sides
+    /// stays as it is; a different secret in the backup becomes a second account.
     fn apply_import(
         &self,
         mut payload: otpeek_vault::VaultPayload,
@@ -909,7 +912,16 @@ impl OtpClient {
                         account.counter = account.counter.max(local.accounts[i].counter);
                         local.accounts[i] = account;
                     }
-                    Some(_) => continue,
+                    Some(_) => {
+                        match otpeek_vault::account_with_other_secret(
+                            &local.accounts,
+                            &account,
+                            now,
+                        ) {
+                            Some(other) => local.accounts.push(other),
+                            None => continue,
+                        }
+                    }
                     None => local.accounts.push(account),
                 }
                 imported_accounts += 1;
@@ -1014,6 +1026,70 @@ mod tests {
 
         std::fs::remove_dir_all(source_dir).unwrap();
         std::fs::remove_dir_all(target_dir).unwrap();
+    }
+
+    #[test]
+    fn backup_merge_keeps_both_secrets_of_one_account() {
+        let (directory, client) = client();
+        let old = client
+            .add_from_uri("otpauth://totp/A:me?secret=JBSWY3DPEHPK3PXP&issuer=A".into())
+            .unwrap()
+            .remove(0);
+        // Another device got a new secret for the account; this one still has the old one.
+        let mut newer = old.clone();
+        newer.secret = "GEZDGNBVGY3TQOJQ".into();
+        client.update_account(newer).unwrap();
+        let backup = client.export_backup("backup-pass".into()).unwrap();
+        client.update_account(old.clone()).unwrap();
+
+        let merge = || {
+            client
+                .import_backup(backup.clone(), "backup-pass".into(), true)
+                .unwrap()
+        };
+        assert_eq!(merge(), 1);
+        let accounts = client.list_accounts();
+        assert_eq!(accounts.len(), 2);
+        let kept = accounts.iter().find(|a| a.id == old.id).unwrap();
+        assert_eq!(
+            (kept.secret.as_str(), kept.account_name.as_str()),
+            ("JBSWY3DPEHPK3PXP", "me")
+        );
+        let added = accounts.iter().find(|a| a.id != old.id).unwrap();
+        assert_eq!(added.secret, "GEZDGNBVGY3TQOJQ");
+        assert_eq!(added.account_name, "me (from backup)");
+        // The same backup again adds nothing.
+        assert_eq!(merge(), 0);
+        assert_eq!(client.list_accounts().len(), 2);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn restore_does_not_replace_a_vault_that_is_already_there() {
+        let (source_dir, source) = client();
+        let backup = source.export_backup("backup-pass".into()).unwrap();
+        let (directory, client) = client();
+        client.add_from_uri(HOTP_URI.into()).unwrap();
+        let path = directory.join("vault.otpvault");
+        let before = std::fs::read(&path).unwrap();
+
+        let restored = OtpClient::restore(
+            path.to_str().unwrap().into(),
+            backup.clone(),
+            "backup-pass".into(),
+        );
+        assert!(matches!(restored, Err(OtpError::Io { .. })));
+        assert!(std::fs::read(&path).unwrap() == before);
+
+        let unused = directory.join("new.otpvault");
+        OtpClient::restore(
+            unused.to_str().unwrap().into(),
+            backup,
+            "backup-pass".into(),
+        )
+        .unwrap();
+        std::fs::remove_dir_all(source_dir).unwrap();
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     fn client() -> (std::path::PathBuf, Arc<OtpClient>) {

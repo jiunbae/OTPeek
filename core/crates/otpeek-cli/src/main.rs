@@ -1356,7 +1356,8 @@ fn cmd_import(
 
 /// merge=false replaces the payload; merge=true adds unknown ids and
 /// resurrects locally-tombstoned entities that are live in the backup
-/// (updated_at is bumped so a later sync doesn't re-delete them via LWW).
+/// (updated_at is bumped so a later sync doesn't re-delete them via LWW). An account that
+/// is live on both sides stays as it is; a different secret becomes a second account.
 fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, now_ms: i64) -> u32 {
     if !merge {
         let accounts = payload.accounts.iter().filter(|a| a.deleted_at.is_none());
@@ -1397,6 +1398,11 @@ fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, no
                     restored.counter = restored.counter.max(local.accounts[i].counter);
                     restored.updated_at = next_updated_at(local.accounts[i].updated_at, now_ms);
                     local.accounts[i] = restored;
+                    imported += 1;
+                } else if let Some(other) =
+                    otpeek_vault::account_with_other_secret(&local.accounts, &a, now_ms)
+                {
+                    local.accounts.push(other);
                     imported += 1;
                 }
             }
@@ -1772,6 +1778,26 @@ mod tests {
         assert_eq!(watch_step(30_000, 60_000), (30, ms(1000)));
         assert_eq!(watch_step(58_700, 60_000), (2, ms(300)));
         assert_eq!(watch_step(59_700, 60_000), (1, ms(300)));
+    }
+
+    #[test]
+    fn merge_import_keeps_both_secrets_of_one_account() {
+        let now = 1_700_000_000_000;
+        let account =
+            otpeek_core::parse_otpauth_uri("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP", now)
+                .unwrap();
+        let mut local = VaultPayload {
+            accounts: vec![account],
+            folders: vec![],
+        };
+        let mut backup = local.clone();
+        backup.accounts[0].secret = "GEZDGNBVGY3TQOJQ".into();
+
+        assert_eq!(apply_import(&mut local, backup.clone(), true, now), 1);
+        assert_eq!(apply_import(&mut local, backup, true, now), 0);
+        let secrets: Vec<_> = local.accounts.iter().map(|a| a.secret.as_str()).collect();
+        assert_eq!(secrets, ["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ"]);
+        assert_ne!(local.accounts[0].id, local.accounts[1].id);
     }
 
     #[test]
