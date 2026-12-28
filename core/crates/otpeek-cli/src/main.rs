@@ -1356,7 +1356,8 @@ fn cmd_import(
 
 /// merge=false replaces the payload; merge=true adds unknown ids and
 /// resurrects locally-tombstoned entities that are live in the backup
-/// (updated_at is bumped so a later sync doesn't re-delete them via LWW).
+/// (updated_at is bumped so a later sync doesn't re-delete them via LWW). An account that
+/// is live on both sides stays as it is; a different secret becomes a second account.
 fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, now_ms: i64) -> u32 {
     if !merge {
         let accounts = payload.accounts.iter().filter(|a| a.deleted_at.is_none());
@@ -1397,6 +1398,11 @@ fn apply_import(local: &mut VaultPayload, payload: VaultPayload, merge: bool, no
                     restored.counter = restored.counter.max(local.accounts[i].counter);
                     restored.updated_at = next_updated_at(local.accounts[i].updated_at, now_ms);
                     local.accounts[i] = restored;
+                    imported += 1;
+                } else if let Some(other) =
+                    otpeek_vault::account_with_other_secret(&local.accounts, &a, now_ms)
+                {
+                    local.accounts.push(other);
                     imported += 1;
                 }
             }

@@ -462,7 +462,9 @@ impl OtpClient {
         master_password: String,
     ) -> Result<Arc<Self>, OtpError> {
         let mut vault = otpeek_vault::Vault::open_with_password(&blob, &master_password)?;
-        vault.restore_to_file(Path::new(&vault_path), now_ms())?;
+        // Every caller restores to an unused path. A vault that appeared there since the
+        // app last looked holds accounts that nothing else may have.
+        vault.restore_to_new_file(Path::new(&vault_path), now_ms())?;
         Ok(OtpClient::from_vault(vault, vault_path))
     }
 
@@ -849,7 +851,8 @@ impl OtpClient {
     /// `merge = false` replaces the payload entirely;
     /// `merge = true` adds unknown ids and resurrects locally-tombstoned
     /// entities that are live in the backup (updated_at is bumped so a later
-    /// sync doesn't re-delete them via LWW).
+    /// sync doesn't re-delete them via LWW). An account that is live on both sides
+    /// stays as it is; a different secret in the backup becomes a second account.
     fn apply_import(
         &self,
         mut payload: otpeek_vault::VaultPayload,
@@ -909,7 +912,16 @@ impl OtpClient {
                         account.counter = account.counter.max(local.accounts[i].counter);
                         local.accounts[i] = account;
                     }
-                    Some(_) => continue,
+                    Some(_) => {
+                        match otpeek_vault::account_with_other_secret(
+                            &local.accounts,
+                            &account,
+                            now,
+                        ) {
+                            Some(other) => local.accounts.push(other),
+                            None => continue,
+                        }
+                    }
                     None => local.accounts.push(account),
                 }
                 imported_accounts += 1;

@@ -257,6 +257,12 @@ public final class OtpStore: ObservableObject {
             lastError = "Wait for vault sync to finish, then try again."
             return false
         }
+        guard !VaultAccess.vaultExists else {
+            // Created since this screen appeared, for example by another copy of the app.
+            vaultExists = true
+            lastError = "This device already has a vault. Unlock it with its master password."
+            return false
+        }
         guard !blob.starts(with: Self.legacyBackupMagic) else {
             lastError = "This backup is from an earlier version. Create a vault first, then import it in Settings."
             return false

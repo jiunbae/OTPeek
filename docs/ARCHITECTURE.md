@@ -374,7 +374,7 @@ impl OtpClient {
     pub fn open_with_key(vault_path: String, vmk: Vec<u8>) -> Result<Arc<Self>, OtpError>;
     #[uniffi::constructor]
     pub fn open_with_password(vault_path: String, master_password: String) -> Result<Arc<Self>, OtpError>;
-    /// Bootstrap from a remote/backup blob onto this device.
+    /// Bootstrap from a remote/backup blob onto this device. Fails if vault_path exists.
     #[uniffi::constructor]
     pub fn restore(vault_path: String, blob: Vec<u8>, master_password: String) -> Result<Arc<Self>, OtpError>;
 
@@ -407,7 +407,9 @@ impl OtpClient {
     /// merge=true: adds unknown ids and resurrects locally-tombstoned entities
     /// that are live in the backup (updated_at bumped to now, so a later sync's
     /// LWW merge can't re-delete them); tombstones inside the backup are
-    /// skipped. merge=false: replaces the whole payload. Returns import count.
+    /// skipped. An account live on both sides stays as it is; if the backup has a
+    /// different secret for it, that one is added as "<name> (from backup)".
+    /// merge=false: replaces the whole payload. Returns import count.
     pub fn import_backup(&self, data: Vec<u8>, password: String, merge: bool) -> Result<u32, OtpError>;
     pub fn import_backup_v1(&self, data: Vec<u8>, password: String, merge: bool) -> Result<u32, OtpError>;
     pub fn set_sync_backend(&self, backend: Arc<dyn SyncBackend>);
