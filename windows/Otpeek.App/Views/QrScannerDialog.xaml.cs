@@ -146,6 +146,12 @@ public sealed partial class QrScannerDialog : ContentDialog
                 args.Cancel = true;
                 StatusInfoBar.Severity = InfoBarSeverity.Error;
             }
+            else if (ViewModel.HasMoreCodes)
+            {
+                args.Cancel = true;
+                ManualUriTextBox.Text = string.Empty;
+                CloseButtonText = "Done";
+            }
         }
         finally
         {

@@ -20,6 +20,11 @@ public partial class QrScannerViewModel : BaseViewModel
     /// <summary>스캔/입력된 원본 URI (otpauth:// 또는 otpauth-migration://)</summary>
     private string? _scannedUri;
 
+    /// <summary>Codes of one Google Authenticator export added while the dialog is open.</summary>
+    private readonly HashSet<string> _addedExportUris = new();
+    private readonly HashSet<uint> _addedExportNumbers = new();
+    private uint _exportTotal;
+
     [ObservableProperty]
     private string _statusMessage = "Click 'Scan Screen' to capture QR code from your screen";
 
@@ -116,7 +121,9 @@ public partial class QrScannerViewModel : BaseViewModel
             _scannedUri = text;
             ScannedAccount = null;
             HasScannedAccount = true;
-            StatusMessage = "Google Authenticator export detected. It may contain multiple accounts.";
+            StatusMessage = OtpeekMethods.ExportQrCode(text) is { total: > 1 } code
+                ? $"Google Authenticator export detected: QR code {code.number} of {code.total}, {Accounts(code.accounts)}."
+                : "Google Authenticator export detected. It may contain multiple accounts.";
             return true;
         }
 
@@ -153,11 +160,45 @@ public partial class QrScannerViewModel : BaseViewModel
     /// </summary>
     public bool IsSaved { get; private set; }
 
+    /// <summary>
+    /// True when the saved QR code was one of several. The dialog stays open for the next one:
+    /// closing it would leave the other accounts behind.
+    /// </summary>
+    public bool HasMoreCodes { get; private set; }
+
+    private static string Accounts(uint count) => count == 1 ? "1 account" : $"{count} accounts";
+
+    /// <summary>Call after the URI was added. Returns what is still missing, or null.</summary>
+    private string? RecordExportCode(string uri)
+    {
+        if (OtpeekMethods.ExportQrCode(uri) is not { total: > 1 } code) return null;
+
+        // A code from another export starts a new count.
+        if (code.total != _exportTotal || _addedExportNumbers.Contains(code.number))
+            _addedExportNumbers.Clear();
+        _exportTotal = code.total;
+        _addedExportUris.Add(uri);
+        _addedExportNumbers.Add(code.number);
+
+        var left = _exportTotal - (uint)_addedExportNumbers.Count;
+        if (left == 0) return null;
+        return $"Added {Accounts(code.accounts)} from QR code {code.number} of {code.total}. " +
+            (left == 1 ? "1 more code has the rest of your accounts." : $"{left} more codes have the rest of your accounts.");
+    }
+
     [RelayCommand]
     private async Task SaveAccountAsync()
     {
         IsSaved = false;
+        HasMoreCodes = false;
         if (string.IsNullOrEmpty(_scannedUri)) return;
+
+        // Adding the same code again would add its accounts twice.
+        if (_addedExportUris.Contains(_scannedUri))
+        {
+            StatusMessage = "This QR code was already added. Go to the next code in Google Authenticator.";
+            return;
+        }
 
         await ExecuteAsync(() =>
         {
@@ -181,6 +222,14 @@ public partial class QrScannerViewModel : BaseViewModel
             return;
         }
 
+        if (RecordExportCode(_scannedUri) is { } more)
+        {
+            HasMoreCodes = true;
+            ClearPreview();
+            StatusMessage = more;
+            return;
+        }
+
         await Task.Delay(1000);
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
@@ -197,5 +246,8 @@ public partial class QrScannerViewModel : BaseViewModel
         ClearPreview();
         ManualUri = null;
         IsScanning = false;
+        HasMoreCodes = false;
+        _addedExportUris.Clear();
+        _addedExportNumbers.Clear();
     }
 }
