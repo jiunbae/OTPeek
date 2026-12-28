@@ -242,6 +242,10 @@ xcodebuild test -project WidgetCheck.xcodeproj -scheme WidgetCheckUITests \
   -only-testing:WidgetCheckUITests/EditAccountUITests -destination 'id=<simulator>'
 ```
 
+`OnboardingUITests` checks the same for "Create Vault" on the first screen, and that the button can
+be reached with the largest text size. It needs a simulator with **no** vault, so run it before the
+two above, which create one.
+
 ## 2. Windows
 
 Prereqs: VS 2022 (.NET Desktop + Windows App SDK), .NET 8 SDK, Rust MSVC:
