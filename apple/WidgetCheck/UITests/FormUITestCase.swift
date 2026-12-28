@@ -28,7 +28,10 @@ class FormUITestCase: XCTestCase {
             first.tap()
         } else {
             app.navigationBars["Accounts"].buttons.firstMatch.tap()
-            app.buttons["Add Manually"].firstMatch.tap()
+            let item = app.buttons["Add Manually"].firstMatch
+            item.tap()
+            // On a busy Mac the menu may still be opening, and then it ignores the tap.
+            if !addButton.waitForExistence(timeout: 5), item.exists { item.tap() }
         }
         XCTAssert(addButton.waitForExistence(timeout: 10), "the form did not open")
     }

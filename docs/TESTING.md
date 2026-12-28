@@ -246,6 +246,11 @@ xcodebuild test -project WidgetCheck.xcodeproj -scheme WidgetCheckUITests \
 be reached with the largest text size. It needs a simulator with **no** vault, so run it before the
 two above, which create one.
 
+Three of the add tests check that iOS does not offer to save the secret as a password. They look
+for the system's "Not Now" button, so they mean something only on a simulator in English that
+makes the offer at all. When you change how the form closes, first run them against `7f77c4e`,
+from before the fix, on the same simulator: all three must fail there.
+
 ## 2. Windows
 
 Prereqs: VS 2022 (.NET Desktop + Windows App SDK), .NET 8 SDK, Rust MSVC:

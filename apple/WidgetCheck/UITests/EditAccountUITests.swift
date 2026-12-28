@@ -14,7 +14,6 @@ final class EditAccountUITests: FormUITestCase {
         type(account, into: app.textFields["Account Name (e.g., email)"])
         type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Secret Key"])
         addButton.tap()
-        declineSavingPassword()
         openEditForm()
         continueAfterFailure = true
     }
@@ -46,19 +45,6 @@ final class EditAccountUITests: FormUITestCase {
 
     private func row(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-    }
-
-    /// A few seconds after the form closes, iOS offers to save the secret as a password. Its sheet
-    /// would cover the edit form, so wait for it here. It may also not come.
-    private func declineSavingPassword() {
-        let notNow = app.buttons["Not Now"]
-        guard notNow.waitForExistence(timeout: 10) else { return }
-        // A tap while the sheet is still sliding in is ignored.
-        for _ in 0..<5 {
-            if notNow.exists { notNow.tap() }
-            if notNow.waitForNonExistence(timeout: 3) { return }
-        }
-        XCTFail("the password sheet did not close")
     }
 
     private func openEditForm() {
