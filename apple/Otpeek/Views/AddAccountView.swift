@@ -115,6 +115,11 @@ struct AddAccountView: View {
             // Swiping the form away would skip `close()`.
             .interactiveDismissDisabled(!secretKey.isEmpty)
             #endif
+            // The lock screen takes the form away without `close()`. This runs just before that;
+            // `onDisappear` is too late.
+            .onReceive(appState.appLock.$isLocked) { locked in
+                if locked { secretKey = "" }
+            }
             .task(id: secretKey) { await secretChanged() }
             .alert("Error", isPresented: $showingError) {
                 Button("OK") {}
