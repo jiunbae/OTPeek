@@ -21,14 +21,14 @@ struct AddAccountView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Account Information") {
-                    TextField("Issuer (e.g., Google, GitHub)", text: $issuer)
-                    TextField("Account Name (e.g., email)", text: $accountName)
+                Section {
+                    TextField("Website or app (e.g., Google)", text: $issuer)
+                    TextField("Your email or user name there", text: $accountName)
                         .accessibilityHint(entry.nameProblem ?? "")
                     if let problem = entry.nameProblem {
                         FieldReason(text: problem, isError: false)
                     }
-                    SecureField("Secret Key", text: $secretKey)
+                    SecureField("Setup key", text: $secretKey)
                         #if os(iOS)
                         .textInputAutocapitalization(.characters)
                         #endif
@@ -37,58 +37,49 @@ struct AddAccountView: View {
                     if let problem = shownSecretProblem {
                         FieldReason(text: problem.message, isError: problem == .wrongCharacters)
                     }
-                }
-
-                Section("Advanced Options") {
-                    Picker("Type", selection: $otpType) {
-                        Text("TOTP (Time-based)").tag(OtpType.totp)
-                        Text("HOTP (Counter-based)").tag(OtpType.hotp)
-                    }
-
-                    Picker("Algorithm", selection: $algorithm) {
-                        Text("SHA1").tag(HashAlgorithm.sha1)
-                        Text("SHA256").tag(HashAlgorithm.sha256)
-                        Text("SHA512").tag(HashAlgorithm.sha512)
-                    }
-
-                    Picker("Digits", selection: $digits) {
-                        Text("6").tag(6)
-                        Text("7").tag(7)
-                        Text("8").tag(8)
-                    }
-
-                    if otpType == .totp {
-                        Picker("Period", selection: $period) {
-                            Text("30 seconds").tag(30)
-                            Text("60 seconds").tag(60)
-                        }
-                    }
+                } header: {
+                    Text("Copy These from the Website")
+                } footer: {
+                    Text("The setup key is the long line of letters and numbers next to the QR code. Many websites show it after “Can’t scan it?” or “Enter a key instead”.")
                 }
 
                 Section {
-                    HStack {
-                        Spacer()
+                    DisclosureGroup("Advanced") {
+                        Text("Leave these as they are unless the website tells you otherwise.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        advancedOptions
+                    }
+                }
 
-                        if !secretKey.isEmpty {
-                            VStack(spacing: 8) {
-                                Text(previewCode)
-                                    .font(.system(.largeTitle, design: .monospaced))
-                                    .fontWeight(.bold)
+                // Before there is a vault the key is not saved yet, so its code must not be used.
+                if appState.isReady {
+                    Section {
+                        HStack {
+                            Spacer()
 
-                                Text("Preview")
-                                    .font(.caption)
+                            if !secretKey.isEmpty {
+                                VStack(spacing: 8) {
+                                    Text(previewCode)
+                                        .font(.system(.largeTitle, design: .monospaced))
+                                        .fontWeight(.bold)
+
+                                    if previewCode.contains(where: \.isNumber) {
+                                        Text("Type this code into the website")
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                    }
+                                }
+                            } else {
+                                Text("Your code appears here")
                                     .foregroundColor(.secondary)
                             }
-                        } else {
-                            Text("Enter secret key to preview")
-                                .foregroundColor(.secondary)
-                        }
 
-                        Spacer()
+                            Spacer()
+                        }
+                        .padding(.vertical, 8)
+                    } header: {
+                        Text("Code")
                     }
-                    .padding(.vertical, 8)
-                } header: {
-                    Text("Preview")
                 }
             }
             .formStyle(.grouped)
@@ -130,6 +121,33 @@ struct AddAccountView: View {
         #if os(macOS)
         .frame(minWidth: 400, minHeight: 500)
         #endif
+    }
+
+    @ViewBuilder
+    private var advancedOptions: some View {
+        Picker("Type", selection: $otpType) {
+            Text("TOTP (Time-based)").tag(OtpType.totp)
+            Text("HOTP (Counter-based)").tag(OtpType.hotp)
+        }
+
+        Picker("Algorithm", selection: $algorithm) {
+            Text("SHA1").tag(HashAlgorithm.sha1)
+            Text("SHA256").tag(HashAlgorithm.sha256)
+            Text("SHA512").tag(HashAlgorithm.sha512)
+        }
+
+        Picker("Digits", selection: $digits) {
+            Text("6").tag(6)
+            Text("7").tag(7)
+            Text("8").tag(8)
+        }
+
+        if otpType == .totp {
+            Picker("Period", selection: $period) {
+                Text("30 seconds").tag(30)
+                Text("60 seconds").tag(60)
+            }
+        }
     }
 
     private var entry: ManualEntry {

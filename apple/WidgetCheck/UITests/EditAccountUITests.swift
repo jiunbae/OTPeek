@@ -11,8 +11,8 @@ final class EditAccountUITests: FormUITestCase {
     override func setUp() {
         super.setUp()
         openAddForm()
-        type(account, into: app.textFields["Account Name (e.g., email)"])
-        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Secret Key"])
+        type(account, into: app.textFields["Your email or user name there"])
+        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Setup key"])
         addButton.tap()
         openEditForm()
         continueAfterFailure = true

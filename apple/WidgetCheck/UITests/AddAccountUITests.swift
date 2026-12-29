@@ -3,9 +3,9 @@ import XCTest
 /// Adding an account by hand on a simulator with OTPeek installed: the form must say, below
 /// the fields, why "Add" cannot be pressed. Uses a public test secret only.
 final class AddAccountUITests: FormUITestCase {
-    private let needsSecret = "Enter the secret key."
-    private let wrongCharacters = "Secret keys contain only the letters A–Z and the numbers 2–7."
-    private let incomplete = "This secret key is incomplete or has a typo. Check it against the original."
+    private let needsSecret = "Enter the setup key."
+    private let wrongCharacters = "Setup keys contain only the letters A–Z and the numbers 2–7."
+    private let incomplete = "This setup key is incomplete or has a typo. Check it against the original."
 
     override func setUp() {
         super.setUp()
@@ -22,24 +22,24 @@ final class AddAccountUITests: FormUITestCase {
     }
 
     func testBlankNameIsNotAName() {
-        type("   ", into: app.textFields["Account Name (e.g., email)"])
-        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Secret Key"])
+        type("   ", into: app.textFields["Your email or user name there"])
+        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Setup key"])
         expect(needsName)
         XCTAssertFalse(addButton.isEnabled, "a name of spaces was accepted")
     }
 
     func testWrongCharactersAreExplained() {
-        type("me@example.com", into: app.textFields["Account Name (e.g., email)"])
+        type("me@example.com", into: app.textFields["Your email or user name there"])
         expectGone(needsName)
-        type("JBSW0189", into: app.secureTextFields["Secret Key"])
+        type("JBSW0189", into: app.secureTextFields["Setup key"])
         expect(wrongCharacters)
         XCTAssertFalse(addButton.isEnabled)
         attachScreenshot("wrong")
     }
 
     func testIncompleteSecretIsExplainedAndClearsWhenFinished() {
-        type("me@example.com", into: app.textFields["Account Name (e.g., email)"])
-        let secret = app.secureTextFields["Secret Key"]
+        type("me@example.com", into: app.textFields["Your email or user name there"])
+        let secret = app.secureTextFields["Setup key"]
         type("JBS", into: secret)
         expect(incomplete)
         XCTAssertFalse(addButton.isEnabled, "a secret the vault rejects was accepted")
@@ -52,8 +52,8 @@ final class AddAccountUITests: FormUITestCase {
 
     func testSecretInGroupsIsAccepted() {
         let name = "groups-\(Int(Date().timeIntervalSince1970))"
-        type(name, into: app.textFields["Account Name (e.g., email)"])
-        type("jbsw-y3dp ehpk-3pxp", into: app.secureTextFields["Secret Key"])
+        type(name, into: app.textFields["Your email or user name there"])
+        type("jbsw-y3dp ehpk-3pxp", into: app.secureTextFields["Setup key"])
         XCTAssert(addButton.isEnabled, "spaces and hyphens between groups were rejected")
         guard addButton.isEnabled else { return }
         addButton.tap()
@@ -94,8 +94,8 @@ final class AddAccountUITests: FormUITestCase {
 
     private func fillForm() -> String {
         let name = "secret-\(UUID().uuidString.prefix(8))"
-        type(name, into: app.textFields["Account Name (e.g., email)"])
-        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Secret Key"])
+        type(name, into: app.textFields["Your email or user name there"])
+        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Setup key"])
         return name
     }
 

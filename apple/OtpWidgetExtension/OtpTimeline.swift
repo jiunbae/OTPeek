@@ -8,6 +8,12 @@ import WidgetKit
 /// TOTP 는 시각만으로 결정되므로 화면이 실제로 바뀌는 순간(코드 교체, 경고색 진입)에만 엔트리를 두고,
 /// 카운트다운/진행 막대는 `Text(timerInterval:)`·`ProgressView(timerInterval:)` 로 시스템이 실시간으로 그린다.
 enum OtpTimeline {
+    /// The code to put in an entry. When codes are hidden it never gets into the timeline that
+    /// the system keeps on disk.
+    static func code(of account: OtpAccount, at date: Date) -> String {
+        hidesWidgetCodes ? "••••••" : account.generateCode(at: date) ?? "------"
+    }
+
     /// 한 번의 리로드로 미리 계산해 두는 기간. 시간당 1회 리로드면 예산 안에 넉넉히 든다.
     static let horizon: TimeInterval = 60 * 60
     /// 남은 시간이 이 값 미만이면 빨간색 경고.

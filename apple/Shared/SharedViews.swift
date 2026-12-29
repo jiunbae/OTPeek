@@ -12,6 +12,11 @@ import UIKit
 /// turned on in Settings. Kept in the App Group because the widget copies codes too.
 let shareCopiedCodesKey = "shareCopiedCodes"
 
+/// Whether widgets leave the codes out. The app lock covers only the app, so a person who wants
+/// the codes hidden on the Home Screen too needs this. Kept in the App Group for the widget.
+let hideWidgetCodesKey = "hideWidgetCodes"
+var hidesWidgetCodes: Bool { UserDefaults.appGroup?.bool(forKey: hideWidgetCodesKey) ?? false }
+
 /// Puts a one-time code on the clipboard, for this device only unless Settings says otherwise.
 /// On macOS, clipboard managers are asked not to keep it. On iOS it is removed after a minute.
 @MainActor

@@ -25,6 +25,10 @@ struct ContentView: View {
                 AddFolderView().environmentObject(appState)
                     .disabled(appState.isRestoringVault)
             }
+            .sheet(item: $appState.moveInSource) { source in
+                MoveInGuide(source: source).environmentObject(appState)
+                    .disabled(appState.isRestoringVault)
+            }
         #else
         NavigationSplitView {
             SidebarView()
@@ -48,6 +52,10 @@ struct ContentView: View {
         .sheet(isPresented: $appState.showingAddFolder) {
             AddFolderView()
                 .environmentObject(appState)
+                .disabled(appState.isRestoringVault)
+        }
+        .sheet(item: $appState.moveInSource) { source in
+            MoveInGuide(source: source).environmentObject(appState)
                 .disabled(appState.isRestoringVault)
         }
         #endif

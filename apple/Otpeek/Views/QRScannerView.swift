@@ -148,7 +148,7 @@ struct QRScannerView: View {
             // The person cannot turn it on for OTPeek alone, so there is no Settings button.
             return "Screen Time or a profile on this device blocks the camera. You can still add the account another way."
         default:
-            return "You can add the account from a picture of the QR code, or type in its secret key."
+            return "You can add the account from a picture of the QR code, or type in its setup key."
         }
     }
 

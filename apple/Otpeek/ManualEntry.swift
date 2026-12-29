@@ -11,9 +11,9 @@ struct ManualEntry {
 
         var message: String {
             switch self {
-            case .missing: "Enter the secret key."
-            case .wrongCharacters: "Secret keys contain only the letters A–Z and the numbers 2–7."
-            case .incomplete: "This secret key is incomplete or has a typo. Check it against the original."
+            case .missing: "Enter the setup key."
+            case .wrongCharacters: "Setup keys contain only the letters A–Z and the numbers 2–7."
+            case .incomplete: "This setup key is incomplete or has a typo. Check it against the original."
             }
         }
     }

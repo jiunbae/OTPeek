@@ -23,6 +23,14 @@ public final class OtpStore: ObservableObject {
     @Published public var showingQRScanner = false
     @Published public var showingQRImageImport = false
     @Published public var showingAddFolder = false
+    /// The guide that is open: how to bring codes from where they are now.
+    @Published var moveInSource: MoveInSource?
+    /// The guide to open once the vault is ready. A new website starts asking for codes as soon as
+    /// one is typed there, so those codes must have a vault to go to.
+    var guideAfterPassword: MoveInSource?
+    /// Codes brought in on the first screen, before there is a vault to keep them. Only in memory:
+    /// `finishOpen` puts them into the vault.
+    @Published private var codesToSave: [CodeToSave] = []
     /// Other sheets that are open. An alert of the main window cannot appear over them.
     @Published var openSheets: Set<UUID> = []
     @Published public var searchText = ""
@@ -55,6 +63,7 @@ public final class OtpStore: ObservableObject {
 
     // MARK: - Private
 
+    private enum CodeToSave: Equatable { case uri(String, count: Int), account(OtpAccount) }
     private var client: OtpClient?
     private var webDAVConfiguration: WebDAVConfiguration?
     @Published private(set) var isRestoringVault = false
@@ -165,7 +174,61 @@ public final class OtpStore: ObservableObject {
         }
     }
 
-    private func finishOpen(_ client: OtpClient) {
+    /// How many accounts wait for the vault.
+    var codesToSaveCount: Int {
+        codesToSave.reduce(0) { sum, code in
+            if case .uri(_, let count) = code { sum + count } else { sum + 1 }
+        }
+    }
+
+    private var hasNoVaultYet: Bool { client == nil && !vaultExists && !isReady }
+
+    /// Checked now, so that a code that cannot be read is reported while it is still at hand.
+    private func saveLater(_ uri: String) -> String? {
+        let count: Int
+        if uri.hasPrefix("otpauth-migration://"), let export = exportQrCode(uri: uri) {
+            count = Int(export.accounts)
+        } else {
+            do { _ = try parseOtpauthUri(uri: uri, nowMs: 0) } catch { return describe(error) }
+            count = 1
+        }
+        saveLater(.uri(uri, count: count))
+        return nil
+    }
+
+    private func saveLater(_ code: CodeToSave) {
+        if !codesToSave.contains(code) { codesToSave.append(code) }
+    }
+
+    /// The core skips accounts of an export that are already there, but not single ones.
+    private func save(_ code: CodeToSave, in client: OtpClient) throws {
+        let single: OtpAccount
+        switch code {
+        case .account(let account): single = account
+        case .uri(let uri, _):
+            guard let account = try? parseOtpauthUri(uri: uri, nowMs: 0) else {
+                _ = try client.addFromUri(uri: uri)
+                return
+            }
+            single = account
+        }
+        guard !client.listAccounts().contains(where: { Self.isSameLogin($0, single) }) else { return }
+        if case .uri(let uri, _) = code { _ = try client.addFromUri(uri: uri) } else { _ = try client.addAccount(account: single) }
+    }
+
+    private func finishOpen(_ client: OtpClient, isNew: Bool = false) {
+        // Restored codes need no guide on how to bring them.
+        moveInSource = isNew ? guideAfterPassword : nil
+        guideAfterPassword = nil
+        let all = codesToSaveCount
+        var problem: String?
+        codesToSave = codesToSave.filter { code in
+            do { try save(code, in: client); return false } catch { problem = describe(error); return true }
+        }
+        if let problem {
+            lastError = "\(codesToSaveCount) of \(all) codes could not be saved. Add them again from the app they came from. \(problem)"
+        }
+        codesToSave = []
         self.client = client
         self.isReady = true
         self.vaultExists = true
@@ -178,12 +241,21 @@ public final class OtpStore: ObservableObject {
 
     /// 새 볼트 생성 (기존 데이터 없음).
     public func createVault(password: String) {
-        guard canAccessVault(), !vaultExists, !VaultAccess.vaultExists,
-              let path = VaultAccess.vaultPath else { return }
+        guard canAccessVault() else { return }
+        guard !vaultExists, !VaultAccess.vaultExists else {
+            // Created since this screen appeared, for example by another copy of the app.
+            vaultExists = true
+            lastError = "This device already has a vault. Unlock it with its master password."
+            return
+        }
+        guard let path = VaultAccess.vaultPath else {
+            lastError = "App Group container unavailable."
+            return
+        }
         do {
             let client = try OtpClient.create(vaultPath: path, masterPassword: password)
             KeychainHelper.shared.saveVMK(client.vaultKey())
-            finishOpen(client)
+            finishOpen(client, isNew: true)
         } catch {
             lastError = describe(error)
         }
@@ -575,12 +647,14 @@ public final class OtpStore: ObservableObject {
     /// Returns why nothing was added, or nil. A screen must stay open on failure: the
     /// user may delete the original once it closes.
     public func addAccount(_ account: OtpAccount) -> String? {
-        attempt { _ = try $0.addAccount(account: account) }
+        if hasNoVaultYet { saveLater(.account(account)); return nil }
+        return attempt { _ = try $0.addAccount(account: account) }
     }
 
     /// Same as `addAccount`, for otpauth:// and otpauth-migration:// URIs.
     public func addFromUri(_ uri: String) -> String? {
-        attempt { _ = try $0.addFromUri(uri: uri) }
+        if hasNoVaultYet { return saveLater(uri) }
+        return attempt { _ = try $0.addFromUri(uri: uri) }
     }
 
     public func updateAccount(_ account: OtpAccount) {
@@ -1081,7 +1155,7 @@ private struct LegacyFolder: Decodable {
 public func userMessage(for error: Error) -> String {
     guard let otp = error as? OtpError else { return error.localizedDescription }
     switch otp {
-    case .InvalidSecret(let msg): return "The secret key is not valid: \(msg)"
+    case .InvalidSecret(let msg): return "The setup key is not valid: \(msg)"
     case .InvalidUri(let msg): return "The link is not a valid otpauth:// URI: \(msg)"
     case .InvalidParameter(let msg): return msg
     case .WrongPassword: return "The password is incorrect."
