@@ -38,8 +38,17 @@ struct OnboardingView: View {
     /// Why the main button cannot be used. Unlocking needs no explanation.
     private var problem: String? { mode == .unlock ? nil : newPassword.problem }
 
+    // The Mac window does not scroll, so its text has to fit a small display above the Dock.
+    #if os(macOS)
+    private let spacing: CGFloat = 14
+    private let margin: CGFloat = 24
+    #else
+    private let spacing: CGFloat = 24
+    private let margin: CGFloat = 40
+    #endif
+
     private var form: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: spacing) {
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 56))
                 .foregroundColor(.accentColor)
@@ -114,7 +123,7 @@ struct OnboardingView: View {
                     .disabled(store.isSyncing)
             }
         }
-        .padding(40)
+        .padding(margin)
     }
 
     /// When the password is needed, and what happens if it is forgotten, before it is chosen.
@@ -149,7 +158,7 @@ struct OnboardingView: View {
         form
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: 460)
-            .frame(minHeight: mode == .unlock ? 540 : 680)
+            .frame(minHeight: mode == .migrate ? 580 : 540)
         #else
         // Scrolls only when the keyboard or a large text size leaves too little room.
         GeometryReader { area in
