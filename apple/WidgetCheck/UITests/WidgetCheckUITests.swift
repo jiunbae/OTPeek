@@ -26,16 +26,17 @@ final class WidgetCheckUITests: XCTestCase {
     func test1SeedVault() throws {
         app.launch()
         let password = app.secureTextFields["Create Master Password"]
-        XCTAssert(password.waitForExistence(timeout: 15), "expected onboarding on an erased simulator")
+        XCTAssert(answerFirstQuestion(timeout: 15), "expected onboarding on an erased simulator")
         password.tap()
         password.typeText("widget-check-password")
         let confirm = app.secureTextFields["Confirm Password"]
         confirm.tap()
         confirm.typeText("widget-check-password")
-        app.buttons["Create Vault"].tap()
+        app.buttons["set-password"].tap()
         // The app keeps one pending deep link until the vault is ready, so wait for
         // onboarding to go away before opening the links.
         XCTAssert(waitUntilGone(password, timeout: 20), "vault creation did not finish")
+        closeFirstGuide()
 
         // otpeek:// links ask before adding; confirm each one appears.
         for url in accounts {

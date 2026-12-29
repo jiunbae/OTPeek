@@ -13,11 +13,12 @@ class FormUITestCase: XCTestCase {
     }
 
     func createVaultIfNeeded() {
+        guard answerFirstQuestion(timeout: 8) else { return }
         let password = app.secureTextFields["Create Master Password"]
-        guard password.waitForExistence(timeout: 8) else { return }
         type("add-account-check", into: password)
         type("add-account-check", into: app.secureTextFields["Confirm Password"])
-        app.buttons["Create Vault"].tap()
+        app.buttons["set-password"].tap()
+        closeFirstGuide()
         XCTAssert(app.buttons["Add Account"].waitForExistence(timeout: 20), "vault creation did not finish")
     }
 
@@ -57,5 +58,25 @@ class FormUITestCase: XCTestCase {
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+    }
+}
+
+extension XCTestCase {
+    /// "Where are your codes now?" comes before the password. False if there is a vault already.
+    func answerFirstQuestion(timeout: TimeInterval) -> Bool {
+        let app = XCUIApplication(bundleIdentifier: "com.otpeek.app")
+        let none = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'I don’t have any yet'")).firstMatch
+        guard none.waitForExistence(timeout: timeout) else { return false }
+        none.tap()
+        XCTAssert(app.secureTextFields["Create Master Password"].waitForExistence(timeout: 10), "the password did not come next")
+        return true
+    }
+
+    /// The guide for that answer opens as soon as the vault is ready.
+    func closeFirstGuide() {
+        let later = XCUIApplication(bundleIdentifier: "com.otpeek.app").buttons["Not Now"]
+        XCTAssert(later.waitForExistence(timeout: 20), "the guide did not open")
+        later.tap()
+        XCTAssert(later.waitForNonExistence(timeout: 10), "the guide did not close")
     }
 }

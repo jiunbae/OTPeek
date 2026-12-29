@@ -69,7 +69,8 @@ struct CopyCodeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        if let client = WidgetVault.openClient(),
+        // A widget drawn before codes were hidden may still have its buttons.
+        if !hidesWidgetCodes, let client = WidgetVault.openClient(),
            let account = client.getAccount(id: accountId),
            let code = account.generateCode() {
             guard copyToClipboard(code: code) else { return .result() }
@@ -215,7 +216,7 @@ struct MultiOtpTimelineProvider: TimelineProvider {
                 color: account.displayColor,
                 issuer: account.issuerText.isEmpty ? account.accountName : account.issuerText,
                 accountName: account.accountName,
-                code: account.generateCode(at: date) ?? "------",
+                code: OtpTimeline.code(of: account, at: date),
                 period: account.period == 0 ? 30 : account.period,
                 window: OtpTimeline.window(period: account.period, at: date),
                 isWarning: OtpTimeline.isWarning(period: account.period, at: date),
@@ -351,7 +352,17 @@ struct OtpWidgetRow: View {
     var labelsPeriod: Bool = false
 
     var body: some View {
-        Button(intent: CopyCodeIntent(accountId: item.id)) {
+        // Without a button a tap opens the app, which asks for Face ID if the lock is on.
+        if hidesWidgetCodes {
+            row
+        } else {
+            Button(intent: CopyCodeIntent(accountId: item.id)) { row }
+                .buttonStyle(.plain)
+                .accessibilityValue(item.isWarning && !copied ? "Less than \(OtpTimeline.warningSeconds) seconds left" : "")
+        }
+    }
+
+    private var row: some View {
             HStack(spacing: 10) {
                 WidgetAccountIcon(iconData: item.iconData, initial: item.initial, color: item.color, size: OtpTimeline.listIconPoints)
 
@@ -392,8 +403,5 @@ struct OtpWidgetRow: View {
             }
             .padding(.vertical, 2)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(item.isWarning && !copied ? "Less than \(OtpTimeline.warningSeconds) seconds left" : "")
     }
 }

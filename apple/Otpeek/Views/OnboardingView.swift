@@ -18,6 +18,8 @@ struct OnboardingView: View {
     @State private var confirmingEmptyVault = false
     @State private var confirmingRestore = false
     @State private var restoringFromWebDAV = false
+    /// The first question has been answered, so the password comes next.
+    @State private var answered = false
 
     private enum Mode {
         case unlock      // 볼트 있음, VMK 없음
@@ -46,6 +48,61 @@ struct OnboardingView: View {
     private let spacing: CGFloat = 24
     private let margin: CGFloat = 40
     #endif
+
+    private var asksForSource: Bool { mode == .create && !answered }
+
+    private func choose(_ source: MoveInSource) {
+        store.lastError = nil
+        // Google Authenticator keeps its codes, so they can be brought before there is a vault.
+        if source == .googleAuthenticator {
+            store.guideAfterPassword = nil
+            store.moveInSource = source
+        } else {
+            store.guideAfterPassword = source
+            answered = true
+        }
+    }
+
+    private var found: Int { mode == .create ? store.codesToSaveCount : 0 }
+    private var foundCodes: String { found == 1 ? "1 Code" : "\(found) Codes" }
+
+    /// Asked before anything is set up, so that the first thing to do is to bring the codes.
+    private var sourceQuestion: some View {
+        VStack(spacing: spacing) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 56))
+                .foregroundColor(.accentColor)
+            VStack(spacing: 8) {
+                Text("Where are your codes now?")
+                    .font(.title).fontWeight(.bold)
+                    .multilineTextAlignment(.center)
+                Text("OTPeek makes the 6-digit codes you type when you sign in. No account, no ads.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if found > 0 {
+                Button { store.guideAfterPassword = nil; answered = true } label: { Text("Save \(foundCodes)").frame(maxWidth: 320) }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(store.isSyncing)
+            }
+            MoveInChoices(choose: choose).disabled(store.isSyncing)
+            if store.isSyncing { ProgressView(store.lastSyncStatus) }
+            if let error = store.lastError {
+                Text(error).font(.caption).foregroundColor(.red).multilineTextAlignment(.center)
+            }
+            VStack(spacing: 14) {
+                Text("Already use OTPeek on another device?").font(.footnote).foregroundStyle(.secondary)
+                Button("Restore from Backup / iCloud") { startRestore(webDAV: false) }
+                Button("Restore from WebDAV") { startRestore(webDAV: true) }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.tint)
+            .disabled(store.isSyncing)
+        }
+        .padding(margin * 0.6)
+    }
 
     private var form: some View {
         VStack(spacing: spacing) {
@@ -102,6 +159,7 @@ struct OnboardingView: View {
             .buttonStyle(.borderedProminent)
             .disabled(!isValid || store.isSyncing)
             .accessibilityHint(problem ?? "")
+            .accessibilityIdentifier("set-password")
 
             if mode == .migrate {
                 Button("Create Empty Vault…") {
@@ -110,7 +168,14 @@ struct OnboardingView: View {
                 .disabled(!isValid || store.isSyncing)
             }
 
-            if mode != .unlock {
+            if mode == .create {
+                Button("Back") { store.lastError = nil; store.guideAfterPassword = nil; answered = false }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .disabled(store.isSyncing)
+            }
+
+            if mode == .migrate {
                 Button("Restore from Backup / iCloud") {
                     startRestore(webDAV: false)
                 }
@@ -129,33 +194,31 @@ struct OnboardingView: View {
     /// When the password is needed, and what happens if it is forgotten, before it is chosen.
     /// The key that opens the vault stays in this device's Keychain, so the app opens without it.
     private var passwordFacts: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            fact("checkmark.circle", "You won’t type it every day. OTPeek opens without it on this device.")
-            fact("arrow.triangle.2.circlepath", "You need it to sync with another device or move to a new one.")
-            fact("key", "Nobody can reset it for you. If you forget it, your codes still open on this device, and you can export a backup with a new password in Settings.")
+        VStack(alignment: .leading, spacing: 10) {
+            Text("You won’t type it every day. You need it mainly to use your codes on another device.")
+                .fixedSize(horizontal: false, vertical: true)
+            DisclosureGroup("What if I forget it?") {
+                Text("Your codes still open on this device, and you can export a backup with a new password in Settings. Nobody can reset the password for you.")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+            }
         }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
         .frame(maxWidth: 320, alignment: .leading)
     }
 
-    private func fact(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: symbol)
-                .foregroundStyle(.tint)
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            Text(text)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.subheadline)
-        .accessibilityElement(children: .combine)
+    @ViewBuilder
+    private var page: some View {
+        if asksForSource { sourceQuestion } else { form }
     }
 
     @ViewBuilder
     private var screen: some View {
         #if os(macOS)
         // As tall as its text needs, so that a message below the fields is never cut off.
-        form
+        page
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: 460)
             .frame(minHeight: mode == .migrate ? 580 : 540)
@@ -163,7 +226,7 @@ struct OnboardingView: View {
         // Scrolls only when the keyboard or a large text size leaves too little room.
         GeometryReader { area in
             ScrollView {
-                form.frame(maxWidth: .infinity, minHeight: area.size.height)
+                page.frame(maxWidth: .infinity, minHeight: area.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -196,6 +259,7 @@ struct OnboardingView: View {
         } message: {
             Text("Accounts from the earlier version are left out, and OTPeek does not offer to import them again. To keep them, choose Create & Migrate first, then merge the backup or join WebDAV in Settings.")
         }
+        .sheet(item: $store.moveInSource, onDismiss: guideClosed) { MoveInGuide(source: $0) }
         .sheet(isPresented: $showingRestore) { restoreSheet }
         .sheet(isPresented: $showingWebDAV) {
             WebDAVConnectionView(joining: true) { configuration, password in
@@ -210,11 +274,18 @@ struct OnboardingView: View {
     /// 볼트가 아직 없을 때(=복원 가능한 create/migrate 모드) 열린 파일을 복원 대상으로 소비한다.
     /// pendingData 를 즉시 비워 RootView 의 가져오기 시트와 이중 처리되지 않게 한다.
     private func consumeIncomingFileIfNeeded() {
-        guard mode != .unlock, let data = incoming.pendingData else { return }
+        // Only one sheet can be open. `guideClosed` comes back for the file.
+        guard mode != .unlock, store.moveInSource == nil, let data = incoming.pendingData else { return }
         restoreData = data
         restoreFileProblem = nil
         incoming.pendingData = nil
         startRestore(webDAV: false)
+    }
+
+    private func guideClosed() {
+        guard mode == .create else { return }
+        answered = true
+        consumeIncomingFileIfNeeded()
     }
 
     private func startRestore(webDAV: Bool) {
@@ -232,7 +303,7 @@ struct OnboardingView: View {
         switch mode {
         case .unlock: return "Unlock Vault"
         case .migrate: return "Set Master Password"
-        case .create: return "Welcome"
+        case .create: return found > 0 ? "\(foundCodes) Found" : "Protect Your Codes"
         }
     }
 
@@ -246,7 +317,9 @@ struct OnboardingView: View {
             }
             return "We found \(store.legacyCount) existing account(s). Create a master password to import them into your new encrypted vault."
         case .create:
-            return "Create a master password to encrypt your accounts."
+            return found > 0
+                ? "Choose a password that protects them, and OTPeek saves them."
+                : "Choose a password that protects the codes you add."
         }
     }
 
@@ -254,7 +327,7 @@ struct OnboardingView: View {
         switch mode {
         case .unlock: return "Unlock"
         case .migrate: return "Create & Migrate"
-        case .create: return "Create Vault"
+        case .create: return found > 0 ? "Save \(foundCodes)" : "Continue"
         }
     }
 

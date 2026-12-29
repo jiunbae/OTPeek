@@ -619,6 +619,7 @@ struct RootView: View {
         appState.isReady && !appLock.isLocked && incoming.pendingData == nil
             && !appState.showingAddAccount && !appState.showingQRScanner
             && !appState.showingQRImageImport && !appState.showingAddFolder
+            && appState.moveInSource == nil
             && appState.openSheets.isEmpty
     }
 

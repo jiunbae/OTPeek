@@ -206,7 +206,7 @@ struct ConfigurableOtpTimelineProvider: AppIntentTimelineProvider {
             return ConfigurableOtpEntry(
                 date: date,
                 account: account,
-                code: account.generateCode(at: date) ?? "------",
+                code: OtpTimeline.code(of: account, at: date),
                 window: OtpTimeline.window(period: account.period, at: date),
                 isWarning: OtpTimeline.isWarning(period: account.period, at: date),
                 configuration: configuration,

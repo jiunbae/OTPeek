@@ -65,7 +65,7 @@ struct AccountCardView: View {
             OTPTick(account: account,
                     code: { appState.code(for: account, at: $0) ?? "------" }) { code, remaining, progress in
                 let urgent = account.type == .totp && remaining < 10
-                HStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
                     if isCopied {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 22))
@@ -76,14 +76,26 @@ struct AccountCardView: View {
                         CountdownRing(progress: progress, remaining: remaining, urgent: urgent, size: 22)
                             .accessibilityLabel("\(remaining) seconds left")
                     }
-                    Text(formatOtpCode(account.type == .hotp ? copiedCode ?? code : code))
-                        .font(.system(.title3, design: .monospaced))
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                        .speechSpellsOutCharacters()
-                        .lineLimit(1)
-                        .fixedSize()
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(formatOtpCode(account.type == .hotp ? copiedCode ?? code : code))
+                            .font(.system(.title3, design: .monospaced))
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                            .speechSpellsOutCharacters()
+                            .lineLimit(1)
+                            .fixedSize()
+                        if account.type == .totp {
+                            // Always takes its place, at any text size, so that nothing moves when it appears.
+                            (Text("next ") + Text(formatOtpCode(urgent ? nextCode(remaining) ?? "" : code)).speechSpellsOutCharacters())
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                                .opacity(urgent ? 1 : 0)
+                                .accessibilityHidden(!urgent)
+                        }
+                    }
                 }
+                .padding(.vertical, -4)
             }
               .fixedSize()
               }
@@ -158,6 +170,11 @@ struct AccountCardView: View {
         } message: {
             Text("Are you sure you want to delete \(account.displayName)? This action cannot be undone.")
         }
+    }
+
+    /// The code that follows this one, for when there is too little time left to type it.
+    private func nextCode(_ remaining: Int) -> String? {
+        appState.code(for: account, at: Date().addingTimeInterval(TimeInterval(remaining) + 0.5))
     }
 
     private var rowHighlight: Color {

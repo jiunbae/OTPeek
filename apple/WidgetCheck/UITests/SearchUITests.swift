@@ -7,9 +7,9 @@ final class SearchUITests: FormUITestCase {
     private func add(_ issuer: String) {
         guard !row(issuer).waitForExistence(timeout: 2) else { return }
         openAddForm()
-        type(issuer, into: app.textFields["Issuer (e.g., Google, GitHub)"])
-        type("me", into: app.textFields["Account Name (e.g., email)"])
-        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Secret Key"])
+        type(issuer, into: app.textFields["Website or app (e.g., Google)"])
+        type("me", into: app.textFields["Your email or user name there"])
+        type("JBSWY3DPEHPK3PXP", into: app.secureTextFields["Setup key"])
         addButton.tap()
         XCTAssert(row(issuer).waitForExistence(timeout: 15), "\(issuer) was not added")
     }

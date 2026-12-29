@@ -242,7 +242,7 @@ xcodebuild test -project WidgetCheck.xcodeproj -scheme WidgetCheckUITests \
   -only-testing:WidgetCheckUITests/EditAccountUITests -destination 'id=<simulator>'
 ```
 
-`OnboardingUITests` checks the same for "Create Vault" on the first screen, and that the button can
+`OnboardingUITests` checks the same for "Continue" on the first screen, and that the button can
 be reached with the largest text size. It needs a simulator with **no** vault, so run it before the
 two above, which create one.
 

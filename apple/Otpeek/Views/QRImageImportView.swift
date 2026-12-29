@@ -13,6 +13,9 @@ struct QRImageImportView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) private var dismiss
 
+    /// Goes straight to the photos on iOS, for a guide that has already said which one to choose.
+    var opensPhotos = false
+
     @State private var detectedCode: String?
     @State private var errorMessage: String?
     @State private var isProcessing = false
@@ -27,6 +30,7 @@ struct QRImageImportView: View {
     #else
     @State private var importedImage: UIImage?
     @State private var selectedItem: PhotosPickerItem?
+    @State private var showingPicker = false
     #endif
 
     var body: some View {
@@ -42,6 +46,8 @@ struct QRImageImportView: View {
         #else
         NavigationStack {
             iOSContent
+                .photosPicker(isPresented: $showingPicker, selection: $selectedItem, matching: .images)
+                .task { if opensPhotos { showingPicker = true } }
                 .navigationTitle("Import QR Code")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -181,6 +187,8 @@ struct QRImageImportView: View {
                     .foregroundColor(.white)
                     .cornerRadius(12)
             }
+            // A photo still being read would report its result after the one chosen next.
+            .disabled(isProcessing)
             .onChange(of: selectedItem) { _, newItem in
                 loadImage(from: newItem)
             }

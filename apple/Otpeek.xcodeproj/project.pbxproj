@@ -8,19 +8,25 @@
 
 /* Begin PBXBuildFile section */
 		097BB96FEA19200A98831482 /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEDDA3C4D93F10FE17D5CC35 /* QRScannerView.swift */; };
+		0C7086D7F4F334775BFBC646 /* ExportCodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C19416CEB0D3BCE8781B5D3 /* ExportCodes.swift */; };
+		0CC4A3556E0AD44724D74AE6 /* MoveInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4357CE42A7E8F54B4001C2 /* MoveInView.swift */; };
+		0D631801FAEF97DA5D1B7077 /* NewPassword.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23F61A5FE09382F44B427FD /* NewPassword.swift */; };
 		0DCDB26E8A5C1DB00DDE7699 /* EditAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52CCE5E1FFF3BADA44EA7DD /* EditAccountView.swift */; };
 		1115474E25990415945607E1 /* QRImageImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8191925DC6408558503DB151 /* QRImageImportView.swift */; };
+		11BAFEFAF8FA46712CD3204E /* BackupFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1293837C79484BAFF2DABED /* BackupFile.swift */; };
 		164D4B2F8530D5F923EFDAB0 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBE9AF190016D708E994B889 /* OnboardingView.swift */; };
 		1AAE60AB02AE3F4E2A4A6756 /* WidgetSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD05CF608489D2A47C38939 /* WidgetSettingsView.swift */; };
 		1D061C09CC1D2F459774D834 /* OtpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5775C4ED223F502DB17291E6 /* OtpStore.swift */; };
 		1F34E7ECA0DD086B1A91DA21 /* AccountListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E416CF793686FC417359347 /* AccountListView.swift */; };
 		20A3192B57A68B7D8991C31D /* OtpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5775C4ED223F502DB17291E6 /* OtpStore.swift */; };
+		22E10417181D70C16B17DE0C /* ManualEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99BA9C44BCEA9B9595B179C0 /* ManualEntry.swift */; };
 		2526623A1C391B1E3476D0CA /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBE9AF190016D708E994B889 /* OnboardingView.swift */; };
 		25456F54FBD2925EE8DB0D1F /* otpeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C084D0E337FE64FBD894CD7 /* otpeek.swift */; };
 		262B27613B09F0590D14A3FF /* OtpeekCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = DA291F60B6661DF0ED5B8042 /* OtpeekCore.xcframework */; };
 		27D28B907E1CC06E3AF8C4D2 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20D38C65B0403945BD877732 /* MenuBarView.swift */; };
 		29F974701F493254DE6DF4DE /* otpeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C084D0E337FE64FBD894CD7 /* otpeek.swift */; };
 		2BFA1C06D4EC4A7E69E23542 /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9CC8662C961848BC77ADDB /* KeychainHelper.swift */; };
+		2E8BDF4A4D6A3CF07E4FB788 /* ExportCodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C19416CEB0D3BCE8781B5D3 /* ExportCodes.swift */; };
 		2F58C065A51768B1938A0BBA /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9CC8662C961848BC77ADDB /* KeychainHelper.swift */; };
 		3167C59932753C7D873D0383 /* PrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4612E27D9615C2827D2FCF56 /* PrivacyCover.swift */; };
 		3491A484ECC881F981D92B20 /* OtpGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 065664E27D1DDB3265845FF9 /* OtpGenerator.swift */; };
@@ -32,12 +38,15 @@
 		3E16D7176A11B43E209F84DE /* EditAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52CCE5E1FFF3BADA44EA7DD /* EditAccountView.swift */; };
 		3FD72CD33C55910F140896CA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22DE66DC596C2E4DE3C4F5F5 /* ContentView.swift */; };
 		425C208F9F4EE968802A46F1 /* OtpGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 065664E27D1DDB3265845FF9 /* OtpGenerator.swift */; };
+		44D14BC31EE627E20CC21F01 /* ExportPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D56902F47DCB84872448F67 /* ExportPasswordView.swift */; };
 		458072363B9D624AD7F5FC28 /* FaviconProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7241B5227ED2EB431B42A95D /* FaviconProvider.swift */; };
 		48901668CB282549AA471FF5 /* OtpWidgetExtension-macOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 67FE56860F6D2C1B8E8AAD0F /* OtpWidgetExtension-macOS.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4C146021ECAE72EFB6CDC278 /* ManualEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99BA9C44BCEA9B9595B179C0 /* ManualEntry.swift */; };
 		4D51554133A0609F1B2241C4 /* SharedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9E2B53D62837C0D688E506 /* SharedViews.swift */; };
 		4D6C68E2697BDEC115E1110C /* WebDAVSyncBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6BBC1A8009FE3654657E4EB /* WebDAVSyncBackend.swift */; };
 		4FB7EC5118A934A8A0B580B4 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 70647ADDBAC67B6275121687 /* PrivacyInfo.xcprivacy */; };
 		50A8D6AFE69095020972E30E /* OtpTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAF0EEF1B739B5AE7D093E2F /* OtpTimelineProvider.swift */; };
+		524827DD7E66A7EB241DC72E /* MoveInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4357CE42A7E8F54B4001C2 /* MoveInView.swift */; };
 		5278DF8DAE1F8E3AB6981B5E /* ImportVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF107AAC38933ADBEE07389 /* ImportVaultView.swift */; };
 		52C9D77038349B339304EA24 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 853A371AB8C03A5298A8BB92 /* AppLock.swift */; };
 		54BB4E552B7DA8CCAF3C8511 /* AddAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F79A9D77D0B59B01C2D32BE9 /* AddAccountView.swift */; };
@@ -49,6 +58,7 @@
 		5D8C96CF9366DDD2D7434B95 /* CloudKitSyncBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C8BDE4802E41D52FFA1380 /* CloudKitSyncBackend.swift */; };
 		5DDFC5ABC000B3F79AD5C72D /* OtpeekCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = DA291F60B6661DF0ED5B8042 /* OtpeekCore.xcframework */; };
 		5F7FBC2A621AC02BE7B449EA /* CloudKitSyncBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C8BDE4802E41D52FFA1380 /* CloudKitSyncBackend.swift */; };
+		6241E94EC045E61EA5B28771 /* BackupFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1293837C79484BAFF2DABED /* BackupFile.swift */; };
 		66A1BD95F17C54837C5E8138 /* MultiOtpWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66BBACC7795CB0843396FF97 /* MultiOtpWidget.swift */; };
 		67DE534448F0D5362D46B5C8 /* OtpEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9CDC678383A01B5A4B75E45 /* OtpEntry.swift */; };
 		68AA8725CA6602B0C320F4FE /* OtpeekApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36583E2F1FE33791D4DD250 /* OtpeekApp.swift */; };
@@ -65,6 +75,8 @@
 		8766354CC16AFC747C63A22D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 70647ADDBAC67B6275121687 /* PrivacyInfo.xcprivacy */; };
 		884D06A8DA6F59E1647E6FFD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22DE66DC596C2E4DE3C4F5F5 /* ContentView.swift */; };
 		89EBE0728D37904AB1085D36 /* OtpWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF2DDB7DE7AC8C946FAE1375 /* OtpWidget.swift */; };
+		8A44365856CB9D2BCD2254AF /* MoveInSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F427E5D4AB0B54542D98CA11 /* MoveInSource.swift */; };
+		8CD965F1C23661706B3F8E23 /* MoveInSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F427E5D4AB0B54542D98CA11 /* MoveInSource.swift */; };
 		921A5EDE186E6247B7F73AE6 /* OtpModelBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6607ED4CCF1CA8C75A052E22 /* OtpModelBridge.swift */; };
 		947C2212D27AEA347024A853 /* WebDAVConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0080C71FA544779D455E60 /* WebDAVConnectionView.swift */; };
 		9487E4A740BBFEE197A0ED90 /* WebDAVSyncBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6BBC1A8009FE3654657E4EB /* WebDAVSyncBackend.swift */; };
@@ -79,6 +91,8 @@
 		A7C7A7196A5F522EBEB257E5 /* VaultAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1CE850EBB9824288125FA65 /* VaultAccess.swift */; };
 		A86A14344AD0E2F63679B18C /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20D38C65B0403945BD877732 /* MenuBarView.swift */; };
 		A8FE4B16E1F89B7AA912CC94 /* WidgetConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0F66A2E6C7DF32784E6FB71 /* WidgetConfiguration.swift */; };
+		AA80FDBD3D6E96513EB8C661 /* NewPassword.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23F61A5FE09382F44B427FD /* NewPassword.swift */; };
+		AB175E0D4EDE4A4714D569FE /* MoveInSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F427E5D4AB0B54542D98CA11 /* MoveInSource.swift */; };
 		ACF2FCB79CDDB309D9F16714 /* OtpModelBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6607ED4CCF1CA8C75A052E22 /* OtpModelBridge.swift */; };
 		AEA6AC769EF9A040770E6CA4 /* OtpeekApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E36583E2F1FE33791D4DD250 /* OtpeekApp.swift */; };
 		AF870A2BAAE05C6009AE331F /* LockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3BD28163A9AB2F1B075332 /* LockView.swift */; };
@@ -102,11 +116,13 @@
 		CA821C9796B3426BDA33365A /* VaultAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1CE850EBB9824288125FA65 /* VaultAccess.swift */; };
 		CCA0071AE8B3A5BC072186A8 /* OtpModelBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6607ED4CCF1CA8C75A052E22 /* OtpModelBridge.swift */; };
 		CD2EFBA1BDB1DEC28D6E495C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC83E2AA4F9F250CBEE0514A /* Assets.xcassets */; };
+		D18AA45C74F3DD3EAA1CB821 /* ExportPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D56902F47DCB84872448F67 /* ExportPasswordView.swift */; };
 		D23B85DAD704FB782CE270E4 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 853A371AB8C03A5298A8BB92 /* AppLock.swift */; };
 		D79765C61C3C843D85C0A482 /* otpeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C084D0E337FE64FBD894CD7 /* otpeek.swift */; };
 		D8A58C8D05C11AB5949759CB /* OtpeekCore.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = DA291F60B6661DF0ED5B8042 /* OtpeekCore.xcframework */; };
 		DB246933686D262256AB83EC /* VaultAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1CE850EBB9824288125FA65 /* VaultAccess.swift */; };
 		DCB68AC3F9CF70E3B30FF712 /* AccountCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 909054FBA05D7A4829C5EF1A /* AccountCardView.swift */; };
+		E12546698B0D42C8407234D6 /* MoveInSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = F427E5D4AB0B54542D98CA11 /* MoveInSource.swift */; };
 		E975FCF5240A756111FA2C1C /* OtpGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 065664E27D1DDB3265845FF9 /* OtpGenerator.swift */; };
 		EDFB45CA3FA33D189C6DD580 /* ImportVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAF107AAC38933ADBEE07389 /* ImportVaultView.swift */; };
 		F80941CDAD21FC50F3958551 /* OtpWidgetExtension-iOS.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4728612E63405ED64CDFE874 /* OtpWidgetExtension-iOS.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -165,6 +181,7 @@
 		4612E27D9615C2827D2FCF56 /* PrivacyCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyCover.swift; sourceTree = "<group>"; };
 		4728612E63405ED64CDFE874 /* OtpWidgetExtension-iOS.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = "OtpWidgetExtension-iOS.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B3BD28163A9AB2F1B075332 /* LockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockView.swift; sourceTree = "<group>"; };
+		4C19416CEB0D3BCE8781B5D3 /* ExportCodes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportCodes.swift; sourceTree = "<group>"; };
 		5775C4ED223F502DB17291E6 /* OtpStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpStore.swift; sourceTree = "<group>"; };
 		58160439E816BD6F5A3B7806 /* Otpeek-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Otpeek-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C084D0E337FE64FBD894CD7 /* otpeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = otpeek.swift; sourceTree = "<group>"; };
@@ -181,11 +198,15 @@
 		90644F0FE6A0A4BBC1631D0B /* AccountIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountIconView.swift; sourceTree = "<group>"; };
 		909054FBA05D7A4829C5EF1A /* AccountCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountCardView.swift; sourceTree = "<group>"; };
 		997918DC98088E032336E738 /* OtpWidgetEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpWidgetEntryView.swift; sourceTree = "<group>"; };
+		99BA9C44BCEA9B9595B179C0 /* ManualEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualEntry.swift; sourceTree = "<group>"; };
+		9D56902F47DCB84872448F67 /* ExportPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportPasswordView.swift; sourceTree = "<group>"; };
 		9E9CC8662C961848BC77ADDB /* KeychainHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
+		A23F61A5FE09382F44B427FD /* NewPassword.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewPassword.swift; sourceTree = "<group>"; };
 		A6BBC1A8009FE3654657E4EB /* WebDAVSyncBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebDAVSyncBackend.swift; sourceTree = "<group>"; };
 		AAF107AAC38933ADBEE07389 /* ImportVaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportVaultView.swift; sourceTree = "<group>"; };
 		AFC714852F2B3A231B4FA7BA /* OtpWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OtpWidgetExtension.entitlements; sourceTree = "<group>"; };
 		BAF0EEF1B739B5AE7D093E2F /* OtpTimelineProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpTimelineProvider.swift; sourceTree = "<group>"; };
+		C1293837C79484BAFF2DABED /* BackupFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupFile.swift; sourceTree = "<group>"; };
 		C1CE850EBB9824288125FA65 /* VaultAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultAccess.swift; sourceTree = "<group>"; };
 		CBD05CF608489D2A47C38939 /* WidgetSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSettingsView.swift; sourceTree = "<group>"; };
 		CBE9AF190016D708E994B889 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
@@ -194,12 +215,14 @@
 		D0434FDB92ABA36F8F357074 /* StoreManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreManager.swift; sourceTree = "<group>"; };
 		D0F66A2E6C7DF32784E6FB71 /* WidgetConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetConfiguration.swift; sourceTree = "<group>"; };
 		DA291F60B6661DF0ED5B8042 /* OtpeekCore.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = OtpeekCore.xcframework; path = Frameworks/OtpeekCore.xcframework; sourceTree = "<group>"; };
+		DC4357CE42A7E8F54B4001C2 /* MoveInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveInView.swift; sourceTree = "<group>"; };
 		DEDDA3C4D93F10FE17D5CC35 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
 		E36583E2F1FE33791D4DD250 /* OtpeekApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpeekApp.swift; sourceTree = "<group>"; };
 		E5019611EB35C6B4B35D7066 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E52CCE5E1FFF3BADA44EA7DD /* EditAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditAccountView.swift; sourceTree = "<group>"; };
 		E9CDC678383A01B5A4B75E45 /* OtpEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpEntry.swift; sourceTree = "<group>"; };
 		EB9C448C47EA88383F3CD990 /* Otpeek-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Otpeek-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		F427E5D4AB0B54542D98CA11 /* MoveInSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveInSource.swift; sourceTree = "<group>"; };
 		F79A9D77D0B59B01C2D32BE9 /* AddAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAccountView.swift; sourceTree = "<group>"; };
 		FF2DDB7DE7AC8C946FAE1375 /* OtpWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtpWidget.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -246,7 +269,11 @@
 				EAD59889EE6FFA4C727EA26D /* Store */,
 				E76AF86AF7BB086408B21A55 /* Views */,
 				CC83E2AA4F9F250CBEE0514A /* Assets.xcassets */,
+				C1293837C79484BAFF2DABED /* BackupFile.swift */,
 				22DE66DC596C2E4DE3C4F5F5 /* ContentView.swift */,
+				4C19416CEB0D3BCE8781B5D3 /* ExportCodes.swift */,
+				99BA9C44BCEA9B9595B179C0 /* ManualEntry.swift */,
+				A23F61A5FE09382F44B427FD /* NewPassword.swift */,
 				624B92BD01D5461FDF4607D8 /* Otpeek.entitlements */,
 				E36583E2F1FE33791D4DD250 /* OtpeekApp.swift */,
 				4612E27D9615C2827D2FCF56 /* PrivacyCover.swift */,
@@ -305,6 +332,7 @@
 				66C8BDE4802E41D52FFA1380 /* CloudKitSyncBackend.swift */,
 				7241B5227ED2EB431B42A95D /* FaviconProvider.swift */,
 				9E9CC8662C961848BC77ADDB /* KeychainHelper.swift */,
+				F427E5D4AB0B54542D98CA11 /* MoveInSource.swift */,
 				065664E27D1DDB3265845FF9 /* OtpGenerator.swift */,
 				6607ED4CCF1CA8C75A052E22 /* OtpModelBridge.swift */,
 				5775C4ED223F502DB17291E6 /* OtpStore.swift */,
@@ -323,9 +351,11 @@
 				2E416CF793686FC417359347 /* AccountListView.swift */,
 				F79A9D77D0B59B01C2D32BE9 /* AddAccountView.swift */,
 				E52CCE5E1FFF3BADA44EA7DD /* EditAccountView.swift */,
+				9D56902F47DCB84872448F67 /* ExportPasswordView.swift */,
 				AAF107AAC38933ADBEE07389 /* ImportVaultView.swift */,
 				4B3BD28163A9AB2F1B075332 /* LockView.swift */,
 				20D38C65B0403945BD877732 /* MenuBarView.swift */,
+				DC4357CE42A7E8F54B4001C2 /* MoveInView.swift */,
 				CBE9AF190016D708E994B889 /* OnboardingView.swift */,
 				8191925DC6408558503DB151 /* QRImageImportView.swift */,
 				DEDDA3C4D93F10FE17D5CC35 /* QRScannerView.swift */,
@@ -599,6 +629,7 @@
 				3C9DB0FF9198548CD626D297 /* CloudKitSyncBackend.swift in Sources */,
 				C4C3F31FDB8652E45856AA55 /* FaviconProvider.swift in Sources */,
 				BBF39AF593E85A99A7278DB8 /* KeychainHelper.swift in Sources */,
+				AB175E0D4EDE4A4714D569FE /* MoveInSource.swift in Sources */,
 				BD34A88F8598BCA94B8F60D4 /* MultiOtpWidget.swift in Sources */,
 				67DE534448F0D5362D46B5C8 /* OtpEntry.swift in Sources */,
 				7D754C30FE32B948FFDFD0A5 /* OtpGenerator.swift in Sources */,
@@ -625,14 +656,21 @@
 				70180A982F076DD652207470 /* AccountListView.swift in Sources */,
 				6994F0A9E0A129F119C1C138 /* AddAccountView.swift in Sources */,
 				7F25D55F16C71B3F337AB95C /* AppLock.swift in Sources */,
+				6241E94EC045E61EA5B28771 /* BackupFile.swift in Sources */,
 				5F7FBC2A621AC02BE7B449EA /* CloudKitSyncBackend.swift in Sources */,
 				3FD72CD33C55910F140896CA /* ContentView.swift in Sources */,
 				0DCDB26E8A5C1DB00DDE7699 /* EditAccountView.swift in Sources */,
+				2E8BDF4A4D6A3CF07E4FB788 /* ExportCodes.swift in Sources */,
+				D18AA45C74F3DD3EAA1CB821 /* ExportPasswordView.swift in Sources */,
 				55A9ACA25FDE292D119AB04E /* FaviconProvider.swift in Sources */,
 				5278DF8DAE1F8E3AB6981B5E /* ImportVaultView.swift in Sources */,
 				2F58C065A51768B1938A0BBA /* KeychainHelper.swift in Sources */,
 				5CF40873FDC34EE19265C9E0 /* LockView.swift in Sources */,
+				22E10417181D70C16B17DE0C /* ManualEntry.swift in Sources */,
 				A86A14344AD0E2F63679B18C /* MenuBarView.swift in Sources */,
+				E12546698B0D42C8407234D6 /* MoveInSource.swift in Sources */,
+				0CC4A3556E0AD44724D74AE6 /* MoveInView.swift in Sources */,
+				0D631801FAEF97DA5D1B7077 /* NewPassword.swift in Sources */,
 				2526623A1C391B1E3476D0CA /* OnboardingView.swift in Sources */,
 				425C208F9F4EE968802A46F1 /* OtpGenerator.swift in Sources */,
 				921A5EDE186E6247B7F73AE6 /* OtpModelBridge.swift in Sources */,
@@ -660,6 +698,7 @@
 				A2AA9295703456C503B9EB89 /* CloudKitSyncBackend.swift in Sources */,
 				6F28D4AC03D7311A3C33C250 /* FaviconProvider.swift in Sources */,
 				3B00A67805558331882EB510 /* KeychainHelper.swift in Sources */,
+				8CD965F1C23661706B3F8E23 /* MoveInSource.swift in Sources */,
 				66A1BD95F17C54837C5E8138 /* MultiOtpWidget.swift in Sources */,
 				82357DBEBE9D7F32E165732B /* OtpEntry.swift in Sources */,
 				3491A484ECC881F981D92B20 /* OtpGenerator.swift in Sources */,
@@ -686,14 +725,21 @@
 				1F34E7ECA0DD086B1A91DA21 /* AccountListView.swift in Sources */,
 				54BB4E552B7DA8CCAF3C8511 /* AddAccountView.swift in Sources */,
 				52C9D77038349B339304EA24 /* AppLock.swift in Sources */,
+				11BAFEFAF8FA46712CD3204E /* BackupFile.swift in Sources */,
 				5D8C96CF9366DDD2D7434B95 /* CloudKitSyncBackend.swift in Sources */,
 				884D06A8DA6F59E1647E6FFD /* ContentView.swift in Sources */,
 				3E16D7176A11B43E209F84DE /* EditAccountView.swift in Sources */,
+				0C7086D7F4F334775BFBC646 /* ExportCodes.swift in Sources */,
+				44D14BC31EE627E20CC21F01 /* ExportPasswordView.swift in Sources */,
 				458072363B9D624AD7F5FC28 /* FaviconProvider.swift in Sources */,
 				EDFB45CA3FA33D189C6DD580 /* ImportVaultView.swift in Sources */,
 				2BFA1C06D4EC4A7E69E23542 /* KeychainHelper.swift in Sources */,
 				AF870A2BAAE05C6009AE331F /* LockView.swift in Sources */,
+				4C146021ECAE72EFB6CDC278 /* ManualEntry.swift in Sources */,
 				27D28B907E1CC06E3AF8C4D2 /* MenuBarView.swift in Sources */,
+				8A44365856CB9D2BCD2254AF /* MoveInSource.swift in Sources */,
+				524827DD7E66A7EB241DC72E /* MoveInView.swift in Sources */,
+				AA80FDBD3D6E96513EB8C661 /* NewPassword.swift in Sources */,
 				164D4B2F8530D5F923EFDAB0 /* OnboardingView.swift in Sources */,
 				E975FCF5240A756111FA2C1C /* OtpGenerator.swift in Sources */,
 				ACF2FCB79CDDB309D9F16714 /* OtpModelBridge.swift in Sources */,
@@ -736,7 +782,7 @@
 				CODE_SIGN_ENTITLEMENTS = OtpWidgetExtension/OtpWidgetExtension.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -747,7 +793,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget iOS AppStore 2026-07";
@@ -765,7 +811,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -776,7 +822,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek macOS AppStore 1784287691";
@@ -791,7 +837,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -802,7 +848,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget macOS AppStore 1784287697";
@@ -819,7 +865,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -830,7 +876,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek macOS AppStore 1784287691";
@@ -846,7 +892,7 @@
 				CODE_SIGN_ENTITLEMENTS = Otpeek/Otpeek.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -857,7 +903,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek iOS AppStore 2026-07";
@@ -932,7 +978,7 @@
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -943,7 +989,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget macOS AppStore 1784287697";
@@ -959,7 +1005,7 @@
 				CODE_SIGN_ENTITLEMENTS = OtpWidgetExtension/OtpWidgetExtension.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"Frameworks\"",
@@ -970,7 +1016,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app.widget;
 				PRODUCT_NAME = OtpWidget;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek Widget iOS AppStore 2026-07";
@@ -1054,7 +1100,7 @@
 				CODE_SIGN_ENTITLEMENTS = Otpeek/Otpeek.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 39;
+				CURRENT_PROJECT_VERSION = 40;
 				ENABLE_DEBUG_DYLIB = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1065,7 +1111,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.otpeek.app;
 				PRODUCT_NAME = OTPeek;
 				PROVISIONING_PROFILE_SPECIFIER = "OTPeek iOS AppStore 2026-07";

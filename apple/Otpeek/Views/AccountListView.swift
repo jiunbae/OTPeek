@@ -391,56 +391,27 @@ struct EmptyStateView: View {
     @EnvironmentObject var appState: AppState
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "lock.shield")
-                .font(.system(size: 64))
-                .foregroundColor(.secondary)
-
-            Text("No Accounts Yet")
-                .font(.title2)
-                .fontWeight(.semibold)
-
-            #if os(macOS)
-            Text("Add your first account by importing a QR code image or entering manually.")
-                .font(.body)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-            #else
-            Text("Add your first account by scanning a QR code or entering manually.")
-                .font(.body)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-            #endif
-
-            HStack(spacing: 16) {
+        ScrollView {
+            VStack(spacing: 20) {
+                VStack(spacing: 8) {
+                    Text("Add your first code").font(.title2).fontWeight(.semibold)
+                    Text("Codes come from a QR code. Where are yours now?")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                MoveInChoices { appState.moveInSource = $0 }
                 #if os(iOS)
-                Button {
-                    appState.showingQRScanner = true
-                } label: {
-                    Label("Scan QR", systemImage: "qrcode.viewfinder")
+                HStack(spacing: 24) {
+                    Button { appState.showingQRScanner = true } label: { Label("Scan QR", systemImage: "qrcode.viewfinder") }
+                    Button { appState.showingAddAccount = true } label: { Label("Add Account", systemImage: "keyboard") }
                 }
-                .buttonStyle(.bordered)
                 #else
-                Button {
-                    appState.showingQRImageImport = true
-                } label: {
-                    Label("Import QR Image", systemImage: "qrcode.viewfinder")
-                }
-                .buttonStyle(.bordered)
+                Button { appState.showingAddAccount = true } label: { Label("Add Account", systemImage: "keyboard") }
                 #endif
-
-                Button {
-                    appState.showingAddAccount = true
-                } label: {
-                    Label("Add Account", systemImage: "plus")
-                }
-                .buttonStyle(.borderedProminent)
             }
-            .padding(.top, 8)
+            .padding(24)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

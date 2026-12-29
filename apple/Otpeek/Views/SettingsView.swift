@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage("hideDockIconWhenNoWindows") private var hideDockIconWhenNoWindows = true
     @AppStorage("launchAtLogin") private var launchAtLogin = false
     @AppStorage(shareCopiedCodesKey, store: UserDefaults.appGroup) private var shareCopiedCodes = false
+    @AppStorage(hideWidgetCodesKey, store: UserDefaults.appGroup) private var hideWidgetCodes = false
     @AppStorage("showFavicons", store: UserDefaults.appGroup) private var showFavicons = true
     @AppStorage(AppLock.enabledKey) private var biometricLockEnabled = false
     @AppStorage(AppLock.timeoutKey) private var autoLockMinutes = 5
@@ -233,7 +234,15 @@ struct SettingsView: View {
                              detail: "Lock the app; unlock with biometrics or your device password.")
             }
             .tint(.green)
-            .onChange(of: biometricLockEnabled) { _, _ in appLock.settingsChanged() }
+            .onChange(of: biometricLockEnabled) { _, locked in
+                // Someone who locks the app expects the codes to be out of sight everywhere.
+                // The lock takes this view away, so the change of that switch is not seen below.
+                if locked {
+                    hideWidgetCodes = true
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+                appLock.settingsChanged()
+            }
             .disabled(!AppLock.biometryAvailable())
 
             if biometricLockEnabled {
@@ -253,6 +262,13 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
             }
 
+            Toggle(isOn: $hideWidgetCodes) {
+                settingLabel("Hide codes in widgets", "eye.slash",
+                             detail: "Widgets show your accounts without codes. Tap one to open OTPeek.")
+            }
+            .tint(.green)
+            .onChange(of: hideWidgetCodes) { _, _ in WidgetCenter.shared.reloadAllTimelines() }
+
             if !AppLock.biometryAvailable() {
                 Label("No Touch ID / Face ID or device passcode is set up on this device.",
                       systemImage: "exclamationmark.triangle")
@@ -262,7 +278,7 @@ struct SettingsView: View {
         } header: {
             Text("Security")
         } footer: {
-            Text("Codes stay hidden behind the lock screen. This is separate from your vault master password.")
+            Text("Turning on the lock also hides the codes in widgets. You can show them again here. Your master password is separate and is needed for sync and new devices.")
         }
     }
 
@@ -358,7 +374,7 @@ struct SettingsView: View {
                 .disabled(true)
 
                 Label {
-                    Text("iCloud isn't available for this app. Sign in to iCloud, or rebuild with the iCloud capability and a CloudKit container enabled.")
+                    Text("iCloud isn’t available right now. Check that you’re signed in to iCloud in your device’s settings.")
                 } icon: {
                     Image(systemName: "exclamationmark.icloud").foregroundColor(.orange)
                 }
