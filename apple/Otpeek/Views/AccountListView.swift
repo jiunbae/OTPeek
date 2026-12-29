@@ -25,8 +25,8 @@ struct AccountListView: View {
             accounts = accounts.filter { $0.isFavorite }
         }
 
-        // 검색 필터
-        if !appState.searchText.isEmpty {
+        // 검색 필터. The other iOS tabs have no search field, so they must not stay filtered.
+        if isSearching {
             accounts = accounts.filter { account in
                 account.issuerText.localizedCaseInsensitiveContains(appState.searchText) ||
                 account.accountName.localizedCaseInsensitiveContains(appState.searchText)
@@ -35,6 +35,8 @@ struct AccountListView: View {
 
         return accounts
     }
+
+    private var isSearching: Bool { searchable && !appState.searchText.isEmpty }
 
     var favorites: [OtpAccount] {
         displayedAccounts.filter { $0.isFavorite }
@@ -48,6 +50,8 @@ struct AccountListView: View {
         Group {
             if displayedAccounts.isEmpty && appState.accounts.isEmpty {
                 EmptyStateView()
+            } else if displayedAccounts.isEmpty && isSearching {
+                ContentUnavailableView.search(text: appState.searchText)
             } else if displayedAccounts.isEmpty {
                 VStack(spacing: 16) {
                     Image(systemName: "tray")
@@ -349,7 +353,13 @@ private struct ConditionalSearchable: ViewModifier {
 
     func body(content: Content) -> some View {
         if active {
+            #if os(iOS)
+            // The automatic placement hides the field until the list is pulled down (seen on iOS 27).
+            content.searchable(text: $appState.searchText, placement: .navigationBarDrawer(displayMode: .always),
+                               prompt: "Search accounts")
+            #else
             content.searchable(text: $appState.searchText, prompt: "Search accounts")
+            #endif
         } else {
             content
         }
