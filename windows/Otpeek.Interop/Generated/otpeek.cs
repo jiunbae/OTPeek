@@ -827,6 +827,8 @@ static class _UniFFILib {
     
     
     
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -969,6 +971,10 @@ static class _UniFFILib {
 
     [DllImport("otpeek_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern RustBuffer uniffi_otpeek_ffi_fn_func_account_to_uri(RustBuffer @account,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    [DllImport("otpeek_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern RustBuffer uniffi_otpeek_ffi_fn_func_export_qr_code(RustBuffer @uri,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     [DllImport("otpeek_ffi", CallingConvention = CallingConvention.Cdecl)]
@@ -1212,6 +1218,10 @@ static class _UniFFILib {
     );
 
     [DllImport("otpeek_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern ushort uniffi_otpeek_ffi_checksum_func_export_qr_code(
+    );
+
+    [DllImport("otpeek_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern ushort uniffi_otpeek_ffi_checksum_func_generate_totp_now(
     );
 
@@ -1353,6 +1363,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_otpeek_ffi_checksum_func_account_to_uri();
             if (checksum != 3430) {
                 throw new UniffiContractChecksumException($"Uniffi.Otpeek: uniffi bindings expected function `uniffi_otpeek_ffi_checksum_func_account_to_uri` checksum `3430`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_otpeek_ffi_checksum_func_export_qr_code();
+            if (checksum != 46683) {
+                throw new UniffiContractChecksumException($"Uniffi.Otpeek: uniffi bindings expected function `uniffi_otpeek_ffi_checksum_func_export_qr_code` checksum `46683`, library returned `{checksum}`");
             }
         }
         {
@@ -2527,6 +2543,48 @@ class FfiConverterTypeAccountCode: FfiConverterRustBuffer<AccountCode> {
 
 
 
+/// <summary>
+/// One QR code of a Google Authenticator export; `number` counts from 1. Codes of the same
+/// export share `export_id`.
+/// </summary>
+public record ExportQrCode (
+    uint @number, 
+    uint @total, 
+    uint @accounts, 
+    int @exportId
+) {
+}
+
+class FfiConverterTypeExportQrCode: FfiConverterRustBuffer<ExportQrCode> {
+    public static FfiConverterTypeExportQrCode INSTANCE = new FfiConverterTypeExportQrCode();
+
+    public override ExportQrCode Read(BigEndianStream stream) {
+        return new ExportQrCode(
+            @number: FfiConverterUInt32.INSTANCE.Read(stream),
+            @total: FfiConverterUInt32.INSTANCE.Read(stream),
+            @accounts: FfiConverterUInt32.INSTANCE.Read(stream),
+            @exportId: FfiConverterInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ExportQrCode value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.@number)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.@total)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.@accounts)
+            + FfiConverterInt32.INSTANCE.AllocationSize(value.@exportId);
+    }
+
+    public override void Write(ExportQrCode value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.@number, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.@total, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.@accounts, stream);
+            FfiConverterInt32.INSTANCE.Write(value.@exportId, stream);
+    }
+}
+
+
+
 public record OtpAccount (
     string @id, 
     OtpType @otpType, 
@@ -3245,6 +3303,37 @@ class FfiConverterOptionalString: FfiConverterRustBuffer<string?> {
 
 
 
+class FfiConverterOptionalTypeExportQrCode: FfiConverterRustBuffer<ExportQrCode?> {
+    public static FfiConverterOptionalTypeExportQrCode INSTANCE = new FfiConverterOptionalTypeExportQrCode();
+
+    public override ExportQrCode? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeExportQrCode.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ExportQrCode? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeExportQrCode.INSTANCE.AllocationSize((ExportQrCode)value);
+        }
+    }
+
+    public override void Write(ExportQrCode? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeExportQrCode.INSTANCE.Write((ExportQrCode)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeOtpAccount: FfiConverterRustBuffer<OtpAccount?> {
     public static FfiConverterOptionalTypeOtpAccount INSTANCE = new FfiConverterOptionalTypeOtpAccount();
 
@@ -3447,6 +3536,18 @@ public static class OtpeekMethods {
         return FfiConverterString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_otpeek_ffi_fn_func_account_to_uri(FfiConverterTypeOtpAccount.INSTANCE.Lower(@account), ref _status)
+));
+    }
+
+
+    /// <summary>
+    /// Which QR code of a Google Authenticator export this is, or nothing for any other text.
+    /// A large export is split into several codes, and each holds only its own accounts.
+    /// </summary>
+    public static ExportQrCode? ExportQrCode(string @uri) {
+        return FfiConverterOptionalTypeExportQrCode.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_otpeek_ffi_fn_func_export_qr_code(FfiConverterString.INSTANCE.Lower(@uri), ref _status)
 ));
     }
 

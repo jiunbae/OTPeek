@@ -106,6 +106,10 @@ public sealed partial class AccountEditView : UserControl
         IssuerTextBox.Text = ViewModel.Issuer;
         AccountNameTextBox.Text = ViewModel.AccountName;
         SecretKeyTextBox.Text = ViewModel.SecretKey;
+        ShowSecretButton.Visibility = ViewModel.IsEditMode ? Visibility.Visible : Visibility.Collapsed;
+        SecretKeyRow.Visibility = ViewModel.IsEditMode ? Visibility.Collapsed : Visibility.Visible;
+        // A random key would replace the one the service knows.
+        GenerateKeyButton.Visibility = SecretKeyRow.Visibility;
 
         // ComboBox 선택
         TypeComboBox.SelectedIndex = (int)ViewModel.SelectedType;
@@ -177,6 +181,15 @@ public sealed partial class AccountEditView : UserControl
         ViewModel.SelectedColor = (ColorComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? ViewModel.SelectedColor;
 
         await ViewModel.SaveCommand.ExecuteAsync(null);
+    }
+
+    private void OnShowSecretClick(object sender, RoutedEventArgs e)
+    {
+        SecretKeyRow.Visibility = Visibility.Visible;
+        // The button is about to disappear, so move the focus to what it showed.
+        UpdateLayout();
+        SecretKeyTextBox.Focus(FocusState.Programmatic);
+        ShowSecretButton.Visibility = Visibility.Collapsed;
     }
 
     private void OnGenerateKeyClick(object sender, RoutedEventArgs e)

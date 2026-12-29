@@ -56,7 +56,13 @@
                                      Header="Account name *"
                                      PlaceholderText="user@example.com" />
 
-                            <Grid>
+                            <!-- Editing a name must not put the secret on the screen. -->
+                            <Button x:Name="ShowSecretButton"
+                                    Content="Show secret key"
+                                    Visibility="Collapsed"
+                                    Click="OnShowSecretClick" />
+
+                            <Grid x:Name="SecretKeyRow">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -67,7 +73,8 @@
                                          Header="Secret key (Base32) *"
                                          PlaceholderText="JBSWY3DPEHPK3PXP" />
 
-                                <Button Grid.Column="1"
+                                <Button x:Name="GenerateKeyButton"
+                                        Grid.Column="1"
                                         Style="{StaticResource OtpeekIconButtonStyle}"
                                         VerticalAlignment="Bottom"
                                         Margin="8,0,0,0"

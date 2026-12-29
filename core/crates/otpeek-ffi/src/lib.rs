@@ -75,6 +75,16 @@ pub struct AccountCode {
     pub code: OtpCode,
 }
 
+/// One QR code of a Google Authenticator export; `number` counts from 1. Codes of the same
+/// export share `export_id`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct ExportQrCode {
+    pub number: u32,
+    pub total: u32,
+    pub accounts: u32,
+    pub export_id: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct RemoteBlob {
     pub data: Vec<u8>,
@@ -538,15 +548,35 @@ impl OtpClient {
     /// Accepts otpauth:// (1 account) or otpauth-migration:// (many).
     pub fn add_from_uri(&self, uri: String) -> Result<Vec<OtpAccount>, OtpError> {
         let now = now_ms();
-        let parsed: Vec<otpeek_core::OtpAccount> = if uri.starts_with("otpauth-migration://") {
+        let is_export = uri.starts_with("otpauth-migration://");
+        let parsed: Vec<otpeek_core::OtpAccount> = if is_export {
             otpeek_core::parse_migration_uri(&uri, now)?
         } else {
             vec![otpeek_core::parse_otpauth_uri(&uri, now)?]
         };
 
         self.mutate(now, |vault| {
-            vault.payload_mut().accounts.extend(parsed.iter().cloned());
-            Ok(parsed.into_iter().map(Into::into).collect())
+            let accounts = &mut vault.payload_mut().accounts;
+            let mut result = Vec::with_capacity(parsed.len());
+            for account in parsed {
+                // A code of an export is easily scanned twice, or again after the export was
+                // restarted. The account that is already here stays.
+                let same = accounts
+                    .iter_mut()
+                    .find(|a| is_export && is_same_login(a, &account));
+                if let Some(same) = same {
+                    // HOTP codes used in either app must not come back.
+                    if account.counter > same.counter {
+                        same.counter = account.counter;
+                        same.updated_at = otpeek_vault::next_updated_at(same.updated_at, now);
+                    }
+                    result.push(same.clone().into());
+                } else {
+                    accounts.push(account.clone());
+                    result.push(account.into());
+                }
+            }
+            Ok(result)
         })
     }
 
@@ -1101,6 +1131,57 @@ mod tests {
     }
 
     #[test]
+    fn scanning_an_export_code_twice_adds_its_accounts_once() {
+        let (directory, client) = client();
+        let part = "otpauth-migration://offline?data=ChsKFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhKAIYAyAB";
+        let first = client.add_from_uri(part.into()).unwrap();
+        let again = client.add_from_uri(part.into()).unwrap();
+        assert_eq!(again, first);
+        assert_eq!(client.list_accounts().len(), 1);
+        // A deleted account comes back when its code is scanned again.
+        client.delete_account(first[0].id.clone()).unwrap();
+        client.add_from_uri(part.into()).unwrap();
+        assert_eq!(client.list_accounts().len(), 1);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn scanning_an_export_again_keeps_the_higher_hotp_counter() {
+        let (directory, client) = client();
+        // Public test secret. The same HOTP account at counter 5, then at 20.
+        let at_5 = "otpauth-migration://offline?data=Ch0KFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhMAE4BQ==";
+        let at_20 = "otpauth-migration://offline?data=Ch0KFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhMAE4FA==";
+        let first = client.add_from_uri(at_5.into()).unwrap().remove(0);
+        assert_eq!(first.counter, 5);
+        let later = client.add_from_uri(at_20.into()).unwrap().remove(0);
+        assert_eq!((&later.id, later.counter), (&first.id, 20));
+        assert!(later.updated_at > first.updated_at);
+        // An older code changes nothing.
+        let again = client.add_from_uri(at_5.into()).unwrap().remove(0);
+        assert_eq!(again, later);
+        assert_eq!(client.list_accounts(), [later]);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn export_qr_code_tells_which_part_it_is() {
+        // Public test secret. One account "a", then batch_size 3 and batch_index 1.
+        let part = "otpauth-migration://offline?data=ChsKFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhKAIYAyAB";
+        let single = "otpauth-migration://offline?data=ChsKFDEyMzQ1Njc4OTAxMjM0NTY3ODkwEgFhKAI=";
+        let code = |number, total| {
+            Some(ExportQrCode {
+                number,
+                total,
+                accounts: 1,
+                export_id: 0,
+            })
+        };
+        assert_eq!(export_qr_code(part.into()), code(2, 3));
+        assert_eq!(export_qr_code(single.into()), code(1, 1));
+        assert_eq!(export_qr_code("otpauth://totp/a?secret=AAAA".into()), None);
+    }
+
+    #[test]
     fn stale_hotp_write_does_not_advance_the_cached_counter() {
         let (directory, client) = client();
         let account = client.add_from_uri(HOTP_URI.into()).unwrap().remove(0);
@@ -1449,6 +1530,17 @@ mod tests {
     }
 }
 
+fn is_same_login(existing: &otpeek_core::OtpAccount, new: &otpeek_core::OtpAccount) -> bool {
+    existing.deleted_at.is_none()
+        && existing.secret == new.secret
+        && existing.issuer == new.issuer
+        && existing.account_name == new.account_name
+        && existing.otp_type == new.otp_type
+        && existing.algorithm == new.algorithm
+        && existing.digits == new.digits
+        && existing.period == new.period
+}
+
 // ---------------------------------------------------------------------------
 // Free functions (widget preview, validation UX)
 // ---------------------------------------------------------------------------
@@ -1457,6 +1549,21 @@ mod tests {
 pub fn parse_otpauth_uri(uri: String, now_ms: i64) -> Result<OtpAccount, OtpError> {
     let account = otpeek_core::parse_otpauth_uri(&uri, now_ms)?;
     Ok(account.into())
+}
+
+/// Which QR code of a Google Authenticator export this is, or nothing for any other text.
+/// A large export is split into several codes, and each holds only its own accounts.
+#[uniffi::export]
+pub fn export_qr_code(uri: String) -> Option<ExportQrCode> {
+    let batch = otpeek_core::parse_migration_batch(&uri, 0).ok()?;
+    let clamp = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+    let number = clamp(batch.batch_index.saturating_add(1));
+    Some(ExportQrCode {
+        number,
+        total: clamp(batch.batch_size).max(number),
+        accounts: clamp(batch.accounts.len() as u64),
+        export_id: batch.batch_id,
+    })
 }
 
 #[uniffi::export]

@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import uniffi.otpeek.HashAlgorithm
 import uniffi.otpeek.OtpException
+import uniffi.otpeek.exportQrCode
 import java.io.ByteArrayOutputStream
 
 data class VaultUiState(
@@ -77,7 +78,9 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun clearMessage() { mutable.value = mutable.value.copy(message = null) }
-    private fun run(success: Int? = null, work: suspend () -> Unit) {
+    private fun run(success: Int? = null, work: suspend () -> Unit) =
+        runWithMessage({ success?.let { getApplication<Application>().getString(it) } }, work)
+    private fun runWithMessage(success: () -> String?, work: suspend () -> Unit) {
         if (mutable.value.busy) return
         val epoch = generation
         mutable.value = mutable.value.copy(busy = true, message = null)
@@ -87,7 +90,7 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                     ensureActive()
                     work()
                     ensureActive()
-                    if (epoch == generation) publish(epoch, success?.let { getApplication<Application>().getString(it) })
+                    if (epoch == generation) publish(epoch, success())
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) {
                     if (epoch == generation) {
@@ -112,7 +115,13 @@ class VaultViewModel(application: Application) : AndroidViewModel(application) {
                   algorithm: HashAlgorithm, digits: UInt, period: UInt, counter: ULong) = run {
         repository.addManual(secret, issuer, name, hotp, algorithm, digits, period, counter)
     }
-    fun addUri(uri: String) = run(R.string.imported) { repository.addUri(uri) }
+    fun addUri(uri: String) = runWithMessage({
+        // A large Google export is split into several codes; one alone leaves accounts behind.
+        val code = exportQrCode(uri)
+        val app = getApplication<Application>()
+        if (code != null && code.total > 1u) app.getString(R.string.imported_part, code.number.toString(), code.total.toString())
+        else app.getString(R.string.imported)
+    }) { repository.addUri(uri) }
     fun next(id: String) = run { repository.nextHotp(id) }
     fun delete(id: String) = run { repository.delete(id) }
     fun enableBiometric(gate: BiometricGate) = run(R.string.biometric_enabled) {
