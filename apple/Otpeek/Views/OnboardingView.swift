@@ -54,6 +54,8 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
 
+            if mode != .unlock { passwordFacts }
+
             VStack(alignment: .leading, spacing: 12) {
                 SecureField(mode == .unlock ? "Master Password" : "Create Master Password", text: $password)
                     .textFieldStyle(.roundedBorder)
@@ -115,10 +117,39 @@ struct OnboardingView: View {
         .padding(40)
     }
 
+    /// When the password is needed, and what happens if it is forgotten, before it is chosen.
+    /// The key that opens the vault stays in this device's Keychain, so the app opens without it.
+    private var passwordFacts: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            fact("checkmark.circle", "You won’t type it every day. OTPeek opens without it on this device.")
+            fact("arrow.triangle.2.circlepath", "You need it to sync with another device or move to a new one.")
+            fact("key", "Nobody can reset it for you. If you forget it, your codes still open on this device, and you can export a backup with a new password in Settings.")
+        }
+        .frame(maxWidth: 320, alignment: .leading)
+    }
+
+    private func fact(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(.tint)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder
     private var screen: some View {
         #if os(macOS)
-        form.frame(width: 460, height: mode == .migrate ? 580 : 540)
+        // As tall as its text needs, so that a message below the fields is never cut off.
+        form
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 460)
+            .frame(minHeight: mode == .unlock ? 540 : 680)
         #else
         // Scrolls only when the keyboard or a large text size leaves too little room.
         GeometryReader { area in
@@ -206,7 +237,7 @@ struct OnboardingView: View {
             }
             return "We found \(store.legacyCount) existing account(s). Create a master password to import them into your new encrypted vault."
         case .create:
-            return "Create a master password to protect your encrypted vault. It secures backups and syncing across devices."
+            return "Create a master password to encrypt your accounts."
         }
     }
 
