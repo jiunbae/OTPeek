@@ -8,6 +8,9 @@ struct QRScannerView: View {
     @State private var scannedCode: String?
     @State private var showingError = false
     @State private var errorMessage = ""
+    @State private var exportCodes = ExportCodes()
+    @State private var showingNextCode = false
+    @State private var nextCodeMessage = ""
     @State private var isTorchOn = false
     @State private var camera = Camera.checking
     @State private var otherWay: OtherWay?
@@ -82,6 +85,12 @@ struct QRScannerView: View {
                 }
             } message: {
                 Text(errorMessage)
+            }
+            .alert("More QR Codes to Scan", isPresented: $showingNextCode) {
+                Button("Scan Next Code") { scannedCode = nil }
+                Button("Done", role: .cancel) { dismiss() }
+            } message: {
+                Text(nextCodeMessage)
             }
         }
     }
@@ -170,9 +179,15 @@ struct QRScannerView: View {
     }
 
     private func processScannedCode(_ code: String) {
-        if let message = appState.addFromUri(code) {
+        if exportCodes.contains(code) {
+            nextCodeMessage = ExportCodes.alreadyAdded
+            showingNextCode = true
+        } else if let message = appState.addFromUri(code) {
             errorMessage = message
             showingError = true
+        } else if let more = exportCodes.add(code) {
+            nextCodeMessage = more
+            showingNextCode = true
         } else {
             dismiss()
         }

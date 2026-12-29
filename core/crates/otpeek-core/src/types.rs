@@ -93,10 +93,11 @@ pub struct OtpCode {
 }
 
 /// One QR code of a Google Authenticator export. A large export is split into
-/// `batch_size` codes; `batch_index` counts from 0.
+/// `batch_size` codes; `batch_index` counts from 0. Codes of one export share `batch_id`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MigrationBatch {
     pub accounts: Vec<OtpAccount>,
     pub batch_index: u64,
     pub batch_size: u64,
+    pub batch_id: i32,
 }
