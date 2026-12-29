@@ -301,9 +301,7 @@ struct AddFolderView: View {
                 .font(.title2)
                 .fontWeight(.semibold)
 
-            TextField("Folder Name", text: $name)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 250)
+            FolderNameField(name: $name)
 
             FolderStylePicker(icon: $selectedIcon, color: $selectedColor)
 
@@ -311,7 +309,7 @@ struct AddFolderView: View {
             HStack {
                 Image(systemName: selectedIcon)
                     .foregroundColor(Color(hex: selectedColor) ?? .blue)
-                Text(name.isEmpty ? "Folder Name" : name)
+                Text(FolderNameField.problem(name) == nil ? name : "Folder Name")
             }
             .padding()
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.1)))
@@ -324,7 +322,7 @@ struct AddFolderView: View {
 
                 Button("Create") {
                     let folder = OtpFolder(
-                        name: name,
+                        name: FolderNameField.trimmed(name),
                         icon: selectedIcon,
                         color: selectedColor,
                         sortOrder: appState.folders.count
@@ -333,13 +331,47 @@ struct AddFolderView: View {
                     if saveError == nil { dismiss() }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(name.isEmpty)
+                .disabled(FolderNameField.problem(name) != nil)
+                .accessibilityHint(FolderNameField.problem(name) ?? "")
                 .keyboardShortcut(.return)
             }
         }
         .padding(24)
         .frame(width: 380)
         .saveErrorAlert($saveError)
+    }
+}
+
+// MARK: - Folder Name
+
+/// The name field shared by the new and edit folder forms, with the reason it cannot be saved yet.
+private struct FolderNameField: View {
+    @Binding var name: String
+    /// A new form starts empty, which is not worth reading out.
+    @State private var edited = false
+
+    static func problem(_ name: String) -> String? {
+        trimmed(name).isEmpty ? "Enter a folder name." : nil
+    }
+
+    static func trimmed(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        let problem = Self.problem(name)
+        VStack(alignment: .leading, spacing: 6) {
+            TextField("Folder Name", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityHint(problem ?? "")
+            if let problem { FieldReason(text: problem, isError: false) }
+        }
+        .frame(width: 250, alignment: .leading)
+        .onChange(of: name) { edited = true }
+        // VoiceOver stays on the field while typing and would not notice the text below it.
+        .task(id: problem) {
+            guard edited, let problem else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            AccessibilityNotification.Announcement(problem).post()
+        }
     }
 }
 
@@ -433,9 +465,7 @@ struct EditFolderView: View {
                 .font(.title2)
                 .fontWeight(.semibold)
 
-            TextField("Folder Name", text: $name)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 250)
+            FolderNameField(name: $name)
 
             FolderStylePicker(icon: $selectedIcon, color: $selectedColor)
 
@@ -447,14 +477,15 @@ struct EditFolderView: View {
 
                 Button("Save") {
                     var updated = appState.folders.first { $0.id == folder.id } ?? folder
-                    if name != original.name { updated.name = name }
+                    if name != original.name { updated.name = FolderNameField.trimmed(name) }
                     if selectedIcon != original.iconName { updated.icon = selectedIcon }
                     if selectedColor != original.displayColor { updated.color = selectedColor }
                     saveError = appState.updateFolder(updated)
                     if saveError == nil { dismiss() }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(name.isEmpty)
+                .disabled(FolderNameField.problem(name) != nil)
+                .accessibilityHint(FolderNameField.problem(name) ?? "")
                 .keyboardShortcut(.return)
             }
         }
@@ -546,6 +577,7 @@ private struct ManageFoldersView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editingFolder: OtpFolder?
     @State private var folderToDelete: OtpFolder?
+    @State private var showingAddFolder = false
 
     var body: some View {
         NavigationStack {
@@ -577,11 +609,15 @@ private struct ManageFoldersView: View {
                     Button("Done") { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { appState.showingAddFolder = true } label: { Image(systemName: "plus") }
+                    // The main screen cannot open its own sheet while this one is up.
+                    Button { showingAddFolder = true } label: { Label("New Folder", systemImage: "plus") }
                 }
             }
             .sheet(item: $editingFolder) { folder in
                 EditFolderView(folder: folder).environmentObject(appState).holdsMainAlerts(appState)
+            }
+            .sheet(isPresented: $showingAddFolder) {
+                AddFolderView().environmentObject(appState).holdsMainAlerts(appState)
             }
         }
     }
