@@ -108,4 +108,8 @@ final class AddAccountUITests: FormUITestCase {
         let bar = app.navigationBars["Add Account"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         bar.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
     }
+
+    private func expectNoOfferToSave(line: UInt = #line) {
+        XCTAssertFalse(app.buttons["Not Now"].waitForExistence(timeout: 15), "iOS offered to save the secret as a password", line: line)
+    }
 }

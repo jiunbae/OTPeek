@@ -79,8 +79,8 @@ struct ExportPasswordView: View {
         close()
     }
 
-    /// iOS offers to save what a password field holds when its form goes away, over the share
-    /// sheet or after Cancel, so empty the fields first.
+    /// Empties the fields first, so that no filled password field is there when the form goes away.
+    /// iOS 27 did not offer to save this password either way.
     private func close() {
         isClosing = true
         clear()
