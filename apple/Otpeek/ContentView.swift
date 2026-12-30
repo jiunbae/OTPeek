@@ -25,6 +25,10 @@ struct ContentView: View {
                 AddFolderView().environmentObject(appState)
                     .disabled(appState.isRestoringVault)
             }
+            .sheet(isPresented: $appState.showingKeepCopy) {
+                KeepCopyView().environmentObject(appState).environmentObject(appState.appLock)
+                    .disabled(appState.isRestoringVault)
+            }
             .sheet(item: $appState.moveInSource) { source in
                 MoveInGuide(source: source).environmentObject(appState)
                     .disabled(appState.isRestoringVault)
@@ -52,6 +56,10 @@ struct ContentView: View {
         .sheet(isPresented: $appState.showingAddFolder) {
             AddFolderView()
                 .environmentObject(appState)
+                .disabled(appState.isRestoringVault)
+        }
+        .sheet(isPresented: $appState.showingKeepCopy) {
+            KeepCopyView().environmentObject(appState).environmentObject(appState.appLock)
                 .disabled(appState.isRestoringVault)
         }
         .sheet(item: $appState.moveInSource) { source in

@@ -345,7 +345,14 @@ struct OnboardingView: View {
         switch mode {
         case .unlock: store.unlock(password: password)
         case .migrate: store.createVaultAndMigrate(password: password)
-        case .create: store.createVault(password: password)
+        case .create:
+            let asksForCopy = found > 0
+            store.createVault(password: password)
+            // The guide opens first if there is one, and the list then asks for the copy.
+            if asksForCopy, store.isReady, store.moveInSource == nil {
+                store.passwordForCopy = password
+                store.showingKeepCopy = true
+            }
         }
     }
 
@@ -396,7 +403,7 @@ struct OnboardingView: View {
                 Button("Cancel") { showingRestore = false }
                 Button("Restore from File") {
                     if let data = restoreData {
-                        store.restore(blob: data, password: restorePassword)
+                        store.restore(blob: data, password: restorePassword, fromFile: true)
                         showingRestore = false
                     }
                 }

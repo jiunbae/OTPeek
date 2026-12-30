@@ -23,6 +23,19 @@ public final class OtpStore: ObservableObject {
     @Published public var showingQRScanner = false
     @Published public var showingQRImageImport = false
     @Published public var showingAddFolder = false
+    /// The page on how to get the codes back when this device is gone.
+    @Published var showingKeepCopy = false
+    /// The password that was just made, only until the page about the copy closes.
+    var passwordForCopy: String?
+    /// When the codes were last written to a file outside the app.
+    @Published private(set) var copySavedAt: Date?
+    /// The accounts known to be in a file or a synced vault too. Unknown for a vault from before this was noted.
+    @Published private var keptElsewhere: Set<String>?
+    /// Set once the chosen sync has worked, not when it is only turned on.
+    @Published private(set) var syncWorked = false
+    @Published private var lastSyncFailed = false
+    /// The accounts in the last export, which more can join before it is saved.
+    private var exportedIDs: Set<String> = []
     /// The guide that is open: how to bring codes from where they are now.
     @Published var moveInSource: MoveInSource?
     /// The guide to open once the vault is ready. A new website starts asking for codes as soon as
@@ -83,6 +96,9 @@ public final class OtpStore: ObservableObject {
     private let webDAVEnabledKey = "webDAVSyncEnabled"
     private let automaticSyncKey = "automaticVaultSync"
     private let webDAVRecoveryKey = "webDAVRecoveryBackupName"
+    private let copySavedKey = "copySavedAt"
+    private let keptElsewhereKey = "accountsKeptElsewhere"
+    private let syncWorkedKey = "syncWorked"
     private static let legacyBackupMagic = Data("OTPB".utf8)
 
     private var legacyDefaults: UserDefaults? {
@@ -216,7 +232,12 @@ public final class OtpStore: ObservableObject {
         if case .uri(let uri, _) = code { _ = try client.addFromUri(uri: uri) } else { _ = try client.addAccount(account: single) }
     }
 
-    private func finishOpen(_ client: OtpClient, isNew: Bool = false) {
+    private func finishOpen(_ client: OtpClient, isNew: Bool = false, fromFile: Bool = false) {
+        // Before the waiting codes join them, which are not in the file.
+        if isNew || fromFile {
+            forgetCopies()
+            keepNote(of: Set(client.listAccounts().map(\.id)))
+        }
         // Restored codes need no guide on how to bring them.
         moveInSource = isNew ? guideAfterPassword : nil
         guideAfterPassword = nil
@@ -232,6 +253,9 @@ public final class OtpStore: ObservableObject {
         self.client = client
         self.isReady = true
         self.vaultExists = true
+        copySavedAt = legacyDefaults?.object(forKey: copySavedKey) as? Date
+        keptElsewhere = legacyDefaults?.stringArray(forKey: keptElsewhereKey).map(Set.init)
+        syncWorked = legacyDefaults?.bool(forKey: syncWorkedKey) ?? false
         restoreSyncPreference()
         refresh()
         // 생성/잠금해제/복원 직후 위젯이 "No accounts" 에 머물지 않도록 바로 새로고침.
@@ -260,6 +284,46 @@ public final class OtpStore: ObservableObject {
             lastError = describe(error)
         }
     }
+
+    /// The last export was written to a file outside the app.
+    func copyWasSaved() {
+        let now = Date()
+        copySavedAt = now
+        legacyDefaults?.set(now, forKey: copySavedKey)
+        keepNote(of: exportedIDs)
+    }
+
+    private func keepNote(of ids: Set<String>) {
+        keptElsewhere = ids
+        legacyDefaults?.set(Array(ids), forKey: keptElsewhereKey)
+    }
+
+    /// Another vault is in place now, and what was noted about the old one says nothing about it.
+    private func forgetCopies() {
+        copySavedAt = nil
+        keptElsewhere = nil
+        legacyDefaults?.removeObject(forKey: copySavedKey)
+        legacyDefaults?.removeObject(forKey: keptElsewhereKey)
+        noteSync(worked: false)
+    }
+
+    private func noteSync(worked: Bool) {
+        syncWorked = worked
+        legacyDefaults?.set(worked, forKey: syncWorkedKey)
+    }
+
+    var isSynced: Bool { (iCloudSyncEnabled || webDAVSyncEnabled) && syncWorked }
+
+    /// Codes that would be gone with this device. False if that is not known.
+    var hasCodesOnlyHere: Bool {
+        // A new code is on its way for a moment, unless nothing sends it.
+        if isSynced, hasSyncBackend, automaticSyncEnabled, !lastSyncFailed { return false }
+        guard let keptElsewhere else { return false }
+        return accounts.contains { !keptElsewhere.contains($0.id) }
+    }
+
+    /// Whether this is so for every code.
+    var keepsNothingElsewhere: Bool { hasCodesOnlyHere && !accounts.contains { keptElsewhere?.contains($0.id) == true } }
 
     /// 새 볼트 생성 + 레거시 데이터 마이그레이션.
     public func createVaultAndMigrate(password: String) {
@@ -323,7 +387,7 @@ public final class OtpStore: ObservableObject {
     /// 백업/iCloud 블롭에서 이 기기로 복원 (새 기기 부트스트랩).
     /// 복원 성공 여부를 반환한다(호출부가 성공했을 때만 후속 동작을 하도록).
     @discardableResult
-    public func restore(blob: Data, password: String) -> Bool {
+    public func restore(blob: Data, password: String, fromFile: Bool = false) -> Bool {
         guard canAccessVault(), let path = VaultAccess.vaultPath else { return false }
         guard !isSyncing else {
             lastError = "Wait for vault sync to finish, then try again."
@@ -343,7 +407,7 @@ public final class OtpStore: ObservableObject {
             let client = try OtpClient.restore(vaultPath: path, blob: blob, masterPassword: password)
             KeychainHelper.shared.saveVMK(client.vaultKey())
             lastError = nil
-            finishOpen(client)
+            finishOpen(client, fromFile: fromFile)
             return true
         } catch {
             lastError = describe(error)
@@ -420,6 +484,7 @@ public final class OtpStore: ObservableObject {
             let stagedURL = directory.appendingPathComponent(VaultAccess.vaultFileName)
             let key = try OtpClient.restore(vaultPath: stagedURL.path, blob: blob, masterPassword: password).vaultKey()
             try Self.replaceVault(at: destination, with: stagedURL, originalBlob: originalBlob, recoveryURL: nil)
+            forgetCopies()
             lastError = nil
             if !KeychainHelper.shared.saveVMK(key) {
                 lastError = "The iCloud vault was restored, but its key could not be saved. Use its master password to unlock next time."
@@ -511,6 +576,7 @@ public final class OtpStore: ObservableObject {
             }
             installed = true
             vaultExists = true
+            forgetCopies()
             persistWebDAVSelection(configuration)
             if !KeychainHelper.shared.saveVMK(key) {
                 lastError = "The WebDAV vault was restored, but its key could not be saved. Use its master password to unlock next time."
@@ -609,6 +675,7 @@ public final class OtpStore: ObservableObject {
         legacyDefaults?.set(false, forKey: webDAVEnabledKey)
         KeychainHelper.shared.deleteWebDAVConfiguration()
         KeychainHelper.shared.deleteVMK()
+        forgetCopies()
         if let path = VaultAccess.vaultPath {
             try? FileManager.default.removeItem(atPath: path)
         }
@@ -713,8 +780,9 @@ public final class OtpStore: ObservableObject {
             return nil
         }
         do {
+            // An earlier error stays: it may say that some codes are not in here.
             let data = try client.exportBackup(password: password)
-            lastError = nil
+            exportedIDs = Set(client.listAccounts().map(\.id))
             return data
         } catch {
             lastError = describe(error)
@@ -837,6 +905,7 @@ public final class OtpStore: ObservableObject {
             KeychainHelper.shared.deleteWebDAVConfiguration()
         }
         iCloudSyncEnabled = enabled
+        noteSync(worked: false)
         legacyDefaults?.set(enabled, forKey: syncEnabledKey)
         if enabled {
             client.setSyncBackend(backend: CloudKitSyncBackend())
@@ -867,6 +936,7 @@ public final class OtpStore: ObservableObject {
         iCloudSyncEnabled = false
         webDAVSyncEnabled = true
         webDAVConfiguration = configuration
+        noteSync(worked: false)
         legacyDefaults?.set(false, forKey: syncEnabledKey)
         legacyDefaults?.set(true, forKey: webDAVEnabledKey)
     }
@@ -928,6 +998,7 @@ public final class OtpStore: ObservableObject {
                 Result { try client.sync(unixTimeMs: Int64(Date().timeIntervalSince1970 * 1000)) }
             }
             isSyncing = false
+            if case .failure = result { lastSyncFailed = true } else { lastSyncFailed = false }
             switch result {
             case .success(let outcome):
                 lastSyncStatus = "Synced at \(Date().formatted(date: .omitted, time: .shortened))"
@@ -935,9 +1006,20 @@ public final class OtpStore: ObservableObject {
                     refresh()
                     VaultAccess.notifyChange()
                 }
+                noteSync(worked: true)
+                // A code added meanwhile goes with the next sync.
+                if !pendingChanges {
+                    let kept = keptElsewhere ?? [], synced = Set(accounts.map(\.id))
+                    if copySavedAt != nil, !synced.isSubset(of: kept) { // the saved file is no longer complete
+                        copySavedAt = nil
+                        legacyDefaults?.removeObject(forKey: copySavedKey)
+                    }
+                    keepNote(of: kept.union(synced))
+                }
             case .failure(OtpError.WrongKey):
                 let message = "The \(service) vault uses a different key. Back up your local accounts before joining that vault."
                 lastSyncStatus = message
+                noteSync(worked: false)
                 if manual { lastError = message }
             case .failure(let error):
                 lastSyncStatus = "Sync failed: \(describe(error))"
