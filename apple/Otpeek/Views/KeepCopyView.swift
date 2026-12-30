@@ -20,14 +20,6 @@ struct KeepCopyView: View {
     private var knownPassword: String? { appState.passwordForCopy }
     private var newPassword: NewPassword { NewPassword(password: password, confirmation: confirmation) }
     private var canSave: Bool { knownPassword != nil || newPassword.problem == nil }
-    /// While a password is typed the keyboard leaves little room, and the button that cannot be used yet would cover the second field.
-    private var showsButton: Bool {
-        #if os(iOS)
-        focus == nil || saved || canSave
-        #else
-        true
-        #endif
-    }
 
     #if os(iOS)
     private let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
@@ -37,30 +29,38 @@ struct KeepCopyView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("If you lose this \(device)")
-                            .font(.title2.bold())
-                            .accessibilityAddTraits(.isHeader)
-                        Text("Keep a copy of your codes somewhere else. With it, a new \(device) has them back in a minute.")
-                            .foregroundStyle(.secondary)
+            ScrollViewReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("If you lose this \(device)")
+                                .font(.title2.bold())
+                                .accessibilityAddTraits(.isHeader)
+                            Text("Keep a copy of your codes somewhere else. With it, a new \(device) has them back in a minute.")
+                                .foregroundStyle(.secondary)
+                        }
+                        part(done: saved, number: 1, title: saved ? "Copy saved" : "Save a copy",
+                             text: "A locked file with all your codes. Choose a place that is not only on this \(device), like iCloud Drive. Nobody can read it without the password.")
+                        passwordPart.id(Field.password)
+                        part(done: false, number: 3, title: "On a new \(device)",
+                             text: "Install OTPeek, tap Restore from Backup, and choose the file.")
+                        if let problem {
+                            Text(problem).font(.callout).foregroundStyle(.red)
+                        }
                     }
-                    part(done: saved, number: 1, title: saved ? "Copy saved" : "Save a copy",
-                         text: "A locked file with all your codes. Choose a place that is not only on this \(device), like iCloud Drive. Nobody can read it without the password.")
-                    passwordPart
-                    part(done: false, number: 3, title: "On a new \(device)",
-                         text: "Install OTPeek, tap Restore from Backup, and choose the file.")
-                    if let problem {
-                        Text(problem).font(.callout).foregroundStyle(.red)
-                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(24)
+                    .frame(maxWidth: 520, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(24)
-                .frame(maxWidth: 520, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                #if os(iOS)
+                // Both fields fit between the keyboard and the top only when the page is moved up to them.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    if focus != nil { withAnimation { page.scrollTo(Field.password, anchor: .top) } }
+                }
+                #endif
             }
-            .safeAreaInset(edge: .bottom) { if showsButton { button } }
+            .safeAreaInset(edge: .bottom) { button }
             .toolbar {
                 if !saved { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
             }
