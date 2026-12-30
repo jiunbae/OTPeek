@@ -317,7 +317,7 @@ public final class OtpStore: ObservableObject {
     /// Codes that would be gone with this device. False if that is not known.
     var hasCodesOnlyHere: Bool {
         // A new code is on its way for a moment, unless nothing sends it.
-        if isSynced, automaticSyncEnabled, !lastSyncFailed { return false }
+        if isSynced, hasSyncBackend, automaticSyncEnabled, !lastSyncFailed { return false }
         guard let keptElsewhere else { return false }
         return accounts.contains { !keptElsewhere.contains($0.id) }
     }
