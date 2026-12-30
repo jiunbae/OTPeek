@@ -13,6 +13,8 @@ struct KeepCopyView: View {
     @State private var problem: String?
     @State private var password = ""
     @State private var confirmation = ""
+    private enum Field { case password, confirmation }
+    @FocusState private var focus: Field?
 
     /// The password that was made a moment ago, so that it need not be typed again.
     private var knownPassword: String? { appState.passwordForCopy }
@@ -27,28 +29,36 @@ struct KeepCopyView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("If you lose this \(device)")
-                            .font(.title2.bold())
-                            .accessibilityAddTraits(.isHeader)
-                        Text("Keep a copy of your codes somewhere else. With it, a new \(device) has them back in a minute.")
-                            .foregroundStyle(.secondary)
+            ScrollViewReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("If you lose this \(device)")
+                                .font(.title2.bold())
+                                .accessibilityAddTraits(.isHeader)
+                            Text("Keep a copy of your codes somewhere else. With it, a new \(device) has them back in a minute.")
+                                .foregroundStyle(.secondary)
+                        }
+                        part(done: saved, number: 1, title: saved ? "Copy saved" : "Save a copy",
+                             text: "A locked file with all your codes. Choose a place that is not only on this \(device), like iCloud Drive. Nobody can read it without the password.")
+                        passwordPart.id(Field.password)
+                        part(done: false, number: 3, title: "On a new \(device)",
+                             text: "Install OTPeek, tap Restore from Backup, and choose the file.")
+                        if let problem {
+                            Text(problem).font(.callout).foregroundStyle(.red)
+                        }
                     }
-                    part(done: saved, number: 1, title: saved ? "Copy saved" : "Save a copy",
-                         text: "A locked file with all your codes. Choose a place that is not only on this \(device), like iCloud Drive. Nobody can read it without the password.")
-                    passwordPart
-                    part(done: false, number: 3, title: "On a new \(device)",
-                         text: "Install OTPeek, tap Restore from Backup, and choose the file.")
-                    if let problem {
-                        Text(problem).font(.callout).foregroundStyle(.red)
-                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(24)
+                    .frame(maxWidth: 520, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(24)
-                .frame(maxWidth: 520, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                #if os(iOS)
+                // Both fields fit between the keyboard and the top only when the page is moved up to them.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    if focus != nil { withAnimation { page.scrollTo(Field.password, anchor: .top) } }
+                }
+                #endif
             }
             .safeAreaInset(edge: .bottom) { button }
             .toolbar {
@@ -105,8 +115,13 @@ struct KeepCopyView: View {
                 if !saved {
                     VStack(alignment: .leading, spacing: 8) {
                         SecureField("Password", text: $password)
+                            .focused($focus, equals: .password)
+                            .submitLabel(.next)
+                            .onSubmit { focus = .confirmation }
                         if let text = newPassword.lengthProblem { FieldReason(text: text, isError: false) }
                         SecureField("Confirm Password", text: $confirmation)
+                            .focused($focus, equals: .confirmation)
+                            .submitLabel(.done)
                         if let text = newPassword.confirmationProblem { FieldReason(text: text, isError: newPassword.isMismatch) }
                     }
                     .textFieldStyle(.roundedBorder)
