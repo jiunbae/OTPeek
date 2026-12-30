@@ -31,18 +31,17 @@ struct SettingsView: View {
 
     // 백업 비밀번호 입력용
     @State private var showingExportPassword = false
-    @State private var showingImportPassword = false
     @State private var backupPassword = ""
     /// Set when a backup password was accepted, until the export starts.
     @State private var exportPassword: String?
     @State private var pendingImportData: Data?
-    @State private var importPasswordMessage = "Enter the password used to encrypt this backup."
     @State private var backupFeedback: BackupFeedback?
     // iOS: 문서 선택기(.fileImporter) 표시 여부. macOS 는 NSOpenPanel 을 직접 띄운다.
     @State private var showingImportPicker = false
     // 기존 iCloud 볼트를 이 기기로 받아오기(로컬 교체). 볼트가 이미 있어도 쓸 수 있는 진입점.
     @State private var showingICloudRestore = false
     @State private var showingWebDAV = false
+    @State private var showingKeepCopy = false
     @State private var joiningWebDAV = false
     @State private var icloudRestorePassword = ""
 
@@ -64,6 +63,7 @@ struct SettingsView: View {
     var body: some View {
         content
             .task { await checkICloudAvailability() }
+            .onReceive(appLock.$isLocked) { if $0 { forgetPickedBackup() } }
             .sheet(isPresented: $showingWidgetSettings) {
                 WidgetSettingsView().environmentObject(appState).holdsMainAlerts(appState)
             }
@@ -72,21 +72,12 @@ struct SettingsView: View {
                 QRImageImportView().environmentObject(appState).holdsMainAlerts(appState)
             }
             #endif
+            .sheet(isPresented: $showingKeepCopy) {
+                KeepCopyView().environmentObject(appState).environmentObject(appLock).holdsMainAlerts(appState)
+            }
             // The save and share screens cannot open until this one has closed.
             .sheet(isPresented: $showingExportPassword, onDismiss: exportBackup) {
                 ExportPasswordView(appLock: appLock) { exportPassword = $0 }.holdsMainAlerts(appState)
-            }
-            .alert("Backup Password", isPresented: $showingImportPassword) {
-                SecureField("Password", text: $backupPassword)
-                Button("Cancel", role: .cancel) {
-                    pendingImportData = nil
-                    backupPassword = ""
-                    importPasswordMessage = "Enter the password used to encrypt this backup."
-                }
-                Button("Import") { importBackup() }
-                    .disabled(backupPassword.isEmpty)
-            } message: {
-                Text(importPasswordMessage)
             }
             .alert("Restore from iCloud", isPresented: $showingICloudRestore) {
                 SecureField("Master Password", text: $icloudRestorePassword)
@@ -112,13 +103,8 @@ struct SettingsView: View {
                     return
                 case .success(let data):
                     pendingImportData = data
+                    backupPassword = ""
                 }
-                backupPassword = ""
-                importPasswordMessage = "Enter the password used to encrypt this backup."
-                // fileImporter 가 닫히는 같은 런루프에서 alert 를 올리면 SwiftUI 가
-                // 표시를 삼켜 "다이얼로그가 안 뜨는" 문제가 생긴다. 파일 선택기가
-                // 완전히 사라진 뒤 다음 사이클에 비밀번호 alert 를 띄운다.
-                presentImportPasswordAfterDismiss()
             }
             #endif
     }
@@ -133,7 +119,7 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             Form { securitySection }.formStyle(.grouped)
                 .tabItem { Label("Security", systemImage: "lock") }
-            Form { syncSection }.formStyle(.grouped)
+            Form { lossSection; syncSection }.formStyle(.grouped)
                 .tabItem { Label("Sync", systemImage: "icloud") }
             Form { backupSection }.formStyle(.grouped)
                 .tabItem { Label("Backup", systemImage: "externaldrive") }
@@ -148,6 +134,7 @@ struct SettingsView: View {
         Form {
             generalSection
             securitySection
+            lossSection
             syncSection
             backupSection
             supportSection
@@ -405,7 +392,7 @@ struct SettingsView: View {
             if appState.hasWebDAVRecoveryBackup {
                 Button("Export Pre-Join Recovery Copy…") {
                     do {
-                        saveBackup(try appState.webDAVRecoveryBackup())
+                        saveBackup(try appState.webDAVRecoveryBackup(), hasAllCodes: false)
                     } catch {
                         backupFeedback = BackupFeedback(message: userMessage(for: error), isError: true)
                     }
@@ -465,6 +452,43 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - If this device is gone
+
+    private var lossSection: some View {
+        Section {
+            Label {
+                Text(lossStatus).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                if appState.hasCodesOnlyHere {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                } else if isKeptElsewhere {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                } else {
+                    Image(systemName: "info.circle").foregroundStyle(.secondary)
+                }
+            }
+            Button { showingKeepCopy = true } label: { navRow("Save a Copy", "square.and.arrow.down") }
+                .buttonStyle(.plain)
+        } header: {
+            Text("If You Lose This Device")
+        } footer: {
+            Text("On a new device, install OTPeek and tap Restore on the first screen.")
+        }
+    }
+
+    private var isKeptElsewhere: Bool {
+        !appState.accounts.isEmpty && !appState.hasCodesOnlyHere && (appState.isSynced || appState.copySavedAt != nil)
+    }
+
+    private var lossStatus: String {
+        if appState.accounts.isEmpty { return "No codes yet." }
+        if appState.isSynced { return appState.webDAVSyncEnabled ? "Your codes are also on your WebDAV server." : "Your codes are also in iCloud." }
+        if appState.keepsNothingElsewhere { return "Your codes are only on this device." }
+        if appState.hasCodesOnlyHere { return "Some codes are only on this device." }
+        guard let date = appState.copySavedAt else { return "Keep a copy of your codes outside this device." }
+        return "You saved a copy on \(date.formatted(date: .abbreviated, time: .omitted))."
+    }
+
     // MARK: - Backup
 
     @ViewBuilder
@@ -493,6 +517,18 @@ struct SettingsView: View {
                 actionRow("Import Backup File", "square.and.arrow.down")
             }
             .buttonStyle(.plain)
+
+            // Asked for here and not in an alert: SwiftUI drops an alert while the file picker is still closing.
+            if pendingImportData != nil {
+                SecureField("Password of the Backup", text: $backupPassword)
+                    .onSubmit { if !backupPassword.isEmpty { importBackup() } }
+                HStack {
+                    Button("Cancel", role: .cancel) { forgetPickedBackup() }
+                    Spacer()
+                    Button("Import") { importBackup() }.disabled(backupPassword.isEmpty)
+                }
+                .buttonStyle(.borderless)
+            }
         } header: {
             Text("Import")
         }
@@ -667,7 +703,8 @@ struct SettingsView: View {
         }
     }
 
-    private func saveBackup(_ data: Data) {
+    /// The copy from before a WebDAV vault was joined does not have the codes of this vault.
+    private func saveBackup(_ data: Data, hasAllCodes: Bool = true) {
         #if os(macOS)
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "otpeek_backup.otpvault"
@@ -678,6 +715,7 @@ struct SettingsView: View {
             guard response == .OK, let url = panel.url else { return }
             do {
                 try data.write(to: url, options: .atomic)
+                if hasAllCodes { appState.copyWasSaved() }
                 backupFeedback = BackupFeedback(
                     message: "Encrypted backup saved as \(url.lastPathComponent).",
                     isError: false)
@@ -689,11 +727,11 @@ struct SettingsView: View {
         }
         #else
         // iOS 에는 저장 패널이 없다: 공유 시트의 "파일에 저장"으로 저장한다.
-        shareBackup(data)
+        shareBackup(data, hasAllCodes: hasAllCodes)
         #endif
     }
 
-    private func shareBackup(_ data: Data) {
+    private func shareBackup(_ data: Data, hasAllCodes: Bool = true) {
         guard let url = writeTempBackup(data) else { return }
         #if os(macOS)
         let picker = NSSharingServicePicker(items: [url])
@@ -706,6 +744,10 @@ struct SettingsView: View {
         }
         #else
         let activityVC = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        activityVC.completionWithItemsHandler = { activity, completed, _, _ in
+            // On the clipboard it is not kept anywhere.
+            if completed, hasAllCodes, activity != .copyToPasteboard { appState.copyWasSaved() }
+        }
         if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
            let window = windowScene.windows.first,
            let rootVC = window.rootViewController {
@@ -732,8 +774,6 @@ struct SettingsView: View {
             case .success(let data):
                 pendingImportData = data
                 backupPassword = ""
-                importPasswordMessage = "Enter the password used to encrypt this backup."
-                presentImportPasswordAfterDismiss()
             case .failure(let problem):
                 pendingImportData = nil
                 backupFeedback = BackupFeedback(message: problem.message, isError: true)
@@ -771,40 +811,29 @@ struct SettingsView: View {
     }
     #endif
 
-    /// Presents the backup-password prompt on the next runloop. Presenting an
-    /// `.alert` synchronously from a file-picker completion collides with the
-    /// picker's dismissal and SwiftUI silently drops it — so defer past it.
-    private func presentImportPasswordAfterDismiss() {
-        let generation = appLock.lockGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            guard !appLock.isLocked, generation == appLock.lockGeneration else { return }
-            showingImportPassword = true
-        }
+    private func forgetPickedBackup() {
+        pendingImportData = nil
+        backupPassword = ""
+        backupFeedback = nil
     }
 
     private func importBackup() {
         guard let data = pendingImportData else { return }
         let password = backupPassword
         backupPassword = ""
-        showingImportPassword = false
 
         switch appState.importBackupChecked(data: data, password: password, merge: true) {
         case .success(let count):
             pendingImportData = nil
-            importPasswordMessage = "Enter the password used to encrypt this backup."
             backupFeedback = BackupFeedback(
                 message: "Imported \(count) account\(count == 1 ? "" : "s") successfully.",
                 isError: false)
         case .wrongPassword:
-            importPasswordMessage = "Incorrect backup password. Please try again."
             backupFeedback = BackupFeedback(
-                message: "The backup password was incorrect.",
+                message: "The backup password was incorrect. Try again.",
                 isError: true)
-            presentImportPasswordAfterDismiss()
         case .failure(let message):
-            importPasswordMessage = message
             backupFeedback = BackupFeedback(message: message, isError: true)
-            presentImportPasswordAfterDismiss()
         }
     }
 }

@@ -117,6 +117,7 @@ struct AccountListView: View {
         let navBarBottom = outer.frame(in: .global).minY
         ScrollViewReader { proxy in
             List {
+                if groupByFolder, appState.hasCodesOnlyHere { OnlyHereCard() }
                 if groupByFolder {
                     ForEach(groupedSections) { section in
                         Section {
