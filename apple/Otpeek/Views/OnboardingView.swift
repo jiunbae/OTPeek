@@ -403,7 +403,7 @@ struct OnboardingView: View {
                 Button("Cancel") { showingRestore = false }
                 Button("Restore from File") {
                     if let data = restoreData {
-                        if store.restore(blob: data, password: restorePassword) { store.cameFromCopy() }
+                        store.restore(blob: data, password: restorePassword, fromFile: true)
                         showingRestore = false
                     }
                 }

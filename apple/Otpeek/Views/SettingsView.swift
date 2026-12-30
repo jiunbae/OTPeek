@@ -482,9 +482,9 @@ struct SettingsView: View {
 
     private var lossStatus: String {
         if appState.accounts.isEmpty { return "No codes yet." }
-        if appState.isSynced { return appState.webDAVSyncEnabled ? "Your codes are also on your WebDAV server." : "Your codes are also in iCloud." }
         if appState.keepsNothingElsewhere { return "Your codes are only on this device." }
         if appState.hasCodesOnlyHere { return "Some codes are only on this device." }
+        if appState.isSynced { return appState.webDAVSyncEnabled ? "Your codes are also on your WebDAV server." : "Your codes are also in iCloud." }
         guard let date = appState.copySavedAt else { return "Keep a copy of your codes outside this device." }
         return "You saved a copy on \(date.formatted(date: .abbreviated, time: .omitted))."
     }
