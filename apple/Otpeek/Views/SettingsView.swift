@@ -493,7 +493,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var backupSection: some View {
-        if let feedback = backupFeedback {
+        if pendingImportData == nil, let feedback = backupFeedback {
             Section {
                 Label(feedback.message,
                       systemImage: feedback.isError
@@ -522,6 +522,8 @@ struct SettingsView: View {
             if pendingImportData != nil {
                 SecureField("Password of the Backup", text: $backupPassword)
                     .onSubmit { if !backupPassword.isEmpty { importBackup() } }
+                // Next to the field, where it is in sight.
+                if let feedback = backupFeedback { FieldReason(text: feedback.message, isError: feedback.isError) }
                 HStack {
                     Button("Cancel", role: .cancel) { forgetPickedBackup() }
                     Spacer()
