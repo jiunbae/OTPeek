@@ -31,10 +31,12 @@ struct SettingsView: View {
 
     // 백업 비밀번호 입력용
     @State private var showingExportPassword = false
+    @State private var showingImportPassword = false
     @State private var backupPassword = ""
     /// Set when a backup password was accepted, until the export starts.
     @State private var exportPassword: String?
     @State private var pendingImportData: Data?
+    @State private var importPasswordMessage = "Enter the password used to encrypt this backup."
     @State private var backupFeedback: BackupFeedback?
     // iOS: 문서 선택기(.fileImporter) 표시 여부. macOS 는 NSOpenPanel 을 직접 띄운다.
     @State private var showingImportPicker = false
@@ -63,7 +65,6 @@ struct SettingsView: View {
     var body: some View {
         content
             .task { await checkICloudAvailability() }
-            .onReceive(appLock.$isLocked) { if $0 { forgetPickedBackup() } }
             .sheet(isPresented: $showingWidgetSettings) {
                 WidgetSettingsView().environmentObject(appState).holdsMainAlerts(appState)
             }
@@ -78,6 +79,18 @@ struct SettingsView: View {
             // The save and share screens cannot open until this one has closed.
             .sheet(isPresented: $showingExportPassword, onDismiss: exportBackup) {
                 ExportPasswordView(appLock: appLock) { exportPassword = $0 }.holdsMainAlerts(appState)
+            }
+            .alert("Backup Password", isPresented: $showingImportPassword) {
+                SecureField("Password", text: $backupPassword)
+                Button("Cancel", role: .cancel) {
+                    pendingImportData = nil
+                    backupPassword = ""
+                    importPasswordMessage = "Enter the password used to encrypt this backup."
+                }
+                Button("Import") { importBackup() }
+                    .disabled(backupPassword.isEmpty)
+            } message: {
+                Text(importPasswordMessage)
             }
             .alert("Restore from iCloud", isPresented: $showingICloudRestore) {
                 SecureField("Master Password", text: $icloudRestorePassword)
@@ -103,8 +116,13 @@ struct SettingsView: View {
                     return
                 case .success(let data):
                     pendingImportData = data
-                    backupPassword = ""
                 }
+                backupPassword = ""
+                importPasswordMessage = "Enter the password used to encrypt this backup."
+                // fileImporter 가 닫히는 같은 런루프에서 alert 를 올리면 SwiftUI 가
+                // 표시를 삼켜 "다이얼로그가 안 뜨는" 문제가 생긴다. 파일 선택기가
+                // 완전히 사라진 뒤 다음 사이클에 비밀번호 alert 를 띄운다.
+                presentImportPasswordAfterDismiss()
             }
             #endif
     }
@@ -493,7 +511,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var backupSection: some View {
-        if pendingImportData == nil, let feedback = backupFeedback {
+        if let feedback = backupFeedback {
             Section {
                 Label(feedback.message,
                       systemImage: feedback.isError
@@ -517,20 +535,6 @@ struct SettingsView: View {
                 actionRow("Import Backup File", "square.and.arrow.down")
             }
             .buttonStyle(.plain)
-
-            // Asked for here and not in an alert: SwiftUI drops an alert while the file picker is still closing.
-            if pendingImportData != nil {
-                SecureField("Password of the Backup", text: $backupPassword)
-                    .onSubmit { if !backupPassword.isEmpty { importBackup() } }
-                // Next to the field, where it is in sight.
-                if let feedback = backupFeedback { FieldReason(text: feedback.message, isError: feedback.isError) }
-                HStack {
-                    Button("Cancel", role: .cancel) { forgetPickedBackup() }
-                    Spacer()
-                    Button("Import") { importBackup() }.disabled(backupPassword.isEmpty)
-                }
-                .buttonStyle(.borderless)
-            }
         } header: {
             Text("Import")
         }
@@ -776,6 +780,8 @@ struct SettingsView: View {
             case .success(let data):
                 pendingImportData = data
                 backupPassword = ""
+                importPasswordMessage = "Enter the password used to encrypt this backup."
+                presentImportPasswordAfterDismiss()
             case .failure(let problem):
                 pendingImportData = nil
                 backupFeedback = BackupFeedback(message: problem.message, isError: true)
@@ -813,29 +819,40 @@ struct SettingsView: View {
     }
     #endif
 
-    private func forgetPickedBackup() {
-        pendingImportData = nil
-        backupPassword = ""
-        backupFeedback = nil
+    /// Presents the backup-password prompt on the next runloop. Presenting an
+    /// `.alert` synchronously from a file-picker completion collides with the
+    /// picker's dismissal and SwiftUI silently drops it — so defer past it.
+    private func presentImportPasswordAfterDismiss() {
+        let generation = appLock.lockGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard !appLock.isLocked, generation == appLock.lockGeneration else { return }
+            showingImportPassword = true
+        }
     }
 
     private func importBackup() {
         guard let data = pendingImportData else { return }
         let password = backupPassword
         backupPassword = ""
+        showingImportPassword = false
 
         switch appState.importBackupChecked(data: data, password: password, merge: true) {
         case .success(let count):
             pendingImportData = nil
+            importPasswordMessage = "Enter the password used to encrypt this backup."
             backupFeedback = BackupFeedback(
                 message: "Imported \(count) account\(count == 1 ? "" : "s") successfully.",
                 isError: false)
         case .wrongPassword:
+            importPasswordMessage = "Incorrect backup password. Please try again."
             backupFeedback = BackupFeedback(
-                message: "The backup password was incorrect. Try again.",
+                message: "The backup password was incorrect.",
                 isError: true)
+            presentImportPasswordAfterDismiss()
         case .failure(let message):
+            importPasswordMessage = message
             backupFeedback = BackupFeedback(message: message, isError: true)
+            presentImportPasswordAfterDismiss()
         }
     }
 }
