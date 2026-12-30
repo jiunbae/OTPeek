@@ -13,11 +13,21 @@ struct KeepCopyView: View {
     @State private var problem: String?
     @State private var password = ""
     @State private var confirmation = ""
+    private enum Field { case password, confirmation }
+    @FocusState private var focus: Field?
 
     /// The password that was made a moment ago, so that it need not be typed again.
     private var knownPassword: String? { appState.passwordForCopy }
     private var newPassword: NewPassword { NewPassword(password: password, confirmation: confirmation) }
     private var canSave: Bool { knownPassword != nil || newPassword.problem == nil }
+    /// While a password is typed the keyboard leaves little room, and the button that cannot be used yet would cover the second field.
+    private var showsButton: Bool {
+        #if os(iOS)
+        focus == nil || saved || canSave
+        #else
+        true
+        #endif
+    }
 
     #if os(iOS)
     private let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
@@ -50,7 +60,7 @@ struct KeepCopyView: View {
                 .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            .safeAreaInset(edge: .bottom) { button }
+            .safeAreaInset(edge: .bottom) { if showsButton { button } }
             .toolbar {
                 if !saved { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
             }
@@ -105,8 +115,13 @@ struct KeepCopyView: View {
                 if !saved {
                     VStack(alignment: .leading, spacing: 8) {
                         SecureField("Password", text: $password)
+                            .focused($focus, equals: .password)
+                            .submitLabel(.next)
+                            .onSubmit { focus = .confirmation }
                         if let text = newPassword.lengthProblem { FieldReason(text: text, isError: false) }
                         SecureField("Confirm Password", text: $confirmation)
+                            .focused($focus, equals: .confirmation)
+                            .submitLabel(.done)
                         if let text = newPassword.confirmationProblem { FieldReason(text: text, isError: newPassword.isMismatch) }
                     }
                     .textFieldStyle(.roundedBorder)
